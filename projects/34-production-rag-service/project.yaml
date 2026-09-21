@@ -1,0 +1,11 @@
+id: "34"
+slug: "34-production-rag-service"
+title: "Production RAG Service"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "production-rag"
+engineering_signal: "grounded query service with pluggable embeddings/vector stores, model gateway, citations and tracing"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

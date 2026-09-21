@@ -1,0 +1,11 @@
+id: "29"
+slug: "29-time-series-ml"
+title: "Time-Series ML Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "time-series-ml"
+engineering_signal: "forecasting, anomaly detection and backtesting"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

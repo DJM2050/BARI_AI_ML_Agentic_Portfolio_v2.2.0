@@ -1,0 +1,11 @@
+{
+  "project_id": "32",
+  "purpose": "cross-validation, experiment logging and model selection",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

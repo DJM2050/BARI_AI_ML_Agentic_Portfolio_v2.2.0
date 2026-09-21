@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/djm2050/bari-ai-platform
+    newTag: 2.1.0
+patches:
+  - target:
+      kind: Deployment
+      name: bari-ai-platform
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3

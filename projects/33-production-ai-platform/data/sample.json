@@ -1,0 +1,11 @@
+{
+  "project_id": "33",
+  "purpose": "real adapter boundaries for model serving, retrieval, tracking, telemetry and deployment",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

@@ -1,0 +1,197 @@
+# BARI Technologies — AI Engineering, ML Engineering & Agentic Systems Portfolio
+
+**Dereje Mitiku — AI Engineering · ML Engineering · Agent Harnesses · RAG · Fine-Tuning · Agentic Systems · AI Research · Enterprise AI Architecture**
+
+This repository is a QA-gated portfolio of **34 engineering projects with 35 runnable demos** spanning the modern AI stack: software/agent harness engineering, retrieval and knowledge systems, post-training and fine-tuning controls, ML/MLOps, inference optimization, safety evaluation, long-horizon agents, research workflows and BARI Technologies enterprise Agentic OS patterns.
+
+> **Privacy/NDA boundary:** all enterprise examples are anonymized as **BARI Technologies** and use synthetic/reference data. No confidential source code, telemetry, customer data or proprietary implementation details from another organization are included. See [`docs/PRIVACY_NDA.md`](docs/PRIVACY_NDA.md).
+
+## Portfolio tracks
+
+| Track | What it demonstrates |
+|---|---|
+| **AI Engineering & Harnesses** | task contracts, feedback loops, deterministic graders, sandboxing, observability, regression gates |
+| **RAG & Knowledge Systems** | hybrid retrieval, GraphRAG-style graph context, provenance, citations, multimodal evidence |
+| **Fine-Tuning & Post-Training** | dataset quality, PEFT/LoRA configuration, preferences, reward models, distillation and model promotion |
+| **ML Engineering & MLOps** | experiment design, cross-validation, drift, model registry, forecasting, reproducibility |
+| **AI Systems & Inference** | model routing, cost/latency budgets, batching, quantization metadata, privacy, synthetic data |
+| **Agentic & Multi-Agent Systems** | long-horizon orchestration, bounded tools, human approval, evaluator/critic/verifier patterns |
+| **Enterprise AI / BARI OS** | process intelligence, digital workforce, governed AI marketplace, sovereign deployment, financial controls |
+| **Production AI Platform** | vLLM/model gateway, Qdrant/pgvector/Neo4j, MLflow, OpenTelemetry, FastAPI, Docker and Kubernetes |
+
+## System architecture
+
+```mermaid
+flowchart TB
+    INTENT[Human Intent / Task Contract] --> HARNESS[Agent Harness + Evals]
+    HARNESS --> AGENTS[Agents / Multi-Agent Orchestration]
+    HARNESS --> ML[ML / Post-Training / Registry]
+    AGENTS --> RAG[Hybrid RAG / GraphRAG / Multimodal Context]
+    AGENTS --> TOOLS[Secure Tool Gateway / Sandbox]
+    AGENTS --> ROUTER[Inference + FinOps Router]
+    ML --> ROUTER
+    RAG --> AGENTS
+    ROUTER --> MODELS[Foundation / Fine-Tuned / Distilled Models]
+    SAFETY[Red Team / Policy / Privacy] --> HARNESS
+    OBS[Metrics / Drift / Cost / QA] --> HARNESS
+    BARI[BARI Agentic Enterprise OS] --> AGENTS
+    BARI --> OBS
+    API[FastAPI Production API] --> RAG
+    RAG --> VDB[Qdrant / pgvector]
+    RAG --> GRAPH[Neo4j]
+    ROUTER --> VLLM[vLLM / Compatible Model API]
+    TRAIN[PEFT / TRL Training] --> MLFLOW[MLflow]
+    API --> OTEL[OpenTelemetry]
+    RAG --> OTEL
+```
+
+## 34 portfolio projects
+
+| # | Project | Engineering signal |
+|---|---|---|
+| 01 | [AI-Native Quality Harness](projects/01-quality-harness/) | quality yardstick, focused diff, measured before/after evidence |
+| 02 | [Agentic Code Review Sentinel](projects/02-code-review-sentinel/) | security, maintainability and technical-debt review |
+| 03 | [Self-Healing API Reliability Agent](projects/03-self-healing-api/) | bounded remediation, retry and escalation |
+| 04 | [Agent Evaluation & Regression Lab](projects/04-agent-eval-lab/) | behavioral evals and regression detection |
+| 05 | [Repository Context Memory](projects/05-context-memory/) | durable ADR/design-context retrieval |
+| 06 | [AI FinOps Model Router](projects/06-finops-router/) | quality/latency/budget constrained routing |
+| 07 | [Human-Agent Engineering Control Plane](projects/07-human-agent-control-plane/) | planner → coder → tester → critic → verifier |
+| 08 | [Secure Tool Gateway](projects/08-secure-tool-gateway/) | sandbox/policy/approval boundaries |
+| 09 | [AI Incident Investigation Copilot](projects/09-incident-copilot/) | evidence-based root-cause hypotheses |
+| 10 | [Legacy Refactoring Factory](projects/10-legacy-refactor-factory/) | bounded modernization and duplicate discovery |
+| 11 | [BARI Agentic Enterprise OS](projects/11-bari-agentic-enterprise-os/) | A0–A4 autonomy, authority envelopes and verified action |
+| 12 | [BARI Process Mining & Value-Stream Intelligence](projects/12-process-mining-value-stream/) | variants, SLA, rework and bottleneck evidence |
+| 13 | [BARI Digital Workforce & AgentOps Control Tower](projects/13-digital-workforce-control-tower/) | human/agent capacity, skill and authority |
+| 14 | [BARI Data/AI Product Marketplace](projects/14-data-ai-product-marketplace/) | governed APIs/data/models/agents/tools/workflows |
+| 15 | [BARI Sovereign Deployment Factory](projects/15-sovereign-deployment-factory/) | common core + jurisdiction policy cells |
+| 16 | [BARI AI-Native Financial Operations OS](projects/16-financial-operations-os/) | financial recommendation with material-action approval |
+| 17 | [BARI AI-Native Virtual Office OS](projects/17-virtual-office-os/) | risk-aware human/agent routing and handoff |
+| 18 | [AI Agent Harness Engineering Lab](projects/18-harness-engineering-lab/) | task contracts, graders, budgets and promotion gates |
+| 19 | [Advanced Hybrid RAG + GraphRAG Lab](projects/19-advanced-rag-graphrag/) | hybrid retrieval, graph boost, reranking, citations, abstention |
+| 20 | [PEFT / LoRA Fine-Tuning Workbench](projects/20-fine-tuning-workbench/) | dataset QA, LoRA config, preferences and model gates |
+| 21 | [ML Feature Drift Monitor](projects/21-ml-drift-monitoring/) | PSI, mean shift and training-serving skew |
+| 22 | [MLOps Experiment Tracker & Model Registry](projects/22-mlops-model-registry/) | lineage, immutable versions and promotion gates |
+| 23 | [Multimodal Document Intelligence & RAG](projects/23-multimodal-rag/) | layout-aware text/table/image retrieval with citations |
+| 24 | [LLM Inference Optimizer & Serving Router](projects/24-llm-inference-optimizer/) | cost/latency/privacy/context routing and batching |
+| 25 | [Synthetic Data & Privacy Engineering Lab](projects/25-synthetic-data-privacy/) | synthetic data, PII redaction and leakage checks |
+| 26 | [AI Red-Team & Prompt-Injection Benchmark](projects/26-ai-redteam-safety/) | attack-block rate, false-block rate and adversarial cases |
+| 27 | [Long-Horizon Agent Orchestrator](projects/27-long-horizon-agents/) | DAG plans, retries, checkpoints and blocked-state propagation |
+| 28 | [AI Research Scientist & Reproducibility Lab](projects/28-ai-research-lab/) | hypothesis/evidence/contradiction and replication readiness |
+| 29 | [Time-Series ML Lab](projects/29-time-series-ml/) | forecasting, anomaly detection and backtesting |
+| 30 | [Model Distillation & SLM Routing Lab](projects/30-model-distillation-slm/) | teacher signals, compression and confidence fallback |
+| 31 | [Preference Learning & Reward Optimization Lab](projects/31-reward-preference-optimization/) | pairwise reward learning and policy selection |
+| 32 | [Autonomous ML Engineer Experiment Lab](projects/32-autonomous-ml-engineer/) | cross-validation, experiment logging and model selection |
+| 33 | [Production AI Platform Integration Stack](projects/33-production-ai-platform/) | real adapter boundaries for model serving, retrieval, tracking, telemetry and deployment |
+| 34 | [Production RAG Service](projects/34-production-rag-service/) | grounded query service with pluggable embeddings/vector stores, model gateway, citations and tracing |
+
+## Why these projects are current
+
+The portfolio emphasizes **harness engineering and executable evals** because reliable agents require task specification, environments, tools and feedback loops around the model—not only a stronger model. OpenAI has described this shift as harness engineering, while Anthropic emphasizes multi-turn agent evaluations with deterministic and model-based graders. Google’s current agent ecosystem also makes interoperable tool/agent protocols such as MCP and A2A relevant, and Microsoft’s GraphRAG work demonstrates graph-augmented retrieval for complex private corpora.
+
+Current reference reading:
+
+- OpenAI — Harness engineering: https://openai.com/index/harness-engineering/
+- Anthropic — Demystifying evals for AI agents: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+- Google — Developer’s Guide to AI Agent Protocols: https://developers.googleblog.com/developers-guide-to-ai-agent-protocols/
+- Microsoft Research — GraphRAG: https://www.microsoft.com/en-us/research/project/graphrag/
+- OpenAI Evals — MLE-bench / PaperBench / SWE-bench Verified: https://evals.openai.com/
+
+## v2.1 production integrations
+
+v2.1 implements the first production-integration layer rather than leaving it only on the roadmap:
+
+- OpenAI-compatible/vLLM model gateway with failover and usage evidence
+- Qdrant REST, PostgreSQL/pgvector and Neo4j adapters
+- deterministic offline embeddings plus optional Sentence Transformers
+- Hugging Face Transformers + PEFT + TRL LoRA SFT runner
+- MLflow experiment tracking adapter plus offline JSON tracking
+- OpenTelemetry tracing hooks and collector configuration
+- FastAPI health/readiness/RAG endpoints with production API-key enforcement
+- hardened container pattern, localhost-bound Docker Compose integration stack and Kubernetes/Kustomize manifests
+
+See [`docs/PRODUCTION_INTEGRATIONS_V2_1.md`](docs/PRODUCTION_INTEGRATIONS_V2_1.md), [`docs/PRODUCTION_RUNBOOK.md`](docs/PRODUCTION_RUNBOOK.md), and [`docs/PRODUCTION_SECURITY_CHECKLIST.md`](docs/PRODUCTION_SECURITY_CHECKLIST.md).
+
+The runtime factory now selects configured Qdrant/pgvector, optional Neo4j graph context and OpenTelemetry paths rather than silently using the local in-memory backend in production. The deployment artifacts are real integration code, but this repository does not claim that external databases, GPU models or a Kubernetes environment were deployed from the local QA sandbox. Environment-specific load, security and operational validation remains required before a real deployment is called production-ready.
+
+See [`docs/AI_ENGINEERING_RESEARCH_ROADMAP.md`](docs/AI_ENGINEERING_RESEARCH_ROADMAP.md) for the remaining research and scale roadmap.
+
+## BARI enterprise architecture documents
+
+- [`docs/BARI_AGENTIC_ENTERPRISE_OS.md`](docs/BARI_AGENTIC_ENTERPRISE_OS.md)
+- [`docs/BARI_USE_CASE_CATALOG.md`](docs/BARI_USE_CASE_CATALOG.md)
+- [`docs/PRIVACY_NDA.md`](docs/PRIVACY_NDA.md)
+
+## Core engineering principles
+
+**Model output is a candidate, not an accepted result.** Generated work is evaluated against executable criteria, safety boundaries and measurable quality signals.
+
+**Evals are part of the product.** Every prompt/model/tool/context change should be regression-tested before promotion.
+
+**Retrieval must preserve provenance.** RAG without citations, abstention and evidence boundaries is difficult to debug and govern.
+
+**Fine-tuning starts with data engineering.** Dataset leakage, duplication, privacy and evaluation design are checked before expensive training.
+
+**Autonomy is bounded by authority.** Agents may act only through explicit identity, tool, budget, side-effect and human-approval boundaries.
+
+**ML systems are operated, not merely trained.** Drift, lineage, latency, cost, reproducibility and rollback are first-class concerns.
+
+## QA gate
+
+```bash
+make qa
+```
+
+The gate compiles the source, runs the automated suite with coverage, executes all **35 demos across 34 projects**, regenerates evidence and performs Git whitespace validation when the repository is available.
+
+## Run examples
+
+```bash
+PYTHONPATH=src python -m ai_native_portfolio.cli harness-engineering
+PYTHONPATH=src python -m ai_native_portfolio.cli advanced-rag
+PYTHONPATH=src python -m ai_native_portfolio.cli fine-tuning
+PYTHONPATH=src python -m ai_native_portfolio.cli mlops-registry
+PYTHONPATH=src python -m ai_native_portfolio.cli redteam-lab
+PYTHONPATH=src python -m ai_native_portfolio.cli long-horizon-agent
+PYTHONPATH=src python -m ai_native_portfolio.cli distillation-lab
+PYTHONPATH=src python -m ai_native_portfolio.cli reward-optimization
+PYTHONPATH=src python -m ai_native_portfolio.cli autonomous-ml-engineer
+PYTHONPATH=src python -m ai_native_portfolio.cli bari-agentic-os
+PYTHONPATH=src python -m ai_native_portfolio.cli production-model-gateway
+PYTHONPATH=src python -m ai_native_portfolio.cli production-rag
+PYTHONPATH=src python -m ai_native_portfolio.cli production-readiness
+```
+
+Run `make demo` to execute all 35 demonstrations across the 34 projects.
+
+## Measured demonstration
+
+The quality-harness sample reduces a deliberately duplicated datastore lookup from **2 to 1 request per operation (50%)** while preserving behavior. This is a controlled local measurement, not a production-wide claim.
+
+## Quest-ready evidence
+
+- [`docs/quest/intent.md`](docs/quest/intent.md)
+- [`docs/quest/directive.md`](docs/quest/directive.md)
+- [`docs/quality-yardstick.md`](docs/quality-yardstick.md)
+- [`docs/ai-review-example.md`](docs/ai-review-example.md)
+- [`docs/code-review-example.md`](docs/code-review-example.md)
+- [`docs/handoff.md`](docs/handoff.md)
+- [`reports/QA_REPORT.md`](reports/QA_REPORT.md)
+- [`dashboard/index.html`](dashboard/index.html)
+
+## Repository status
+
+**Phase:** QA-gated production-integration release v2.2.0
+
+**License:** MIT
+
+
+## Complete standalone projects (v2.2.0)
+
+All `projects/01-*` through `projects/34-*` directories now contain their actual source code, executable tests, architecture/evidence notes, project metadata, and independent run instructions. The root `src/` package remains the integrated implementation used by the full QA suite. This corrects the earlier portfolio-card layout where project folders primarily contained README files.
+
+
+## v2.2.0 complete-project contract
+
+Every `projects/NN-*` directory is now a **self-contained executable project**, not a README card or source-code slice. Each project includes its own project-specific implementation, package entry point, executable CLI demonstration, automated tests, configuration, synthetic sample data, architecture/evaluation/threat-model/runbook documentation, Dockerfile, CI workflow, Makefile QA targets and project metadata.
+
+The root package remains an integrated cross-project reference implementation; project folders can be copied into independent repositories without depending on root source files.

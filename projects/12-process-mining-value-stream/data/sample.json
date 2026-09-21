@@ -1,0 +1,11 @@
+{
+  "project_id": "12",
+  "purpose": "variants, SLA, rework and bottleneck evidence",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

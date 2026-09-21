@@ -1,0 +1,11 @@
+{
+  "project_id": "10",
+  "purpose": "bounded modernization and duplicate discovery",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+id: "25"
+slug: "25-synthetic-data-privacy"
+title: "Synthetic Data & Privacy Engineering Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "synthetic-privacy"
+engineering_signal: "synthetic data, PII redaction and leakage checks"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

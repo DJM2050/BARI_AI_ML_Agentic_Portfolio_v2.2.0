@@ -1,0 +1,11 @@
+id: "15"
+slug: "15-sovereign-deployment-factory"
+title: "BARI Sovereign Deployment Factory"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "sovereign-factory"
+engineering_signal: "common core + jurisdiction policy cells"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

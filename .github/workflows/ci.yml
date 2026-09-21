@@ -1,0 +1,37 @@
+name: portfolio-ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install QA + service integration dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          pip install -e '.[dev,service,observability]'
+          pip check
+      - name: Full QA gate
+        run: make qa
+      - name: Build wheel without external build isolation
+        run: python -m pip wheel . --no-deps --no-build-isolation -w dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-evidence
+          path: |
+            reports/QA_REPORT.md
+            reports/coverage.json
+            reports/demo-results.json
+            dashboard/index.html
+            dist/*.whl

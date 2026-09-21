@@ -1,0 +1,11 @@
+id: "28"
+slug: "28-ai-research-lab"
+title: "AI Research Scientist & Reproducibility Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "research-agent"
+engineering_signal: "hypothesis/evidence/contradiction and replication readiness"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

@@ -1,0 +1,11 @@
+id: "18"
+slug: "18-harness-engineering-lab"
+title: "AI Agent Harness Engineering Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "harness-engineering"
+engineering_signal: "task contracts, graders, budgets and promotion gates"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

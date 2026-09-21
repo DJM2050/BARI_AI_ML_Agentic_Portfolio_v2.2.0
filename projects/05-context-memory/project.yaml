@@ -1,0 +1,11 @@
+id: "05"
+slug: "05-context-memory"
+title: "Repository Context Memory"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "context-memory"
+engineering_signal: "durable ADR/design-context retrieval"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

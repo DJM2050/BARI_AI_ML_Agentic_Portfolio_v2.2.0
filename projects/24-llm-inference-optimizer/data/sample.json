@@ -1,0 +1,11 @@
+{
+  "project_id": "24",
+  "purpose": "cost/latency/privacy/context routing and batching",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

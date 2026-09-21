@@ -1,0 +1,11 @@
+{
+  "project_id": "05",
+  "purpose": "durable ADR/design-context retrieval",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

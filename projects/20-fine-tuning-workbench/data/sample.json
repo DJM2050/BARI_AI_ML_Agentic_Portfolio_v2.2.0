@@ -1,0 +1,11 @@
+{
+  "project_id": "20",
+  "purpose": "dataset QA, LoRA config, preferences and model gates",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+id: "22"
+slug: "22-mlops-model-registry"
+title: "MLOps Experiment Tracker & Model Registry"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "mlops-registry"
+engineering_signal: "lineage, immutable versions and promotion gates"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

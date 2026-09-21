@@ -1,0 +1,11 @@
+id: "31"
+slug: "31-reward-preference-optimization"
+title: "Preference Learning & Reward Optimization Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "reward-optimization"
+engineering_signal: "pairwise reward learning and policy selection"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

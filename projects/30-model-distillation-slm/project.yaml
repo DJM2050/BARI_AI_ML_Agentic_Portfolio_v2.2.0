@@ -1,0 +1,11 @@
+id: "30"
+slug: "30-model-distillation-slm"
+title: "Model Distillation & SLM Routing Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "distillation-lab"
+engineering_signal: "teacher signals, compression and confidence fallback"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

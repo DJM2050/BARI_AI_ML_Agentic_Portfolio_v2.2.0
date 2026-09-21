@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: bari-ai-platform
+  namespace: bari-ai
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: bari-ai-platform

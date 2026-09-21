@@ -1,0 +1,11 @@
+{
+  "project_id": "03",
+  "purpose": "bounded remediation, retry and escalation",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

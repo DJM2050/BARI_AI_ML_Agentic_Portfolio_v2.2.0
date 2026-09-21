@@ -1,0 +1,11 @@
+id: "19"
+slug: "19-advanced-rag-graphrag"
+title: "Advanced Hybrid RAG + GraphRAG Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "advanced-rag"
+engineering_signal: "hybrid retrieval, graph boost, reranking, citations, abstention"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

@@ -1,0 +1,11 @@
+{
+  "project_id": "31",
+  "purpose": "pairwise reward learning and policy selection",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+id: "09"
+slug: "09-incident-copilot"
+title: "AI Incident Investigation Copilot"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "incident-copilot"
+engineering_signal: "evidence-based root-cause hypotheses"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

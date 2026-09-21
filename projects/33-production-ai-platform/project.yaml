@@ -1,0 +1,11 @@
+id: "33"
+slug: "33-production-ai-platform"
+title: "Production AI Platform Integration Stack"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "production-readiness"
+engineering_signal: "real adapter boundaries for model serving, retrieval, tracking, telemetry and deployment"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

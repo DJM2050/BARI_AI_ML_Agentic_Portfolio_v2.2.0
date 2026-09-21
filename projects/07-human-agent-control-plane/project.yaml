@@ -1,0 +1,11 @@
+id: "07"
+slug: "07-human-agent-control-plane"
+title: "Human-Agent Engineering Control Plane"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "control-plane"
+engineering_signal: "planner \u2192 coder \u2192 tester \u2192 critic \u2192 verifier"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

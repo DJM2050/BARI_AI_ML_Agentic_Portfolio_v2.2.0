@@ -1,0 +1,11 @@
+id: "06"
+slug: "06-finops-router"
+title: "AI FinOps Model Router"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "finops-router"
+engineering_signal: "quality/latency/budget constrained routing"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

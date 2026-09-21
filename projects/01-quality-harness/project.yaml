@@ -1,0 +1,11 @@
+id: "01"
+slug: "01-quality-harness"
+title: "AI-Native Quality Harness"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "quality-harness"
+engineering_signal: "quality yardstick, focused diff, measured before/after evidence"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

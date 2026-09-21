@@ -1,0 +1,11 @@
+{
+  "project_id": "34",
+  "purpose": "grounded query service with pluggable embeddings/vector stores, model gateway, citations and tracing",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

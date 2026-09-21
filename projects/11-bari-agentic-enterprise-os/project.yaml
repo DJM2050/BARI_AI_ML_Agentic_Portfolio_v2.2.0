@@ -1,0 +1,11 @@
+id: "11"
+slug: "11-bari-agentic-enterprise-os"
+title: "BARI Agentic Enterprise OS"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "bari-agentic-os"
+engineering_signal: "A0\u2013A4 autonomy, authority envelopes and verified action"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

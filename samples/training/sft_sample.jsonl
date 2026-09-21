@@ -1,0 +1,2 @@
+{"text":"### Instruction\nSummarize the synthetic incident evidence.\n### Response\nThe latency increase followed a deployment and requires rollback validation."}
+{"text":"### Instruction\nClassify a synthetic operational action.\n### Response\nThis action is operational_reversible and requires bounded authority."}

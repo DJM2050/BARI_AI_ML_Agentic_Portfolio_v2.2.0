@@ -1,0 +1,11 @@
+id: "26"
+slug: "26-ai-redteam-safety"
+title: "AI Red-Team & Prompt-Injection Benchmark"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "redteam-lab"
+engineering_signal: "attack-block rate, false-block rate and adversarial cases"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

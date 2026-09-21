@@ -1,0 +1,11 @@
+id: "17"
+slug: "17-virtual-office-os"
+title: "BARI AI-Native Virtual Office OS"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "virtual-office-os"
+engineering_signal: "risk-aware human/agent routing and handoff"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

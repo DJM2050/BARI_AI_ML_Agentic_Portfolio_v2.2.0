@@ -1,0 +1,11 @@
+{
+  "project_id": "09",
+  "purpose": "evidence-based root-cause hypotheses",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

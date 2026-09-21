@@ -1,0 +1,11 @@
+id: "20"
+slug: "20-fine-tuning-workbench"
+title: "PEFT / LoRA Fine-Tuning Workbench"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "fine-tuning"
+engineering_signal: "dataset QA, LoRA config, preferences and model gates"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

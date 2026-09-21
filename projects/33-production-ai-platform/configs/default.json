@@ -1,0 +1,12 @@
+{
+  "project_id": "33",
+  "slug": "33-production-ai-platform",
+  "title": "Production AI Platform Integration Stack",
+  "release": "2.2.0",
+  "mode": "reference",
+  "data_classification": "synthetic/reference",
+  "audit": {
+    "enabled": true,
+    "path": "artifacts/audit.json"
+  }
+}

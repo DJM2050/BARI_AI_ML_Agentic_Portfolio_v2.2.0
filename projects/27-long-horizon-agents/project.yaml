@@ -1,0 +1,11 @@
+id: "27"
+slug: "27-long-horizon-agents"
+title: "Long-Horizon Agent Orchestrator"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "long-horizon-agent"
+engineering_signal: "DAG plans, retries, checkpoints and blocked-state propagation"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

@@ -1,0 +1,11 @@
+{
+  "project_id": "01",
+  "purpose": "quality yardstick, focused diff, measured before/after evidence",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

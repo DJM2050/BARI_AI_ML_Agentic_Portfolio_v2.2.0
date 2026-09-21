@@ -1,0 +1,11 @@
+id: "21"
+slug: "21-ml-drift-monitoring"
+title: "ML Feature Drift Monitor"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "ml-drift"
+engineering_signal: "PSI, mean shift and training-serving skew"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

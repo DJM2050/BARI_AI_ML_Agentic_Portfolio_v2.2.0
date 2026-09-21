@@ -1,0 +1,11 @@
+id: "32"
+slug: "32-autonomous-ml-engineer"
+title: "Autonomous ML Engineer Experiment Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "autonomous-ml-engineer"
+engineering_signal: "cross-validation, experiment logging and model selection"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

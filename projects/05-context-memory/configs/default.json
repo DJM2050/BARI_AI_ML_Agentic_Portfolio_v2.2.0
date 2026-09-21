@@ -1,0 +1,12 @@
+{
+  "project_id": "05",
+  "slug": "05-context-memory",
+  "title": "Repository Context Memory",
+  "release": "2.2.0",
+  "mode": "reference",
+  "data_classification": "synthetic/reference",
+  "audit": {
+    "enabled": true,
+    "path": "artifacts/audit.json"
+  }
+}

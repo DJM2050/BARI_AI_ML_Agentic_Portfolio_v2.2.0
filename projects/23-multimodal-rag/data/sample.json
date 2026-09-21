@@ -1,0 +1,11 @@
+{
+  "project_id": "23",
+  "purpose": "layout-aware text/table/image retrieval with citations",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

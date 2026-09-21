@@ -1,0 +1,11 @@
+id: "04"
+slug: "04-agent-eval-lab"
+title: "Agent Evaluation & Regression Lab"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "eval-lab"
+engineering_signal: "behavioral evals and regression detection"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

@@ -1,0 +1,11 @@
+id: "10"
+slug: "10-legacy-refactor-factory"
+title: "Legacy Refactoring Factory"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "legacy-refactor"
+engineering_signal: "bounded modernization and duplicate discovery"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

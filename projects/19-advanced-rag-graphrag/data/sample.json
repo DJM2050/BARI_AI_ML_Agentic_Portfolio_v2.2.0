@@ -1,0 +1,11 @@
+{
+  "project_id": "19",
+  "purpose": "hybrid retrieval, graph boost, reranking, citations, abstention",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

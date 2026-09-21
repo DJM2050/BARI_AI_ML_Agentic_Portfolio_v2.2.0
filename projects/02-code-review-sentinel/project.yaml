@@ -1,0 +1,11 @@
+id: "02"
+slug: "02-code-review-sentinel"
+title: "Agentic Code Review Sentinel"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "code-review-sentinel"
+engineering_signal: "security, maintainability and technical-debt review"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

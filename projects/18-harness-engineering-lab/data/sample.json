@@ -1,0 +1,11 @@
+{
+  "project_id": "18",
+  "purpose": "task contracts, graders, budgets and promotion gates",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

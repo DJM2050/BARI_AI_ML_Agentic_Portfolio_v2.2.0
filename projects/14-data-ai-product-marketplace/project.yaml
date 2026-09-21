@@ -1,0 +1,11 @@
+id: "14"
+slug: "14-data-ai-product-marketplace"
+title: "BARI Data/AI Product Marketplace"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "data-ai-marketplace"
+engineering_signal: "governed APIs/data/models/agents/tools/workflows"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

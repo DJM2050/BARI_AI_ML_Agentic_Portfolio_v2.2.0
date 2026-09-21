@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: bari-ai-platform
+  namespace: bari-ai
+spec:
+  selector:
+    app: bari-ai-platform
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

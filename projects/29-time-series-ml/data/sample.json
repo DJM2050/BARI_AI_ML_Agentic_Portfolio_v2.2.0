@@ -1,0 +1,11 @@
+{
+  "project_id": "29",
+  "purpose": "forecasting, anomaly detection and backtesting",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "project_id": "02",
+  "purpose": "security, maintainability and technical-debt review",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

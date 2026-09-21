@@ -1,0 +1,11 @@
+{
+  "project_id": "15",
+  "purpose": "common core + jurisdiction policy cells",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

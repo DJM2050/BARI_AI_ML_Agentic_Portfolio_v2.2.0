@@ -1,0 +1,11 @@
+id: "23"
+slug: "23-multimodal-rag"
+title: "Multimodal Document Intelligence & RAG"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "multimodal-rag"
+engineering_signal: "layout-aware text/table/image retrieval with citations"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

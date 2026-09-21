@@ -1,0 +1,308 @@
+[
+  {
+    "project": "01-quality-harness",
+    "files": 67,
+    "source_py": 6,
+    "test_files": 2,
+    "docs_md": 11,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "02-code-review-sentinel",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "03-self-healing-api",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "04-agent-eval-lab",
+    "files": 64,
+    "source_py": 7,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "05-context-memory",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "06-finops-router",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "07-human-agent-control-plane",
+    "files": 61,
+    "source_py": 6,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "08-secure-tool-gateway",
+    "files": 61,
+    "source_py": 6,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "09-incident-copilot",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "10-legacy-refactor-factory",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "11-bari-agentic-enterprise-os",
+    "files": 61,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 8,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "12-process-mining-value-stream",
+    "files": 61,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 8,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "13-digital-workforce-control-tower",
+    "files": 61,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 8,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "14-data-ai-product-marketplace",
+    "files": 61,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 8,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "15-sovereign-deployment-factory",
+    "files": 61,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 8,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "16-financial-operations-os",
+    "files": 61,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 8,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "17-virtual-office-os",
+    "files": 61,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 8,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "18-harness-engineering-lab",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "19-advanced-rag-graphrag",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "20-fine-tuning-workbench",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "21-ml-drift-monitoring",
+    "files": 58,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "22-mlops-model-registry",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "23-multimodal-rag",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "24-llm-inference-optimizer",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "25-synthetic-data-privacy",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "26-ai-redteam-safety",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "27-long-horizon-agents",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "28-ai-research-lab",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "29-time-series-ml",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "30-model-distillation-slm",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "31-reward-preference-optimization",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "32-autonomous-ml-engineer",
+    "files": 47,
+    "source_py": 5,
+    "test_files": 2,
+    "docs_md": 5,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "33-production-ai-platform",
+    "files": 92,
+    "source_py": 17,
+    "test_files": 2,
+    "docs_md": 9,
+    "complete": true,
+    "missing": []
+  },
+  {
+    "project": "34-production-rag-service",
+    "files": 92,
+    "source_py": 17,
+    "test_files": 2,
+    "docs_md": 9,
+    "complete": true,
+    "missing": []
+  }
+]

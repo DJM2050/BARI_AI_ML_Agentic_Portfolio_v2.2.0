@@ -1,0 +1,12 @@
+{
+  "project_id": "26",
+  "slug": "26-ai-redteam-safety",
+  "title": "AI Red-Team & Prompt-Injection Benchmark",
+  "release": "2.2.0",
+  "mode": "reference",
+  "data_classification": "synthetic/reference",
+  "audit": {
+    "enabled": true,
+    "path": "artifacts/audit.json"
+  }
+}

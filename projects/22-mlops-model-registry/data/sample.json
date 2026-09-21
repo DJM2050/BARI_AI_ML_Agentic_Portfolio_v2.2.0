@@ -1,0 +1,11 @@
+{
+  "project_id": "22",
+  "purpose": "lineage, immutable versions and promotion gates",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+id: "03"
+slug: "03-self-healing-api"
+title: "Self-Healing API Reliability Agent"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "self-healing"
+engineering_signal: "bounded remediation, retry and escalation"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

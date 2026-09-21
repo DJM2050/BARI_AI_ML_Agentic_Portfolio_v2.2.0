@@ -1,0 +1,11 @@
+id: "08"
+slug: "08-secure-tool-gateway"
+title: "Secure Tool Gateway"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "secure-tool-gateway"
+engineering_signal: "sandbox/policy/approval boundaries"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

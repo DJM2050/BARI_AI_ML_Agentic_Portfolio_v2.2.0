@@ -1,0 +1,11 @@
+{
+  "project_id": "27",
+  "purpose": "DAG plans, retries, checkpoints and blocked-state propagation",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

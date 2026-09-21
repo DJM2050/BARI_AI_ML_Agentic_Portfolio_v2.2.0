@@ -1,0 +1,11 @@
+id: "13"
+slug: "13-digital-workforce-control-tower"
+title: "BARI Digital Workforce & AgentOps Control Tower"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "workforce-control-tower"
+engineering_signal: "human/agent capacity, skill and authority"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

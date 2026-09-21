@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bari-ai-platform-config
+  namespace: bari-ai
+data:
+  APP_ENV: production
+  SERVICE_NAME: bari-ai-platform
+  SERVICE_API_KEY_ENV: BARI_API_KEY
+  DRY_RUN: "false"
+  MODEL_BASE_URL: http://vllm.bari-ai.svc.cluster.local:8000
+  MODEL_NAME: local-model
+  VECTOR_BACKEND: qdrant
+  QDRANT_URL: http://qdrant.bari-ai.svc.cluster.local:6333
+  QDRANT_COLLECTION: bari_knowledge
+  GRAPH_ENABLED: "true"
+  NEO4J_URI: bolt://neo4j.bari-ai.svc.cluster.local:7687
+  EMBEDDING_PROVIDER: hash
+  MLFLOW_TRACKING_URI: http://mlflow.bari-ai.svc.cluster.local:5000
+  TELEMETRY_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.bari-ai.svc.cluster.local:4318

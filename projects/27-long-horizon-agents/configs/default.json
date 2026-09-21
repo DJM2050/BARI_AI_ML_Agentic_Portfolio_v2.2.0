@@ -1,0 +1,12 @@
+{
+  "project_id": "27",
+  "slug": "27-long-horizon-agents",
+  "title": "Long-Horizon Agent Orchestrator",
+  "release": "2.2.0",
+  "mode": "reference",
+  "data_classification": "synthetic/reference",
+  "audit": {
+    "enabled": true,
+    "path": "artifacts/audit.json"
+  }
+}

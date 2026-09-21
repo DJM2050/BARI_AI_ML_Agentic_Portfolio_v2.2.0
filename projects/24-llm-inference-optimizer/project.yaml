@@ -1,0 +1,11 @@
+id: "24"
+slug: "24-llm-inference-optimizer"
+title: "LLM Inference Optimizer & Serving Router"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "inference-optimizer"
+engineering_signal: "cost/latency/privacy/context routing and batching"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

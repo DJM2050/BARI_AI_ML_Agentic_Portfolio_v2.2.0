@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bari-ai-platform-default-deny
+  namespace: bari-ai
+spec:
+  podSelector:
+    matchLabels:
+      app: bari-ai-platform
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              bari.ai/network-role: ingress
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - podSelector: {}
+      ports:
+        - {protocol: TCP, port: 6333}
+        - {protocol: TCP, port: 5432}
+        - {protocol: TCP, port: 7687}
+        - {protocol: TCP, port: 5000}
+        - {protocol: TCP, port: 4318}
+        - {protocol: TCP, port: 8000}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}

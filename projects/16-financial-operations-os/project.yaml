@@ -1,0 +1,11 @@
+id: "16"
+slug: "16-financial-operations-os"
+title: "BARI AI-Native Financial Operations OS"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "financial-ops-os"
+engineering_signal: "financial recommendation with material-action approval"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

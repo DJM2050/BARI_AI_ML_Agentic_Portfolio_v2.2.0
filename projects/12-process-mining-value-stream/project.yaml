@@ -1,0 +1,11 @@
+id: "12"
+slug: "12-process-mining-value-stream"
+title: "BARI Process Mining & Value-Stream Intelligence"
+release: "2.2.0"
+status: "full-executable-project"
+primary_demo: "process-mining"
+engineering_signal: "variants, SLA, rework and bottleneck evidence"
+data_classification: "synthetic/reference"
+nda_boundary: "public-safe"
+standalone: true
+root_dependency: false

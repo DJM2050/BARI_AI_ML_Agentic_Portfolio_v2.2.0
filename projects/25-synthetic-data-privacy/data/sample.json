@@ -1,0 +1,11 @@
+{
+  "project_id": "25",
+  "purpose": "synthetic data, PII redaction and leakage checks",
+  "records": [
+    {
+      "id": "synthetic-001",
+      "label": "reference",
+      "source": "generated"
+    }
+  ]
+}

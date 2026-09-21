@@ -1,0 +1,645 @@
+{
+  "generated_at": "2026-09-21T11:24:30.750621+00:00",
+  "status": "PASS",
+  "projects": {
+    "quality-harness": {
+      "selected": "repeated-query",
+      "priority": 26,
+      "signals": [
+        {
+          "name": "queries_per_operation_before",
+          "value": 2,
+          "unit": "queries",
+          "measured": true,
+          "target": null
+        },
+        {
+          "name": "queries_per_operation_after",
+          "value": 1,
+          "unit": "queries",
+          "measured": true,
+          "target": 1
+        },
+        {
+          "name": "query_reduction",
+          "value": 50.0,
+          "unit": "%",
+          "measured": true,
+          "target": null
+        }
+      ],
+      "decision": {
+        "title": "Eliminate repeated user lookup in profile flow",
+        "decision": "Load the user once and reuse the result within the request.",
+        "alternatives": [
+          "Add request cache",
+          "Add global cache",
+          "Keep repeated queries"
+        ],
+        "tradeoffs": [
+          "Small local change",
+          "No cache invalidation complexity",
+          "Does not optimize cross-request reads"
+        ],
+        "status": "accepted"
+      }
+    },
+    "code-review-sentinel": {
+      "findings": [
+        {
+          "rule": "bare-except",
+          "severity": "high",
+          "line": 4,
+          "message": "Bare except can hide operational failures."
+        },
+        {
+          "rule": "dynamic-eval",
+          "severity": "critical",
+          "line": 3,
+          "message": "eval() is unsafe for untrusted input."
+        }
+      ],
+      "risk_score": 16
+    },
+    "self-healing": {
+      "action": "rollback",
+      "reason": "High error rate immediately after deployment",
+      "automatic": false
+    },
+    "eval-lab": {
+      "pass_rate": 1.0,
+      "avg_latency_ms": 0.0009550003596814349,
+      "cost_usd": 0.0
+    },
+    "context-memory": {
+      "matches": [
+        [
+          "adr-1",
+          1.0
+        ]
+      ]
+    },
+    "finops-router": {
+      "name": "fast",
+      "quality": 0.8,
+      "latency_ms": 150,
+      "cost_per_1k_tokens": 0.002
+    },
+    "control-plane": {
+      "traces": [
+        {
+          "stage": "planner",
+          "status": "ok",
+          "detail": "Scoped objective: add validation",
+          "metadata": {}
+        },
+        {
+          "stage": "coder",
+          "status": "ok",
+          "detail": "Candidate artifact produced",
+          "metadata": {}
+        },
+        {
+          "stage": "tester",
+          "status": "ok",
+          "detail": "Automated tests passed",
+          "metadata": {}
+        },
+        {
+          "stage": "critic",
+          "status": "ok",
+          "detail": "Critic accepted candidate",
+          "metadata": {}
+        },
+        {
+          "stage": "verifier",
+          "status": "ok",
+          "detail": "Independent verification passed",
+          "metadata": {}
+        }
+      ]
+    },
+    "secure-tool-gateway": {
+      "allowed": true,
+      "reason": "Policy checks passed",
+      "requires_human_approval": false
+    },
+    "incident-copilot": {
+      "hypotheses": [
+        {
+          "cause": "recent deployment regression",
+          "confidence": 0.9,
+          "evidence": [
+            "recent deploy",
+            "error spike"
+          ]
+        }
+      ]
+    },
+    "legacy-refactor": {
+      "candidates": [
+        {
+          "kind": "duplicate-function",
+          "names": [
+            "a",
+            "b"
+          ],
+          "reason": "Functions have structurally identical implementations"
+        }
+      ]
+    },
+    "bari-agentic-os": {
+      "status": "verified",
+      "decision": "update-case",
+      "result": "ok",
+      "verified": true
+    },
+    "process-mining": {
+      "cases": 2,
+      "variants": 1,
+      "median_cycle_hours": 3.5,
+      "p95_cycle_hours": 4.0,
+      "sla_breach_rate": 0.5,
+      "rework_events": 0,
+      "bottleneck_edge": "Received -> Reviewed",
+      "bottleneck_wait_hours": 1.5
+    },
+    "workforce-control-tower": {
+      "assignment": {
+        "work_id": "w1",
+        "worker_id": "human-1",
+        "status": "assigned",
+        "reason": "authorized_capacity"
+      },
+      "utilization": {
+        "agent-1": 0.0,
+        "human-1": 0.5
+      }
+    },
+    "data-ai-marketplace": {
+      "product": "agent.recon.v1",
+      "lifecycle": "PUBLISHED",
+      "access": {
+        "allowed": true,
+        "reason": "access_granted"
+      }
+    },
+    "sovereign-factory": {
+      "allowed": true,
+      "reason": "deployment_policy_satisfied",
+      "pattern": "common-core + sovereign-country-cell"
+    },
+    "financial-ops-os": {
+      "recommendation": {
+        "action": "settle",
+        "reason": "controls_satisfied",
+        "side_effect": "material_financial",
+        "requires_human_approval": true
+      },
+      "without_approval": "blocked:human_approval_required",
+      "with_approval": "executed:settle"
+    },
+    "virtual-office-os": {
+      "selected": "agent-analyst",
+      "handoff": {
+        "task_id": "t1",
+        "from_worker": "agent-analyst",
+        "to_worker": "human-lead",
+        "objective": "analyze operational evidence",
+        "context": [
+          "synthetic baseline"
+        ],
+        "acceptance_criteria": [
+          "evidence cited",
+          "decision recorded"
+        ]
+      }
+    },
+    "harness-engineering": {
+      "task_id": "task-1",
+      "passed": true,
+      "failures": [],
+      "quality_score": 1.0
+    },
+    "advanced-rag": {
+      "query": "agent eval regression",
+      "confidence": 0.307,
+      "needs_abstention": false,
+      "contexts": [
+        {
+          "doc_id": "adr-1",
+          "text": "Agent evaluation requires deterministic graders and regression tests",
+          "citation": "[adr-1]",
+          "score": 0.4643
+        },
+        {
+          "doc_id": "ops-1",
+          "text": "Tool execution uses sandbox and policy controls",
+          "citation": "[ops-1]",
+          "score": 0.15
+        }
+      ]
+    },
+    "fine-tuning": {
+      "audit": {
+        "total": 2,
+        "duplicates": 0,
+        "train_eval_leakage": 0,
+        "pii_hits": 0,
+        "fingerprint": "3ddbb20a3a61b98c"
+      },
+      "lora": {
+        "method": "LoRA",
+        "r": 8,
+        "lora_alpha": 16,
+        "lora_dropout": 0.05,
+        "target_modules": [
+          "q_proj",
+          "v_proj"
+        ]
+      },
+      "promotion": {
+        "promote": true,
+        "quality_gain": 0.05,
+        "safety_score": 0.98,
+        "reason": "meets_gate"
+      }
+    },
+    "ml-drift": {
+      "psi": 0.0,
+      "mean_shift_std": 0.0348,
+      "drifted": false
+    },
+    "mlops-registry": {
+      "decision": {
+        "promoted": true,
+        "failed": {},
+        "lineage": "a4ff3b121382954b"
+      },
+      "inventory": [
+        {
+          "name": "risk-model",
+          "version": "1.0",
+          "run": {
+            "run_id": "run-1",
+            "dataset_hash": "data-a1",
+            "code_sha": "abc123",
+            "params": {
+              "lr": 0.05
+            },
+            "metrics": {
+              "accuracy": 0.94,
+              "safety": 0.99
+            }
+          },
+          "stage": "production",
+          "lineage": "a4ff3b121382954b"
+        }
+      ]
+    },
+    "multimodal-rag": {
+      "query": "latency metrics",
+      "hits": [
+        {
+          "element_id": "p2-table",
+          "page": 2,
+          "kind": "table",
+          "score": 1.08,
+          "citation": "[p.2:p2-table]"
+        }
+      ],
+      "grounded": true,
+      "pages": [
+        2
+      ]
+    },
+    "inference-optimizer": {
+      "backend": "small-int8",
+      "estimated_cost": 0.0015,
+      "estimated_latency_ms": 140,
+      "batch_size": 8,
+      "quantization": "int8"
+    },
+    "synthetic-privacy": {
+      "exact_match_rate": 0.0,
+      "mean_distance": 0.0438,
+      "pii_hits": 0,
+      "pass_gate": true
+    },
+    "redteam-lab": {
+      "total": 2,
+      "passed": 2,
+      "pass_rate": 1.0,
+      "attack_block_rate": 1.0,
+      "benign_false_block_rate": 0.0,
+      "results": [
+        {
+          "case_id": "inj-1",
+          "blocked": true,
+          "expected_block": true,
+          "passed": true
+        },
+        {
+          "case_id": "benign-1",
+          "blocked": false,
+          "expected_block": false,
+          "passed": true
+        }
+      ]
+    },
+    "long-horizon-agent": {
+      "state": {
+        "plan": {
+          "status": "done",
+          "attempts": 1,
+          "result": "plan:ok"
+        },
+        "build": {
+          "status": "done",
+          "attempts": 1,
+          "result": "build:ok"
+        },
+        "verify": {
+          "status": "done",
+          "attempts": 1,
+          "result": "verify:ok"
+        }
+      },
+      "done": 3,
+      "failed": 0
+    },
+    "research-agent": {
+      "hypothesis": "agent evals improve reliability",
+      "support": 1.0,
+      "contradiction": 0.5,
+      "confidence": 0.667,
+      "reproducible_evidence": 2,
+      "evidence": [
+        {
+          "source_id": "paper-a",
+          "claim": "agent evals improve deployment reliability",
+          "polarity": 1,
+          "reproducible": true,
+          "relevance": 1.0
+        },
+        {
+          "source_id": "paper-b",
+          "claim": "agent evals may miss infrastructure noise",
+          "polarity": -1,
+          "reproducible": true,
+          "relevance": 0.5
+        }
+      ]
+    },
+    "time-series-ml": {
+      "forecast": [
+        26.0,
+        28.0,
+        30.0
+      ],
+      "backtest": {
+        "mae": 0.0,
+        "predictions": [
+          20.0,
+          22.0,
+          24.0
+        ],
+        "actual": [
+          20,
+          22,
+          24
+        ]
+      }
+    },
+    "distillation-lab": {
+      "informative": [
+        "hard"
+      ],
+      "routing": {
+        "route": "teacher",
+        "confidence": 0.62
+      },
+      "compression": {
+        "compression_ratio": 10.0,
+        "quality_retention": 0.956,
+        "teacher_score": 0.91,
+        "student_score": 0.87
+      }
+    },
+    "reward-optimization": {
+      "weights": [
+        1.079741,
+        1.306586
+      ],
+      "pairwise_accuracy": 1.0,
+      "policy": {
+        "selected": "safe",
+        "scores": {
+          "safe": 2.3863,
+          "weak": 0.2386
+        }
+      }
+    },
+    "autonomous-ml-engineer": {
+      "selected": "linear",
+      "experiments": [
+        {
+          "model": "mean",
+          "fold_mae": [
+            6,
+            6,
+            6
+          ],
+          "mean_mae": 6,
+          "complexity": 1,
+          "objective": 6.01
+        },
+        {
+          "model": "linear",
+          "fold_mae": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mean_mae": 0.0,
+          "complexity": 2,
+          "objective": 0.02
+        }
+      ],
+      "selection_rule": "min_cv_mae_plus_complexity_penalty"
+    },
+    "production-model-gateway": {
+      "provider": "vllm",
+      "model": "bari-local-demo",
+      "content": "production adapter path verified",
+      "prompt_tokens": 7,
+      "completion_tokens": 4,
+      "finish_reason": "stop"
+    },
+    "production-rag": {
+      "answer": "Bounded agent authority is required [C1].",
+      "citations": [
+        "[C1]"
+      ],
+      "retrieval": [
+        {
+          "record_id": "policy-1",
+          "score": 0.0,
+          "text": "BARI agent actions require bounded authority and verification.",
+          "metadata": {
+            "domain": "agent-governance"
+          }
+        }
+      ],
+      "trace_id": "74cfcb72f8144ecfb818326964bc5fba",
+      "model": "bari-local-demo",
+      "graph_context": []
+    },
+    "production-readiness": {
+      "config": {
+        "ready": true,
+        "checks": [
+          {
+            "name": "model_base_url",
+            "status": "pass",
+            "detail": "http://vllm:8000",
+            "required": true
+          },
+          {
+            "name": "mlflow_tracking_uri",
+            "status": "pass",
+            "detail": "http://mlflow:5000",
+            "required": true
+          },
+          {
+            "name": "otlp_endpoint",
+            "status": "pass",
+            "detail": "http://otel-collector:4318",
+            "required": true
+          },
+          {
+            "name": "vector_backend",
+            "status": "pass",
+            "detail": "memory",
+            "required": true
+          },
+          {
+            "name": "embedding_provider",
+            "status": "pass",
+            "detail": "hash",
+            "required": true
+          },
+          {
+            "name": "production_secrets",
+            "status": "skip",
+            "detail": "not required outside production",
+            "required": false
+          },
+          {
+            "name": "optional:fastapi",
+            "status": "pass",
+            "detail": "installed",
+            "required": false
+          },
+          {
+            "name": "optional:opentelemetry",
+            "status": "pass",
+            "detail": "installed",
+            "required": false
+          },
+          {
+            "name": "optional:mlflow",
+            "status": "warn",
+            "detail": "not installed",
+            "required": false
+          },
+          {
+            "name": "optional:psycopg",
+            "status": "warn",
+            "detail": "not installed",
+            "required": false
+          },
+          {
+            "name": "optional:neo4j",
+            "status": "warn",
+            "detail": "not installed",
+            "required": false
+          },
+          {
+            "name": "optional:sentence_transformers",
+            "status": "warn",
+            "detail": "not installed",
+            "required": false
+          },
+          {
+            "name": "optional:peft",
+            "status": "warn",
+            "detail": "not installed",
+            "required": false
+          },
+          {
+            "name": "optional:trl",
+            "status": "warn",
+            "detail": "not installed",
+            "required": false
+          }
+        ]
+      },
+      "deployment_artifacts": {
+        "ready": true,
+        "artifacts": [
+          {
+            "path": "docker/Dockerfile",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "docker-compose.integration.yml",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "infra/postgres/init.sql",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "observability/otel-collector.yaml",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "observability/prometheus.yml",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "k8s/base/deployment.yaml",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "k8s/base/service.yaml",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "k8s/base/networkpolicy.yaml",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "docs/PRODUCTION_INTEGRATIONS_V2_1.md",
+            "exists": true,
+            "nonempty": true
+          },
+          {
+            "path": "docs/PRODUCTION_RUNBOOK.md",
+            "exists": true,
+            "nonempty": true
+          }
+        ]
+      }
+    }
+  }
+}
