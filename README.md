@@ -8,6 +8,11 @@ This repository is a QA-gated portfolio of **34 engineering projects with 35 run
 
 > **Privacy/NDA boundary:** all enterprise examples are anonymized as **BARI Technologies** and use synthetic/reference data. No confidential source code, telemetry, customer data or proprietary implementation details from another organization are included. See [`docs/PRIVACY_NDA.md`](docs/PRIVACY_NDA.md).
 
+
+## Canonical portfolio governance
+
+This repository is the **single canonical source of truth** for BARI Technologies AI/ML and agentic engineering projects. The earlier [`ai-native-engineering-portfoliov1.0`](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) repository is retained as a legacy companion for continuity only; it is not a second independent project portfolio. See [`docs/PORTFOLIO_GOVERNANCE.md`](docs/PORTFOLIO_GOVERNANCE.md) for ownership, evidence and change-control rules.
+
 ## Portfolio tracks
 
 | Track | What it demonstrates |
