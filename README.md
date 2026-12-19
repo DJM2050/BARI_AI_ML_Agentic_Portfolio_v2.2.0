@@ -11,7 +11,7 @@ This repository is a QA-gated portfolio of **34 engineering projects with 35 run
 
 ## Canonical portfolio governance
 
-This repository is the **single canonical source of truth** for BARI Technologies AI/ML and agentic engineering projects. The earlier [`ai-native-engineering-portfoliov1.0`](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) repository is retained as a legacy companion for continuity only; it is not a second independent project portfolio. See [`docs/PORTFOLIO_GOVERNANCE.md`](docs/PORTFOLIO_GOVERNANCE.md) for ownership, evidence and change-control rules. The file-level comparison and migration decisions are recorded in [`docs/LEGACY_CONSOLIDATION_AUDIT.md`](docs/LEGACY_CONSOLIDATION_AUDIT.md).
+This repository is the **canonical source of truth for BARI Technologies' broad AI/ML and enterprise agentic engineering portfolio**. The [`ai-native-engineering-portfoliov1.0`](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) repository is now an active specialist portfolio for AI-native software delivery: SDLC orchestration, repository intelligence and bounded candidate-workspace controls. Its 34 inherited AI/ML reference packages overlap substantially with this BARI catalogue and are not counted as additional unique capabilities; its new Projects 35–37 are distinct specialist work. See [`docs/PORTFOLIO_GOVERNANCE.md`](docs/PORTFOLIO_GOVERNANCE.md) for repository ownership and cross-portfolio boundaries, and [`docs/LEGACY_CONSOLIDATION_AUDIT.md`](docs/LEGACY_CONSOLIDATION_AUDIT.md) for the historical file comparison.
 
 ## Portfolio tracks
 
@@ -24,7 +24,7 @@ This repository is the **single canonical source of truth** for BARI Technologie
 | **AI Systems & Inference** | model routing, cost/latency budgets, batching, quantization metadata, privacy, synthetic data |
 | **Agentic & Multi-Agent Systems** | long-horizon orchestration, bounded tools, human approval, evaluator/critic/verifier patterns |
 | **Enterprise AI / BARI OS** | process intelligence, digital workforce, governed AI marketplace, sovereign deployment, financial controls |
-| **Production AI Platform** | vLLM/model gateway, Qdrant/pgvector/Neo4j, MLflow, OpenTelemetry, FastAPI, Docker and Kubernetes |
+| **Production AI Platform** | vLLM/model gateway, Qdrant/pgvector/Neo4j, MLflow, OpenTelemetry, FastAPI, Docker and Kubernetes |\n| **AI-Native Software Delivery (specialist)** | Cross-repository SDLC control, repository intelligence and bounded agent workspaces; developed in the [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) |
 
 ## System architecture
 
