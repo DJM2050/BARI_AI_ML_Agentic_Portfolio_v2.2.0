@@ -23,14 +23,28 @@ The canonical BARI portfolio owns:
 
 Sector-specific solutions remain in their own repositories. Telecom AI, digital health AI and other sector implementations are not merged into this general-purpose project catalogue.
 
-## Companion repository
+## Specialist repository: AI-native software engineering
 
-The earlier repository [ai-native-engineering-portfoliov1.0](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) is retained as a **legacy companion/reference repository** for continuity and historical links.
+The [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) is an **active specialist repository** for AI-assisted software delivery and engineering automation.
 
-It is not a second independent portfolio, does not define a separate project count, and is not the source of truth for current project status. New projects, fixes, test evidence, releases and roadmap changes must be made in this canonical BARI repository.
+It owns differentiated work such as:
+- AI-native SDLC orchestration and human-controlled release gates (Project 35);
+- Python repository intelligence and change-impact analysis (Project 36);
+- bounded agent candidate-workspace staging and integrity controls (Project 37).
 
-Where the companion and canonical repository contain the same project or implementation, count and cite it once, using the canonical BARI repository.
+BARI remains the canonical home for broad AI/ML engineering, RAG, MLOps, fine-tuning, enterprise AI and general agentic systems. AI-Native owns the specialist software-delivery lifecycle. The repositories are complementary, not competing general-purpose AI/ML portfolios.
 
+The AI-Native repository retains 34 earlier AI/ML reference packages that substantially overlap with this BARI catalogue. Those inherited packages preserve historical continuity and must not be counted as 34 additional unique capabilities. Its three new specialist projects (35–37) are independently developed and maintained in the AI-Native repository.
+
+## Change-control rules
+
+1. Make broad AI/ML, RAG, MLOps, fine-tuning and enterprise agentic project changes in this BARI repository.
+2. Make AI-native SDLC, repository intelligence and candidate workspace changes in the specialist AI-Native repository.
+3. Keep project IDs and evidence in their owning repository; link across repositories rather than duplicating implementations.
+4. Keep sector-specific telecom, digital health and other sector implementations in their own repositories.
+5. Preserve source attribution and license notices for any reused or imported material.
+6. Do not aggregate overlapping project counts across BARI and AI-Native.
+ 
 ## Change-control rules
 
 1. Make active project changes in this repository first.
