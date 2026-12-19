@@ -1,5 +1,12 @@
 # Legacy Repository Consolidation Audit
 
+## Subsequent repository status update — 19 December 2026
+
+After this file-level consolidation audit, the repository owner resumed active development of the AI-Native Engineering repository as a specialist portfolio for AI-native software delivery. Projects 35–37 (SDLC control, repository intelligence and bounded workspace staging) are new differentiated work in that specialist repository.
+
+The earlier 34 AI/ML packages remain overlapping historical reference material; they are not counted as additional unique AI/ML capabilities. BARI remains canonical for broad AI/ML, RAG, MLOps and enterprise agentic engineering. The AI-Native repository is no longer described as an inactive legacy companion.
+
+
 **Audit date:** 2026-12-19  
 **Canonical repository:** [BARI Technologies AI/ML & Agentic Engineering Portfolio](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0)  
 **Legacy companion:** [ai-native-engineering-portfoliov1.0](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0)
