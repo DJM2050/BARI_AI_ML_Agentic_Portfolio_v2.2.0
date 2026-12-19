@@ -4,6 +4,8 @@ from hmac import compare_digest
 import os
 from typing import Any
 
+from ai_native_portfolio import __version__
+
 from .config import ProductionSettings, build_readiness_report
 from .embeddings import HashEmbeddingProvider, SentenceTransformerEmbeddingProvider
 from .model_gateway import ModelGateway, VLLMProvider
@@ -77,7 +79,7 @@ def create_app(rag_service: Any | None = None, settings: ProductionSettings | No
         raise RuntimeError("Install the 'service' optional dependencies to run FastAPI") from exc
 
     settings = settings or ProductionSettings.from_env()
-    app = FastAPI(title="BARI AI Platform API", version="2.1.1")
+    app = FastAPI(title="BARI AI Platform API", version=__version__)
 
     def authorize(authorization: str | None, x_api_key: str | None) -> None:
         if settings.environment.lower() not in {"prod", "production"}:
@@ -94,7 +96,7 @@ def create_app(rag_service: Any | None = None, settings: ProductionSettings | No
 
     @app.get("/healthz")
     def healthz():
-        return {"status": "ok", "service": settings.service_name, "version": "2.1.1"}
+        return {"status": "ok", "service": settings.service_name, "version": __version__}
 
     @app.get("/readyz")
     def readyz():
