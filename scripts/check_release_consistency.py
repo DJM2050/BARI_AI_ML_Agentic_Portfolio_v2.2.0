@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_PROJECTS = 34
-VERSION_RE = re.compile(r'__version__\\s*=\\s*["\\']([^"\\']+)["\\']')
+VERSION_RE = re.compile(r"__version__\\s*=\\s*['\"]([^'\"]+)['\"]")
 
 
 def read_toml_version(path: Path) -> str:
