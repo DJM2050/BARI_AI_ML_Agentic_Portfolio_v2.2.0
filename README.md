@@ -1,5 +1,7 @@
 # BARI Technologies — AI Engineering, ML Engineering & Agentic Systems Portfolio
 
+<p align="center"><img src="assets/bari-agentic-ai-banner.svg" alt="BARI AI ML and agentic engineering portfolio banner" width="100%"/></p>
+
 **Dereje Mitiku — AI Engineering · ML Engineering · Agent Harnesses · RAG · Fine-Tuning · Agentic Systems · AI Research · Enterprise AI Architecture**
 
 This repository is a QA-gated portfolio of **34 engineering projects with 35 runnable demos** spanning the modern AI stack: software/agent harness engineering, retrieval and knowledge systems, post-training and fine-tuning controls, ML/MLOps, inference optimization, safety evaluation, long-horizon agents, research workflows and BARI Technologies enterprise Agentic OS patterns.
