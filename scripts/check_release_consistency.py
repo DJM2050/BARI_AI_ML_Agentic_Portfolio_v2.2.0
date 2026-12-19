@@ -2,15 +2,13 @@
 from __future__ import annotations
 
 import json
-import re
+import ast
 import sys
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_PROJECTS = 34
-VERSION_RE = re.compile(r"__version__\\s*=\\s*['\"]([^'\"]+)['\"]")
-
 
 def read_toml_version(path: Path) -> str:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -18,10 +16,14 @@ def read_toml_version(path: Path) -> str:
 
 
 def read_init_version(path: Path) -> str:
-    match = VERSION_RE.search(path.read_text(encoding="utf-8"))
-    if not match:
-        raise ValueError(f"missing __version__ in {path}")
-    return match.group(1)
+    module = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in module.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == "__version__":
+                    if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                        return node.value.value
+    raise ValueError(f"missing literal __version__ assignment in {path}")
 
 
 def main() -> int:
