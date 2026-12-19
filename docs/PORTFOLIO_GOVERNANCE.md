@@ -1,16 +1,14 @@
-# Canonical Portfolio & Repository Governance
+# BARI Portfolio Governance & Specialist Repository Boundaries
 
 ## Decision
 
-**BARI Technologies — AI Engineering, ML Engineering & Agentic Systems Portfolio** is the canonical, actively maintained home for the general-purpose AI/ML and agentic engineering portfolio.
+**BARI Technologies — AI Engineering, ML Engineering & Agentic Systems Portfolio** is the canonical, actively maintained home for the broad AI/ML and enterprise agentic engineering portfolio.
 
 Canonical repository: https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0
 
-The repository contains the authoritative project catalogue, source tree, runnable demonstrations, QA gates, reports, architecture records and roadmap for this portfolio.
+It owns the authoritative broad AI/ML project catalogue, source tree, runnable demonstrations, QA gates, reports, architecture records and roadmap.
 
-## Scope
-
-The canonical BARI portfolio owns:
+## BARI scope
 
 - AI engineering and agent harnesses
 - RAG, GraphRAG and knowledge systems
@@ -23,18 +21,18 @@ The canonical BARI portfolio owns:
 
 Sector-specific solutions remain in their own repositories. Telecom AI, digital health AI and other sector implementations are not merged into this general-purpose project catalogue.
 
-## Specialist repository: AI-native software engineering
+## Active specialist repository: AI-native software engineering
 
 The [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) is an **active specialist repository** for AI-assisted software delivery and engineering automation.
 
-It owns differentiated work such as:
-- AI-native SDLC orchestration and human-controlled release gates (Project 35);
-- Python repository intelligence and change-impact analysis (Project 36);
-- bounded agent candidate-workspace staging and integrity controls (Project 37).
+It owns differentiated capabilities:
+- Project 35 — AI-native SDLC orchestration and human-controlled release gates.
+- Project 36 — Python repository intelligence and change-impact analysis.
+- Project 37 — bounded agent candidate-workspace staging and integrity controls.
 
 BARI remains the canonical home for broad AI/ML engineering, RAG, MLOps, fine-tuning, enterprise AI and general agentic systems. AI-Native owns the specialist software-delivery lifecycle. The repositories are complementary, not competing general-purpose AI/ML portfolios.
 
-The AI-Native repository retains 34 earlier AI/ML reference packages that substantially overlap with this BARI catalogue. Those inherited packages preserve historical continuity and must not be counted as 34 additional unique capabilities. Its three new specialist projects (35–37) are independently developed and maintained in the AI-Native repository.
+The AI-Native repository also retains 34 earlier AI/ML reference packages that substantially overlap with this BARI catalogue. Those inherited packages preserve historical continuity and must not be counted as 34 additional unique capabilities. Its three new specialist projects (35–37) are independently developed and maintained in the AI-Native repository.
 
 ## Change-control rules
 
@@ -44,18 +42,9 @@ The AI-Native repository retains 34 earlier AI/ML reference packages that substa
 4. Keep sector-specific telecom, digital health and other sector implementations in their own repositories.
 5. Preserve source attribution and license notices for any reused or imported material.
 6. Do not aggregate overlapping project counts across BARI and AI-Native.
- 
-## Change-control rules
 
-1. Make active project changes in this repository first.
-2. Keep project IDs stable; record substantive changes in the changelog and project documentation.
-3. Do not copy project folders into the companion repository to create duplicate evidence.
-4. If a legacy link needs preservation, point it to the corresponding canonical BARI path.
-5. Resolve any differences in code, tests, licenses or commit history by review; do not overwrite history blindly.
-6. Preserve source attribution and license notices for any reused or imported material.
+## Current BARI status
 
-## Current status
+The BARI README describes 34 projects and 35 runnable demonstrations. Those figures belong to this repository's broad AI/ML catalogue and QA contract only. They must not be added to the inherited AI/ML package count in AI-Native.
 
-The canonical README describes 34 projects and 35 runnable demonstrations. Those figures belong to this repository's current catalogue and QA contract only. They must not be added to any count shown by the companion repository.
-
-The repository is a public engineering portfolio with synthetic/reference data. Its local QA and integration code do not, by themselves, establish external production deployment or production operational validation.
+Both repositories are public engineering portfolios using synthetic/reference data. Local QA and integration code do not, by themselves, establish external production deployment or production operational validation.
