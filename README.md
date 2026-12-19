@@ -126,6 +126,7 @@ See [`docs/AI_ENGINEERING_RESEARCH_ROADMAP.md`](docs/AI_ENGINEERING_RESEARCH_ROA
 
 - [`docs/BARI_AGENTIC_ENTERPRISE_OS.md`](docs/BARI_AGENTIC_ENTERPRISE_OS.md)
 - [`docs/BARI_USE_CASE_CATALOG.md`](docs/BARI_USE_CASE_CATALOG.md)
+- [`docs/END_TO_END_WORKFLOWS.md`](docs/END_TO_END_WORKFLOWS.md)
 - [`docs/PRIVACY_NDA.md`](docs/PRIVACY_NDA.md)
 
 ## Core engineering principles
