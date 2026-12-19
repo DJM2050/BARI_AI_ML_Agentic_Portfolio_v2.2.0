@@ -28,7 +28,8 @@ The [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engin
 It owns differentiated capabilities:
 - Project 35 — AI-native SDLC orchestration and human-controlled release gates.
 - Project 36 — Python repository intelligence and change-impact analysis.
-- Project 37 — bounded agent candidate-workspace staging and integrity controls.\n- Project 38 — Ed25519-signed evidence bundles and trusted-key release attestation.
+- Project 37 — bounded agent candidate-workspace staging and integrity controls.
+- Project 38 — Ed25519-signed evidence bundles and trusted-key release attestation.
 
 BARI remains the canonical home for broad AI/ML engineering, RAG, MLOps, fine-tuning, enterprise AI and general agentic systems. AI-Native owns the specialist software-delivery lifecycle. The repositories are complementary, not competing general-purpose AI/ML portfolios.
 
