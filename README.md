@@ -24,7 +24,8 @@ This repository is the **canonical source of truth for BARI Technologies' broad 
 | **AI Systems & Inference** | model routing, cost/latency budgets, batching, quantization metadata, privacy, synthetic data |
 | **Agentic & Multi-Agent Systems** | long-horizon orchestration, bounded tools, human approval, evaluator/critic/verifier patterns |
 | **Enterprise AI / BARI OS** | process intelligence, digital workforce, governed AI marketplace, sovereign deployment, financial controls |
-| **Production AI Platform** | vLLM/model gateway, Qdrant/pgvector/Neo4j, MLflow, OpenTelemetry, FastAPI, Docker and Kubernetes |\n| **AI-Native Software Delivery (specialist)** | Cross-repository SDLC control, repository intelligence and bounded agent workspaces; developed in the [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) |
+| **Production AI Platform** | vLLM/model gateway, Qdrant/pgvector/Neo4j, MLflow, OpenTelemetry, FastAPI, Docker and Kubernetes |
+| **AI-Native Software Delivery (specialist)** | Cross-repository SDLC control, repository intelligence and bounded agent workspaces; developed in the [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) |
 
 ## System architecture
 
