@@ -12,6 +12,7 @@ For an individual standalone project:
 
 ```bash
 cd projects/NN-project-name
+python -m pip install -e '.[test]'
 python -m pytest -q
 ```
 
