@@ -30,10 +30,11 @@ It owns differentiated capabilities:
 - Project 36 — Python repository intelligence and change-impact analysis.
 - Project 37 — bounded agent candidate-workspace staging and integrity controls.
 - Project 38 — Ed25519-signed evidence bundles and trusted-key release attestation.
+- Project 39 — CycloneDX SBOM generation, dependency pinning and supply-chain policy checks.
 
 BARI remains the canonical home for broad AI/ML engineering, RAG, MLOps, fine-tuning, enterprise AI and general agentic systems. AI-Native owns the specialist software-delivery lifecycle. The repositories are complementary, not competing general-purpose AI/ML portfolios.
 
-The AI-Native repository also retains 34 earlier AI/ML reference packages that substantially overlap with this BARI catalogue. Those inherited packages preserve historical continuity and must not be counted as 34 additional unique capabilities. Its four new specialist projects (35–38) are independently developed and maintained in the AI-Native repository.
+The AI-Native repository also retains 34 earlier AI/ML reference packages that substantially overlap with this BARI catalogue. Those inherited packages preserve historical continuity and must not be counted as 34 additional unique capabilities. Its five new specialist projects (35–39) are independently developed and maintained in the AI-Native repository.
 
 ## Change-control rules
 
