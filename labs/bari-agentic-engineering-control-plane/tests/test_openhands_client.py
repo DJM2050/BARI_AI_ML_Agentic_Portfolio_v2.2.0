@@ -217,3 +217,13 @@ def test_openhands_denies_when_trusted_approval_verifier_is_missing():
             approval_id="APPROVAL-123",
         )
     assert transport.requests == []
+
+
+def test_openhands_final_response_is_read_only_and_uuid_scoped():
+    transport = FakeTransport([(200, {"response": "Completed bounded task"})])
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
+    result = client.get_final_response("12345678-abcd-4abc-8def-1234567890ab")
+    assert result["response"] == "Completed bounded task"
+    request, _ = transport.requests[0]
+    assert request.get_method() == "GET"
+    assert request.full_url.endswith("/api/conversations/12345678-abcd-4abc-8def-1234567890ab/agent_final_response")
