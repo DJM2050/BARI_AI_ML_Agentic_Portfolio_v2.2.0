@@ -1,6 +1,7 @@
 """SQLite-backed tenant-scoped idempotency ledger for workflow intake."""
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -29,7 +30,7 @@ class SQLiteIdempotencyStore:
     def __init__(self, database_path: Path):
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute(
                 """
