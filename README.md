@@ -1,3 +1,7 @@
+<p align="center"><img src="assets/brand/bari-corporate-banner.svg" alt="BARI Technologies corporate identity: Technology That Moves Business Forward, connecting AI engineering, enterprise architecture, digital transformation, cybersecurity, telecom, digital health and intelligent infrastructure" width="100%"/></p>
+
+> **BARI Technologies** is the public-facing master brand. This portfolio is its canonical broad AI/ML and agentic engineering showcase. See the [brand guidelines](docs/BRAND_GUIDELINES.md), [brand architecture](docs/BRAND_ARCHITECTURE.md), [design tokens](assets/brand/design-tokens.json) and [asset register](ASSET_REGISTER_BRAND.md).
+
 # BARI Technologies — AI Engineering, ML Engineering & Agentic Systems Portfolio
 
 <p align="center"><img src="assets/bari-agentic-ai-banner.svg" alt="BARI AI ML and agentic engineering portfolio banner" width="100%"/></p>
@@ -11,7 +15,31 @@ This repository is a QA-gated portfolio of **34 engineering projects with 35 run
 
 ## Canonical portfolio governance
 
-This repository is the **canonical source of truth for BARI Technologies' broad AI/ML and enterprise agentic engineering portfolio**. The [`ai-native-engineering-portfoliov1.0`](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) repository is now an active specialist portfolio for AI-native software delivery: SDLC orchestration, repository intelligence, bounded candidate-workspace controls, signed release attestations, and CycloneDX SBOM/dependency policy checks. Its 34 inherited AI/ML reference packages overlap substantially with this BARI catalogue and are not counted as additional unique capabilities; its new Projects 35–39 are distinct specialist work. See [`docs/PORTFOLIO_GOVERNANCE.md`](docs/PORTFOLIO_GOVERNANCE.md) for repository ownership and cross-portfolio boundaries, and [`docs/LEGACY_CONSOLIDATION_AUDIT.md`](docs/LEGACY_CONSOLIDATION_AUDIT.md) for the historical file comparison.
+This repository is the **canonical source of truth for BARI Technologies' broad AI/ML and enterprise agentic engineering portfolio**. The [`ai-native-engineering-portfoliov1.0`](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) repository is now an active specialist portfolio for AI-native software delivery: SDLC orchestration, repository intelligence, bounded candidate-workspace controls, signed release attestations, CycloneDX SBOM/dependency policy checks, and fail-closed release admission. Its 34 inherited AI/ML reference packages overlap substantially with this BARI catalogue and are not counted as additional unique capabilities; its specialist Projects 35–40 are distinct specialist work. See [`docs/PORTFOLIO_GOVERNANCE.md`](docs/PORTFOLIO_GOVERNANCE.md) for repository ownership and cross-portfolio boundaries, and [`docs/LEGACY_CONSOLIDATION_AUDIT.md`](docs/LEGACY_CONSOLIDATION_AUDIT.md) for the historical file comparison.
+
+## BARI corporate visual system
+
+The following diagrams establish the corporate-level architecture and portfolio taxonomy. They are reference views, not deployment claims; engagement-specific designs must be validated against actual requirements, controls and operating constraints.
+
+### Solution portfolio map
+
+<p align="center"><img src="assets/brand/bari-solution-portfolio-map.svg" alt="BARI Technologies portfolio map showing BARI AI and Digital, Telecom, Cybersecurity, Health and Infrastructure under one master brand, supported by shared enterprise architecture, governance, security, data, quality and operational assurance" width="100%"/></p>
+
+### Enterprise AI reference architecture
+
+<p align="center"><img src="assets/brand/bari-enterprise-ai-reference-architecture.svg" alt="Conceptual BARI enterprise AI reference architecture connecting experience channels, orchestration, intelligence, data, trust and governance, platform engineering, enterprise systems, integration and operational assurance" width="100%"/></p>
+
+### Cybersecurity engineering reference architecture
+
+<p align="center"><img src="assets/brand/bari-cybersecurity-reference-architecture.svg" alt="Cybersecurity reference architecture connecting identity, endpoints, cloud, network and application telemetry to detection, AI-assisted investigation and human-authorized security response" width="100%"/></p>
+
+Cybersecurity is a distinct BARI domain covering security architecture, Zero Trust, detection engineering, AI security, cloud/platform assurance and cyber resilience. Its capability taxonomy and staged roadmap are documented in the [Cybersecurity Engineering domain brief](docs/CYBERSECURITY_PORTFOLIO.md). A dedicated specialist repository is not yet established; this page does not imply a deployed SOC or production XDR service.
+
+### Engineering lifecycle
+
+<p align="center"><img src="assets/brand/bari-engineering-lifecycle.svg" alt="Six-stage BARI engineering lifecycle: discover, architect, engineer, validate, operate and improve, supported by evidence, security, governance, human accountability and measurable value" width="100%"/></p>
+
+[Brand guidelines](docs/BRAND_GUIDELINES.md) · [Portfolio architecture](docs/BRAND_ARCHITECTURE.md) · [Design tokens](assets/brand/design-tokens.json) · [Asset register](ASSET_REGISTER_BRAND.md) · [Brand implementation QA](docs/BRAND_IMPLEMENTATION_QA.md)
 
 ## Portfolio tracks
 
@@ -25,6 +53,7 @@ This repository is the **canonical source of truth for BARI Technologies' broad 
 | **Agentic & Multi-Agent Systems** | long-horizon orchestration, bounded tools, human approval, evaluator/critic/verifier patterns |
 | **Enterprise AI / BARI OS** | process intelligence, digital workforce, governed AI marketplace, sovereign deployment, financial controls |
 | **Production AI Platform** | vLLM/model gateway, Qdrant/pgvector/Neo4j, MLflow, OpenTelemetry, FastAPI, Docker and Kubernetes |
+| **Cybersecurity Engineering (domain)** | Security architecture, Zero Trust, detection engineering, AI security, cloud/platform assurance and governed incident response; see [domain brief](docs/CYBERSECURITY_PORTFOLIO.md) |
 | **AI-Native Software Delivery (specialist)** | Cross-repository SDLC control, repository intelligence and bounded agent workspaces; developed in the [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) |
 
 ## System architecture

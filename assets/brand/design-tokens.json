@@ -1,0 +1,44 @@
+{
+  "brand": "BARI Technologies",
+  "tagline": "Technology That Moves Business Forward.",
+  "colors": {
+    "midnight": "#0B1426",
+    "navy": "#142B46",
+    "cyan": "#00C2D6",
+    "electricBlue": "#398BFF",
+    "silver": "#A9B8C8",
+    "white": "#F4F7FA",
+    "textPrimary": "#172536",
+    "textSecondary": "#536579",
+    "border": "#DCE4EC"
+  },
+  "typography": {
+    "primary": "Inter",
+    "technical": "IBM Plex Mono"
+  },
+  "radius": {
+    "small": "8px",
+    "medium": "16px",
+    "large": "24px"
+  },
+  "spacing": {
+    "1": "4px",
+    "2": "8px",
+    "3": "12px",
+    "4": "16px",
+    "6": "24px",
+    "8": "32px",
+    "12": "48px",
+    "16": "64px"
+  },
+  "grid": {
+    "desktop": 12,
+    "tablet": 8,
+    "mobile": 4
+  },
+  "markets": [
+    "Global",
+    "Africa",
+    "Ethiopia"
+  ]
+}
