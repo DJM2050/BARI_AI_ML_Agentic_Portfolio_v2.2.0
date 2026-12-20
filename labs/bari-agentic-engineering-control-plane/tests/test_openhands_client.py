@@ -8,6 +8,7 @@ from bari_agentic_lab.adapters.openhands_client import (
     OpenHandsAuthenticationError,
     OpenHandsConfig,
     OpenHandsHTTPError,
+    OpenHandsStartError,
     OpenHandsNotFoundError,
     OpenHandsTransportError,
 )
@@ -54,6 +55,7 @@ def test_start_requires_bari_approval_before_any_http_call():
     with pytest.raises(PermissionError, match="approval reference"):
         client.start_conversation(
             task_id="task-1",
+            conversation_id="12345678-abcd-4abc-8def-1234567890ab",
             objective="Prepare a bounded documentation change",
             workspace_relative="task-1",
             agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "file_editor"}]},
@@ -84,6 +86,7 @@ def test_start_restricts_workspace_and_tools_and_sends_approved_request():
     run_request, _ = transport.requests[1]
     assert run_request.get_method() == "POST"
     assert run_request.full_url.endswith("/api/conversations/12345678-abcd-4abc-8def-1234567890ab/run")
+    assert payload["conversation_id"] == "12345678-abcd-4abc-8def-1234567890ab"
     assert payload["tags"]["bari_task_id"] == "task-1"
     assert "APPROVAL-123" not in request.data.decode()
 
@@ -189,7 +192,7 @@ def test_start_rejects_agent_without_llm_or_with_nonempty_tool_params():
     client = OpenHandsAgentServerClient(config(), FakeTransport([]), approval_verifier=allow_approval)
     with pytest.raises(ValueError, match="LLM model"):
         client.start_conversation(
-            task_id="task-1", objective="Review a change", workspace_relative="task-1",
+            task_id="task-1", conversation_id="12345678-abcd-4abc-8def-1234567890ab", objective="Review a change", workspace_relative="task-1",
             agent={"kind": "Agent", "tools": [{"name": "file_editor"}]},
             approval_id="APPROVAL-123",
         )
@@ -232,3 +235,21 @@ def test_openhands_final_response_is_read_only_and_uuid_scoped():
     request, _ = transport.requests[0]
     assert request.get_method() == "GET"
     assert request.full_url.endswith("/api/conversations/12345678-abcd-4abc-8def-1234567890ab/agent_final_response")
+
+
+def test_openhands_start_failure_exposes_persisted_conversation_id_without_retry():
+    conversation_id = "12345678-abcd-4abc-8def-1234567890ab"
+    transport = FakeTransport([(201, {"id": conversation_id}), (503, {"detail": "temporary failure"})])
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
+    with pytest.raises(OpenHandsStartError) as error:
+        client.start_conversation(
+            task_id="task-1",
+            conversation_id=conversation_id,
+            objective="Run a bounded task",
+            workspace_relative="task-1",
+            agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
+            approval_id="APPROVAL-123",
+        )
+    assert error.value.conversation_id == conversation_id
+    assert len(transport.requests) == 2
+    assert transport.requests[1][0].full_url.endswith(f"/api/conversations/{conversation_id}/run")
