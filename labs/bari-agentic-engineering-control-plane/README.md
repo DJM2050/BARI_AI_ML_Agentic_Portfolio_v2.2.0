@@ -18,13 +18,17 @@ It connects the architecture of the existing BARI Projects 07, 08, 18 and 27 int
 - Workspace-relative path validation, traversal rejection and 16 KiB artifact cap.
 - SHA-256 digest for staged evidence.
 - Structured lifecycle audit events and JSON run output.
-- Optional LangGraph state-graph adapter.
-- Optional MCP server exposing only a read-only portfolio-status tool.
-- Automated tests for approval, denial, path traversal and lifecycle evidence.
+- Atomic local checkpoints and sequential recovery at the approval boundary; completed runs are not re-executed.
+- Idempotent artifact staging with conflict detection and SHA-256 evidence.
+- Optional OpenTelemetry in-memory tracing that excludes prompts, objectives, tool arguments and artifact contents.
+- Framework-neutral external agent task/result contract with workspace evidence validation.
+- Strict n8n webhook payload parser with server-side tenant/capability authorization, risk derivation and idempotency fingerprints.
+- A2A 1.0 task-state translator that treats remote authorization requests as local approval holds.
+- Optional LangGraph state-graph adapter and read-only MCP fixture server.
 
 ## What is not implemented
 
-This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion.
+This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. OpenHands, n8n and A2A are represented by contracts/state translation only; no external runtime, webhook, or A2A endpoint is connected. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion. Checkpoints are local and sequential, not distributed or multi-worker safe.
 
 ## Quick start
 
@@ -73,16 +77,21 @@ The MCP server exposes one read-only fixture tool. It deliberately does not expo
 
 ```mermaid
 flowchart TD
-    A[Mission / Objective] --> B[Agent Control Plane]
-    B --> C[Read-only Portfolio Tool]
-    C --> D[Proposal + Evidence Digest]
-    D --> E{Human Approval?}
-    E -->|No| F[Blocked / No Write]
-    E -->|Yes| G[Policy Engine]
-    G --> H[Workspace Staging Tool]
-    H --> I[SHA-256 + Audit Events]
-    J[LangGraph Adapter] -. optional orchestration .-> B
-    K[MCP Server] -. read-only tool interface .-> C
+    A[Mission / Task Contract] --> B[BARI Agent Control Plane]
+    B --> C[Policy + Capability Gateway]
+    C --> D[Read-only Tools / MCP]
+    D --> E[Proposal + Evidence Validation]
+    E --> F{Human Approval?}
+    F -->|No| G[Blocked / Durable Checkpoint]
+    F -->|Yes| H[Bounded Local Staging]
+    H --> I[SHA-256 + Audit Ledger]
+    B --> J[OpenTelemetry Summary]
+    B --> K[LangGraph Orchestration]
+    L[n8n Webhook Contract] -. task intake .-> B
+    M[A2A 1.0 State Translator] -. delegation boundary .-> B
+    N[External Coding Agent Contract] -. isolated workspace required .-> E
+    G --> O[Sequential Resume]
+    O --> F
 ```
 
 ## Project integration map
@@ -92,7 +101,7 @@ flowchart TD
 | Project 07 — Human-Agent Engineering Control Plane | Mission lifecycle, planner/proposer, approval states |
 | Project 08 — Secure Tool Gateway | Tool allowlist, risk policy and execution boundary |
 | Project 18 — Agent Harness Engineering Lab | Task contracts, deterministic test cases and regression gates |
-| Project 27 — Long-Horizon Agent Orchestrator | State transitions and future checkpoint/recovery extension |
+| Project 27 — Long-Horizon Agent Orchestrator | State transitions and local checkpoint/recovery reference |
 | AI-Native Projects 35–40 | Bounded workspaces, signed evidence, SBOM, provenance and release admission remain downstream controls |
 
 ## CI evidence
@@ -153,3 +162,17 @@ This is optional instrumentation, not a continuously running telemetry service.
 The provider-neutral contract in `bari_agentic_lab.adapters.contracts` defines bounded task metadata, a runtime protocol, and validation of returned workspace files (task identity, relative paths, symlinks, file count/size and SHA-256 evidence). It does not launch OpenHands or provision a sandbox.
 
 See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) for the OpenHands-compatible execution boundary, n8n webhook contract, A2A state mapping, security requirements and acceptance gates. These are integration contracts/designs only; no live OpenHands, n8n or A2A connection is enabled.
+
+
+## Integration maturity
+
+| Capability | Current status | Evidence boundary |
+|---|---|---|
+| Core policy, approval and local staging | Implemented and CI-tested | Deterministic local reference lab |
+| Durable checkpoint/recovery | Implemented and CI-tested | Sequential local filesystem only |
+| Idempotent staging | Implemented and CI-tested | Same-content replay accepted; conflicting content rejected |
+| OpenTelemetry | Implemented and CI-tested | Opt-in in-memory exporter; no remote collector configured |
+| OpenHands | Adapter contract only | No live Agent Server client or sandbox provisioner |
+| n8n | Payload contract/parser only | No live webhook endpoint or persistent deduplication store |
+| A2A 1.0 | Task-state translation only | No A2A client/server or protocol conformance claim |
+| MCP | Optional read-only local fixture server | No external client interoperability claim |
