@@ -211,7 +211,7 @@ class OpenHandsAgentServerClient:
             "initial_message": {
                 "role": "user",
                 "content": [{"type": "text", "text": objective}],
-                "run": True,
+                "run": False,
             },
             "max_iterations": self.config.max_iterations,
             "tags": {"bari_task_id": task_id},
@@ -223,6 +223,11 @@ class OpenHandsAgentServerClient:
             UUID(result["id"])
         except (ValueError, AttributeError) as exc:
             raise OpenHandsTransportError("OpenHands create-conversation response contained an invalid ID") from exc
+        # The Agent Server stores the initial message during conversation
+        # creation; execution is a distinct POST /run operation. This method
+        # triggers it only after the BARI approval verifier authorized this task.
+        self._request("POST", f"/api/conversations/{result['id']}/run")
+        result["run_started"] = True
         return result
 
     def get_conversation(self, conversation_id: str) -> dict[str, Any]:
