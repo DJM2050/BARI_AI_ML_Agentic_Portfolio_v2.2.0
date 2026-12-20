@@ -54,6 +54,10 @@ PYTHONPATH=src python -m pytest -q
 └── Makefile                      # test/demo/validate/coverage/qa
 ```
 
+### Toolchain alignment
+
+Candidate runtime patterns include [LangGraph](https://langchain-ai.github.io/langgraph/) for stateful orchestration, [Inngest AgentKit](https://www.inngest.com/docs/agent-kit) for durable event-driven execution, and [A2A](https://a2a-protocol.org/) for cross-agent delegation. The current project demonstrates local reference behavior; these are evaluation targets, not installed runtime dependencies. See the [toolchain ecosystem](../../docs/AGENTIC_AI_TOOLCHAIN_ECOSYSTEM.md).
+
 ### Engineering evidence
 
 Primary signal: **DAG plans, retries, checkpoints and blocked-state propagation**.
