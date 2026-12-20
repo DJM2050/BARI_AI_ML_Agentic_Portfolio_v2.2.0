@@ -75,3 +75,9 @@ def test_staging_is_idempotent_for_same_content_and_rejects_conflicts(tmp_path: 
     assert replay["idempotent_replay"] is True
     with pytest.raises(FileExistsError):
         runtime._stage_change({"path": "staged/retry.txt", "content": "different"})
+
+
+def test_explicit_empty_allowlist_denies_every_tool():
+    policy = PolicyEngine(allowed_tools=set())
+    decision = policy.evaluate(ToolRequest("portfolio.read", {}, Risk.READ))
+    assert decision.decision is Decision.DENY
