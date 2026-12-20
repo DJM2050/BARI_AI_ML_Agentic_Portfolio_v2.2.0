@@ -84,6 +84,7 @@ def parse_webhook_request(
     from .contracts import validate_task
     validate_task(task)
     key_material = f"{authenticated_tenant}\0{request_id}".encode("utf-8")
+    fingerprint = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     return WebhookTask(
         request_id=request_id,
         tenant_id=authenticated_tenant,
