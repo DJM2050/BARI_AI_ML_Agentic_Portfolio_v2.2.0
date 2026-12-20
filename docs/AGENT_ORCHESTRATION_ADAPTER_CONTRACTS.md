@@ -2,7 +2,7 @@
 
 **Status:** interface and integration design; external runtime connections are not enabled.
 
-This document defines the boundary between the BARI control plane and external agent/workflow systems. The local code validates task/result metadata; it does not start an OpenHands service, create a container sandbox, connect to n8n, or implement the A2A wire protocol.
+This document defines the boundary between the BARI control plane and external agent/workflow systems. The local code validates task/result metadata and includes mock-tested HTTP adapters; it does not start an OpenHands service, create a container sandbox, connect to a live n8n tenant, or provide a production A2A deployment.
 
 ## 1. OpenHands-compatible coding-agent boundary
 
@@ -56,7 +56,7 @@ Contract requirements:
 - Treat retries as at-least-once delivery; deduplicate by authenticated tenant + request ID. Persist the canonical request fingerprint beside the idempotency key: an exact retry may replay the prior response, but the same key with a different fingerprint must be rejected as a conflict.
 - Route every write/high-risk action through the BARI approval mechanism.
 
-The local parser enforces a 16 KiB body limit, strict field set, server-supplied tenant identity, caller capability authorization, server-derived risk, tenant-scoped idempotency key and canonical request fingerprint. It does not persist the deduplication store or expose an HTTP listener. No live n8n workflow or webhook endpoint is configured.
+The local parser enforces a 16 KiB body limit, strict field set, server-supplied tenant identity, caller capability authorization, server-derived risk, tenant-scoped idempotency key and canonical request fingerprint. A local WorkflowIntakeService persists intake decisions in SQLite, and an authenticated WSGI app exposes POST /v1/workflows/intake through an injected principal resolver. The gateway is not deployed, and no live n8n workflow or webhook endpoint is configured.
 
 ## 3. A2A interoperability boundary
 
