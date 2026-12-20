@@ -107,3 +107,27 @@ pytest -q
 ```
 
 The tests establish local prototype behavior only. Optional adapters should be tested separately with pinned dependency versions before adoption. No vendor benchmark, production readiness or external integration claim is made.
+
+## Durable checkpoint and recovery extension
+
+The `bari_agentic_lab.durable.DurableAgentControlPlane` wrapper adds sequential local recovery:
+
+```python
+from pathlib import Path
+from bari_agentic_lab.durable import DurableAgentControlPlane
+
+control = DurableAgentControlPlane(Path(".bari-agent-workspace"))
+state = control.run("Prepare a governed documentation proposal", run_id="demo-001")
+# A default run is blocked pending approval and saved under checkpoints/.
+resumed = control.resume("demo-001", approval_id="APPROVAL-123")
+print(resumed.status)  # staged
+```
+
+- Checkpoints are atomically replaced JSON files under `checkpoints/<run_id>.json`.
+- Run IDs are constrained to safe letters, digits, underscores and hyphens.
+- Recovery advances only from `blocked_pending_approval`; it does not repeat the completed observation step.
+- A completed run is returned unchanged on subsequent resume calls.
+- The logical proposal has a stable SHA-256 idempotency key.
+- The staged artifact is scoped to `staged/<run_id>/`; conflicting pre-existing content is rejected by the underlying staging tool.
+
+**Operational boundary:** this is a single-process/local-filesystem reference implementation. It does not provide multi-process locking, distributed leases, encrypted checkpoint storage, tamper-evident signatures, identity-backed approvals, or crash-consistent transactions across the checkpoint and artifact files. Do not share a workspace between concurrent workers or use the demo approval token as an enterprise authorization mechanism.
