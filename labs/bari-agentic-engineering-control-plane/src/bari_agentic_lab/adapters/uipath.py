@@ -11,7 +11,7 @@ import re
 from typing import Any, Callable, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .approval import ApprovalVerifier, require_bari_approval
 
@@ -39,9 +39,14 @@ class Transport(Protocol):
         ...
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _stdlib_transport(request: Request, timeout: float) -> tuple[int, bytes]:
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
             return response.status, response.read(1_000_001)
     except HTTPError as exc:
         return exc.code, exc.read(1_000_001)
@@ -149,6 +154,45 @@ class UiPathOrchestratorClient:
             raise UiPathTransportError("UiPath response exceeded the 1 MB limit")
         if status in (401, 403):
             raise UiPathAuthenticationError("UiPath Orchestrator rejected authentication or folder authorization")
+        if status < 200 or status >= 300:
+            raise UiPathHTTPError(status)
+        try:
+            result = json.loads(raw.decode("utf-8")) if raw else {}
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise UiPathTransportError("UiPath Orchestrator returned invalid JSON") from exc
+        if not isinstance(result, dict):
+            raise UiPathTransportError("UiPath Orchestrator returned an unexpected response shape")
+        return result
+
+
+    def get_queue_item(self, queue_item_id: int) -> dict[str, Any]:
+        """Read queue-item state; GET does not require a BARI write approval."""
+        if type(queue_item_id) is not int or queue_item_id <= 0:
+            raise ValueError("queue_item_id must be a positive integer")
+        token = self._token_provider()
+        if not isinstance(token, str) or len(token.strip()) < 16:
+            raise UiPathAuthenticationError("UiPath bearer token provider returned no usable token")
+        request = Request(
+            self._base + f"/odata/QueueItems({queue_item_id})",
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {token}",
+                "X-UiPath-OrganizationUnitId": self.config.organization_unit_id,
+            },
+            method="GET",
+        )
+        try:
+            status, raw = self._transport(request, self.config.timeout_seconds)
+        except UiPathError:
+            raise
+        except Exception as exc:
+            raise UiPathTransportError("UiPath Orchestrator transport failed") from exc
+        if len(raw) > 1_000_000:
+            raise UiPathTransportError("UiPath response exceeded the 1 MB limit")
+        if status in (401, 403):
+            raise UiPathAuthenticationError("UiPath Orchestrator rejected authentication or folder authorization")
+        if status == 404:
+            raise UiPathHTTPError(404)
         if status < 200 or status >= 300:
             raise UiPathHTTPError(status)
         try:
