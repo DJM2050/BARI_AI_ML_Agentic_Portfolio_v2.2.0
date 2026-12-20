@@ -17,6 +17,21 @@ This repository is a QA-gated portfolio of **34 engineering projects with 35 run
 
 This repository is the **canonical source of truth for BARI Technologies' broad AI/ML and enterprise agentic engineering portfolio**. The [`ai-native-engineering-portfoliov1.0`](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) repository is now an active specialist portfolio for AI-native software delivery: SDLC orchestration, repository intelligence, bounded candidate-workspace controls, signed release attestations, CycloneDX SBOM/dependency policy checks, and fail-closed release admission. Its 34 inherited AI/ML reference packages overlap substantially with this BARI catalogue and are not counted as additional unique capabilities; its specialist Projects 35–40 are distinct specialist work. See [`docs/PORTFOLIO_GOVERNANCE.md`](docs/PORTFOLIO_GOVERNANCE.md) for repository ownership and cross-portfolio boundaries, and [`docs/LEGACY_CONSOLIDATION_AUDIT.md`](docs/LEGACY_CONSOLIDATION_AUDIT.md) for the historical file comparison.
 
+## Governed Workflow Automation & Interoperability
+
+The BARI Agentic Engineering Control Plane extends agent orchestration into enterprise workflow automation while keeping policy, approval and audit authority inside BARI.
+
+- **OpenHands:** Agent Server HTTP client with caller-persisted conversation IDs, explicit create-then-run sequence and bounded tool allowlist.
+- **n8n:** inactive governed intake workflow template, strict webhook contract and durable local idempotency/intake reference service.
+- **UiPath:** approval-verified Orchestrator queue submission adapter.
+- **A2A 1.0:** Agent Card discovery, HTTP+JSON task delegation and task-state interoperability.
+- **Workflow packs:** six deterministic reference workflows for ITSM incidents, change governance, infrastructure site readiness, telecom KPI anomalies, cybersecurity alert triage and digital-health data quality.
+
+Every external write/delegation path requires a trusted, fail-closed BARI `ApprovalVerifier` for the exact action and scope. These adapters and workflow packs have mocked/local test evidence; no live vendor tenant, external agent or production workflow is connected.
+
+[Explore the Workflow Automation Portfolio](docs/WORKFLOW_AUTOMATION_PORTFOLIO.md) · [Agent orchestration adapter contracts](docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) · [Control Plane lab](labs/bari-agentic-engineering-control-plane/)
+
+
 ## BARI corporate visual system
 
 The following diagrams establish the corporate-level architecture and portfolio taxonomy. They are reference views, not deployment claims; engagement-specific designs must be validated against actual requirements, controls and operating constraints.
