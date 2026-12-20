@@ -13,6 +13,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from .approval import ApprovalVerifier, require_bari_approval
+
 
 class UiPathError(RuntimeError):
     pass
@@ -65,7 +67,6 @@ class UiPathConfig:
             raise ValueError("timeout_seconds must be between 0.1 and 120")
 
 
-_APPROVAL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
 _QUEUE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,99}$")
 _REFERENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
@@ -78,10 +79,12 @@ class UiPathOrchestratorClient:
         config: UiPathConfig,
         token_provider: Callable[[], str],
         transport: Transport | None = None,
+        approval_verifier: ApprovalVerifier | None = None,
     ):
         self.config = config
         self._token_provider = token_provider
         self._transport = transport or _stdlib_transport
+        self._approval_verifier = approval_verifier
         self._base = config.orchestrator_base_url.rstrip("/")
 
     def add_queue_item(
@@ -93,8 +96,6 @@ class UiPathOrchestratorClient:
         approval_id: str | None,
         priority: str = "Normal",
     ) -> dict[str, Any]:
-        if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
-            raise PermissionError("BARI human approval is required before submitting a UiPath queue item")
         if not isinstance(queue_name, str) or not _QUEUE_NAME.fullmatch(queue_name):
             raise ValueError("queue_name is invalid")
         if not isinstance(reference, str) or not _REFERENCE.fullmatch(reference):
@@ -109,6 +110,12 @@ class UiPathOrchestratorClient:
             raise ValueError("UiPath SpecificContent accepts primitive values only")
         if len(json.dumps(specific_content, separators=(",", ":")).encode("utf-8")) > 12_000:
             raise ValueError("specific_content exceeds the 12 KiB payload limit")
+        require_bari_approval(
+            self._approval_verifier,
+            approval_id,
+            action="uipath.add_queue_item",
+            scope=f"{queue_name}:{reference}",
+        )
         token = self._token_provider()
         if not isinstance(token, str) or len(token.strip()) < 16:
             raise UiPathAuthenticationError("UiPath bearer token provider returned no usable token")
