@@ -24,10 +24,11 @@ def test_webhook_risk_is_derived_from_capabilities_and_tenant():
     assert write.derived_risk == "write"
     assert write.approval_required is True
     assert read.idempotency_key == write.idempotency_key
+    assert read.request_fingerprint != write.request_fingerprint
 
 
 def test_idempotency_is_tenant_scoped():
-    a = parse_webhook_request(payload(), "tenant-a")
+    a = parse_webhook_request(payload(), "tenant-a", authorized_capabilities={"read_workspace", "propose_changes", "run_tests"})
     b = parse_webhook_request(payload(), "tenant-b", authorized_capabilities={"read_workspace"})
     assert a.idempotency_key != b.idempotency_key
 
@@ -40,7 +41,7 @@ def test_client_cannot_set_tenant_or_risk():
     data = json.loads(payload())
     data["risk"] = "read"
     with pytest.raises(ValueError):
-        parse_webhook_request(json.dumps(data), "trusted-tenant")
+        parse_webhook_request(json.dumps(data), "trusted-tenant", authorized_capabilities={"read_workspace", "propose_changes", "run_tests"})
 
 
 def test_high_risk_capability_requires_approval():
