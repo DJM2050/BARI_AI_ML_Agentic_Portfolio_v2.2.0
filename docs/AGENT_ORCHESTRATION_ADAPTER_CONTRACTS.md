@@ -142,7 +142,7 @@ The OpenHands Agent Server documentation distinguishes its self-hosted Agent Ser
 
 ### OpenHands Agent Server client
 
-`bari_agentic_lab.adapters.openhands_client` provides a standard-library HTTP client for the self-hosted Agent Server. It requires a session API key, sends `X-Session-API-Key`, requires HTTPS for non-loopback hosts, refuses redirects, scopes working directories beneath a configured workspace root and restricts tools to `file_editor` and `task_tracker`. Message submission is separated from the explicit `POST /run` trigger; each requires the injected `ApprovalVerifier` to authorize the exact action and conversation scope. Missing verifier or denied/expired scope fails closed. Mutating POST requests are not retried. Mock tests cover authentication, approval-before-network, path traversal, tool denial, sanitized errors, response limits and the separate run trigger.
+`bari_agentic_lab.adapters.openhands_client` provides a standard-library HTTP client for the self-hosted Agent Server. It requires a session API key, sends `X-Session-API-Key`, requires HTTPS for non-loopback hosts, refuses redirects, scopes working directories beneath a configured workspace root and restricts tools to `file_editor` and `task_tracker`. Conversation creation stores the initial message without running it, then the client issues the explicit `POST /run` trigger under the same task-scoped approval decision. Follow-on message submission and standalone run calls each require the injected `ApprovalVerifier` to authorize the exact conversation scope. Missing verifier or denied/expired scope fails closed. Mutating POST requests are not retried. Mock tests cover authentication, approval-before-network, path traversal, tool denial, sanitized errors, response limits and the separate run trigger.
 
 The client is not a sandbox. The Agent Server must run separately with a disposable task workspace, container/VM isolation, restricted egress and resource limits. Pin a server release and verify its live OpenAPI schema before deployment.
 
@@ -170,3 +170,10 @@ See [Workflow Automation Portfolio](WORKFLOW_AUTOMATION_PORTFOLIO.md) for the cr
 `bari_agentic_lab.adapters.idempotency.SQLiteIdempotencyStore` uses SQLite WAL and an immediate transaction to serialize first writes across concurrent local workers. It stores a tenant-scoped idempotency key, canonical request fingerprint and sanitized response. An exact duplicate replays the original response; reuse of the same key with a different fingerprint raises a conflict.
 
 `bari_agentic_lab.adapters.workflow_intake.WorkflowIntakeService` composes this store with the strict webhook parser. Read-only requests are recorded as `accepted_pending_dispatch`; write/high-risk requests are recorded as `blocked_pending_approval`. The service deliberately does not dispatch tasks or execute tools. SQLite is suitable for the local reference lab; multi-host production deployments require a managed transactional store and an authenticated gateway.
+
+
+### Shared BARI approval verifier
+
+`bari_agentic_lab.adapters.approval.require_bari_approval` is the common external-action gate. Every adapter defaults to deny when no verifier is injected. The trusted callback receives `(approval_id, action, scope)`; it must validate the issuing authority, approver identity, expiry/revocation, one-time or replay policy, and exact action/resource scope. Callback exceptions and any result other than literal `True` deny the action. Approval references are never forwarded to external vendors as proof of authorization.
+
+This callback is an integration boundary, not a complete identity or approval service. The live BARI approval registry and identity provider are not connected in this repository. Unit tests prove fail-closed behavior and scope propagation; they do not prove the trustworthiness of a future verifier implementation.
