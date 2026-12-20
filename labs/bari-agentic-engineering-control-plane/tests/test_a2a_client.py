@@ -47,7 +47,7 @@ def test_discovery_uses_well_known_agent_card_and_version_header():
     request, _ = transport.requests[0]
     assert request.full_url == "https://agent.example.com/.well-known/agent-card.json"
     assert request.get_header("A2a-version") == "1.0"
-    assert request.get_header("Authorization") == "Bearer " + "a" * 32
+    assert request.get_header("Authorization") is None
 
 
 def test_send_message_requires_bari_approval_before_post():
@@ -72,13 +72,16 @@ def test_send_message_posts_a2a_1_0_and_validates_task_state():
         "Review a bounded change",
         bari_task_id="bari-001",
         approval_id="APPROVAL-123",
+        message_id="bari-msg-001",
     )
     assert result["kind"] == "task"
     request, _ = transport.requests[1]
     assert request.get_method() == "POST"
     assert request.get_header("A2a-version") == "1.0"
     assert request.get_header("Content-type") == "application/a2a+json"
+    assert request.get_header("Authorization") == "Bearer " + "a" * 32
     payload = json.loads(request.data)
+    assert payload["message"]["messageId"] == "bari-msg-001"
     assert payload["message"]["role"] == "ROLE_USER"
     assert payload["message"]["metadata"]["bari/taskId"] == "bari-001"
     assert payload["message"]["parts"][0]["text"] == "Review a bounded change"
@@ -145,3 +148,25 @@ def test_agent_card_rejects_non_bearer_authentication_scheme():
 def test_rejects_invalid_timeout():
     with pytest.raises(ValueError, match="timeout_seconds"):
         A2AHttpJsonClient("https://agent.example.com", lambda: "a" * 32, timeout_seconds=0)
+
+
+def test_message_id_can_be_reused_by_durable_caller_and_is_validated():
+    task = {"id": "remote-task-003", "status": {"state": "TASK_STATE_SUBMITTED"}}
+    transport = FakeTransport([(200, card()), (200, {"task": task})])
+    client = make_client(transport)
+    client.discover()
+    client.send_message(
+        "Submit a bounded task",
+        bari_task_id="bari-003",
+        approval_id="APPROVAL-123",
+        message_id="stable-message-003",
+    )
+    payload = json.loads(transport.requests[1][0].data)
+    assert payload["message"]["messageId"] == "stable-message-003"
+    with pytest.raises(ValueError, match="message_id"):
+        client.send_message(
+            "Invalid message ID",
+            bari_task_id="bari-003",
+            approval_id="APPROVAL-123",
+            message_id="bad id with spaces",
+        )
