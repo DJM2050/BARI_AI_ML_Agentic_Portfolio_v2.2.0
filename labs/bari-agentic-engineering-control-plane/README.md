@@ -1,0 +1,105 @@
+# BARI Multi-Agent Engineering Control Plane
+
+**Status:** runnable local reference lab  
+**Brand:** BARI Technologies — Technology That Moves Business Forward.
+
+A small, executable reference implementation for a governed agent workflow:
+
+**Plan → Observe → Propose → Human approval → Stage → Audit**
+
+It connects the architecture of the existing BARI Projects 07, 08, 18 and 27 into one local vertical slice. The core is deterministic and uses only the Python standard library. Optional adapters demonstrate how LangGraph can orchestrate the workflow and how MCP can expose a read-only tool to compatible agent clients.
+
+## What is implemented
+
+- Deny-by-default tool policy and explicit read/write risk classification.
+- Tool registry that rejects undeclared tools and risk escalation.
+- Local portfolio metadata fixture as a read-only tool.
+- Proposal generation with a mandatory approval boundary before file staging.
+- Workspace-relative path validation, traversal rejection and 16 KiB artifact cap.
+- SHA-256 digest for staged evidence.
+- Structured lifecycle audit events and JSON run output.
+- Optional LangGraph state-graph adapter.
+- Optional MCP server exposing only a read-only portfolio-status tool.
+- Automated tests for approval, denial, path traversal and lifecycle evidence.
+
+## What is not implemented
+
+This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion.
+
+## Quick start
+
+Requires Python 3.11+.
+
+```bash
+cd labs/bari-agentic-engineering-control-plane
+python -m pip install -e '.[dev]'
+pytest
+bari-agentic-lab --objective "Prepare an infrastructure documentation change"
+```
+
+The default run stops in `blocked_pending_approval` and performs no write.
+
+To demonstrate the approved staging path:
+
+```bash
+bari-agentic-lab --objective "Prepare an infrastructure documentation change" --approve APPROVAL-123
+```
+
+The approval value is a local demonstration token. Do not use it as an enterprise identity or approval mechanism.
+
+## Optional adapters
+
+### LangGraph
+
+```bash
+python -m pip install -e '.[langgraph]'
+python - <<'PY'
+from bari_agentic_lab.adapters.langgraph_adapter import build_graph
+graph = build_graph()
+print(graph.invoke({"objective": "Review the tool boundary"}))
+PY
+```
+
+### MCP
+
+```bash
+python -m pip install -e '.[mcp]'
+python -m bari_agentic_lab.adapters.mcp_server
+```
+
+The MCP server exposes one read-only fixture tool. It deliberately does not expose filesystem writes, shell execution, GitHub mutation or production actions.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Mission / Objective] --> B[Agent Control Plane]
+    B --> C[Read-only Portfolio Tool]
+    C --> D[Proposal + Evidence Digest]
+    D --> E{Human Approval?}
+    E -->|No| F[Blocked / No Write]
+    E -->|Yes| G[Policy Engine]
+    G --> H[Workspace Staging Tool]
+    H --> I[SHA-256 + Audit Events]
+    J[LangGraph Adapter] -. optional orchestration .-> B
+    K[MCP Server] -. read-only tool interface .-> C
+```
+
+## Project integration map
+
+| Existing BARI project | Role in the vertical slice |
+|---|---|
+| Project 07 — Human-Agent Engineering Control Plane | Mission lifecycle, planner/proposer, approval states |
+| Project 08 — Secure Tool Gateway | Tool allowlist, risk policy and execution boundary |
+| Project 18 — Agent Harness Engineering Lab | Task contracts, deterministic test cases and regression gates |
+| Project 27 — Long-Horizon Agent Orchestrator | State transitions and future checkpoint/recovery extension |
+| AI-Native Projects 35–40 | Bounded workspaces, signed evidence, SBOM, provenance and release admission remain downstream controls |
+
+## Validation
+
+```bash
+python -m pip install -e '.[dev]'
+pytest -q
+```
+
+The tests establish local prototype behavior only. Optional adapters should be tested separately with pinned dependency versions before adoption. No vendor benchmark, production readiness or external integration claim is made.
