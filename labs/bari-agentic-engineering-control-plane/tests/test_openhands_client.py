@@ -63,7 +63,7 @@ def test_start_requires_bari_approval_before_any_http_call():
 
 
 def test_start_restricts_workspace_and_tools_and_sends_approved_request():
-    transport = FakeTransport([(201, {"id": "12345678-abcd-4abc-8def-1234567890ab"})])
+    transport = FakeTransport([(201, {"id": "12345678-abcd-4abc-8def-1234567890ab"}), (200, {"success": True})])
     client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     result = client.start_conversation(
         task_id="task-1",
@@ -78,7 +78,12 @@ def test_start_restricts_workspace_and_tools_and_sends_approved_request():
     assert payload["workspace"] == {"kind": "LocalWorkspace", "working_dir": "/srv/bari/workspaces/task-1"}
     assert payload["agent"]["kind"] == "Agent"
     assert payload["agent"]["tools"] == [{"name": "file_editor", "params": {}}]
-    assert payload["initial_message"]["run"] is True
+    assert payload["initial_message"]["run"] is False
+    assert result["run_started"] is True
+    assert len(transport.requests) == 2
+    run_request, _ = transport.requests[1]
+    assert run_request.get_method() == "POST"
+    assert run_request.full_url.endswith("/api/conversations/12345678-abcd-4abc-8def-1234567890ab/run")
     assert payload["tags"]["bari_task_id"] == "task-1"
     assert "APPROVAL-123" not in request.data.decode()
 
