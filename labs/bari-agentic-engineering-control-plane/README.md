@@ -23,14 +23,14 @@ It connects the architecture of the existing BARI Projects 07, 08, 18 and 27 int
 - Optional OpenTelemetry in-memory tracing that excludes prompts, objectives, tool arguments and artifact contents.
 - Framework-neutral external agent task/result contract with workspace evidence validation.
 - Mock-tested OpenHands Agent Server HTTP client with session-key authentication, workspace-root scoping, explicit tool allowlist and separate approval gates for message submission and execution.
-- Strict n8n webhook parser plus an inactive, version-controlled governed task-intake workflow template.
+- Strict n8n webhook parser, inactive workflow template and SQLite-backed tenant-scoped idempotency ledger with a local intake service that blocks write/high-risk requests pending approval.
 - Mock-tested UiPath Orchestrator queue adapter with injected bearer token, folder scoping, unique-reference support and BARI approval gate.
 - Mock-tested A2A 1.0 HTTP+JSON client for Agent Card discovery, approved task delegation and task polling; remote authorization requests remain local BARI approval holds.
 - Optional LangGraph state-graph adapter and read-only MCP fixture server.
 
 ## What is not implemented
 
-This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. OpenHands, UiPath and A2A clients have mocked HTTP contract tests, but no external runtime, tenant or peer is connected. The n8n workflow is an inactive template that requires a separately deployed BARI gateway and persistent idempotency service. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion. Checkpoints are local and sequential, not distributed or multi-worker safe.
+This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. OpenHands, UiPath and A2A clients have mocked HTTP contract tests, but no external runtime, tenant or peer is connected. The n8n workflow is an inactive template that requires a separately deployed authenticated BARI gateway and HTTP adapter; a local SQLite idempotency/intake service is available, but is not yet exposed over HTTP or connected to n8n. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion. Checkpoints are local and sequential, not distributed or multi-worker safe.
 
 ## Quick start
 
@@ -90,6 +90,7 @@ flowchart TD
     B --> J[OpenTelemetry Summary]
     B --> K[LangGraph Orchestration]
     L[n8n Webhook Template] -. authenticated intake .-> B
+    Q[SQLite Idempotency + Intake Ledger] -. dedupe / decision .-> B
     M[OpenHands HTTP Client] -. isolated runtime .-> E
     N[UiPath Queue Adapter] -. approved RPA work .-> E
     P[A2A 1.0 Client] -. approved delegation .-> B
@@ -181,7 +182,7 @@ See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPT
 | Idempotent staging | Implemented and CI-tested | Same-content replay accepted; conflicting content rejected |
 | OpenTelemetry | Implemented and CI-tested | Opt-in in-memory exporter; no remote collector configured |
 | OpenHands | HTTP client and mocked tests | No live Agent Server, sandbox or external execution |
-| n8n | Strict parser and inactive workflow template | No BARI HTTP gateway, persistent deduplication store or live n8n instance |
+| n8n | Strict parser, inactive workflow template, SQLite idempotency ledger and local intake service | No BARI HTTP gateway, production database deployment or live n8n instance |
 | UiPath | Approved queue submission client and mocked tests | No tenant OAuth, queue or Robot execution |
 | A2A 1.0 | HTTP+JSON client and mocked tests | No live peer, signature validation, streaming or conformance claim |
 | MCP | Optional read-only local fixture server | No external client interoperability claim |
@@ -197,4 +198,4 @@ The cross-domain workflow catalogue is maintained in [Workflow Automation Portfo
 - FinOps/investment review and AI-native SDLC assurance.
 - UiPath document processing and A2A specialist-agent delegation.
 
-The n8n export at [workflows/n8n/bari-governed-task-intake.json](../../workflows/n8n/bari-governed-task-intake.json) is inactive by design. It must not be activated until the BARI gateway, authentication, persistent idempotency and approval lifecycle are deployed and verified.
+The n8n export at [workflows/n8n/bari-governed-task-intake.json](../../workflows/n8n/bari-governed-task-intake.json) is inactive by design. The local intake service and SQLite idempotency ledger are implemented and tested, but no HTTP gateway or n8n instance is connected. Do not activate the template until the authenticated gateway, production-grade shared persistence and approval lifecycle are deployed and verified.
