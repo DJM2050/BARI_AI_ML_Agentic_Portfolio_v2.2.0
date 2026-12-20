@@ -23,7 +23,7 @@ flowchart LR
   J --> L[Status, trace and exception queue]
 ```
 
-**Separation of duties:** n8n coordinates business workflow; BARI authenticates, authorizes, classifies risk and records approval; OpenHands performs bounded engineering work; UiPath performs approved RPA/queue work; A2A delegates bounded tasks between independently operated agents. No platform may grant itself BARI approval.
+**Separation of duties:** n8n coordinates business workflow; BARI authenticates, authorizes, classifies risk and records approval; OpenHands performs bounded engineering work; UiPath performs approved RPA/queue work; A2A delegates bounded tasks between independently operated agents. No platform may grant itself BARI approval; external adapters require a trusted verifier to validate approval identity, expiry and exact action/resource scope.
 
 ## Workflow catalogue
 
@@ -51,7 +51,7 @@ flowchart LR
 | OpenHands Agent Server | Standard-library HTTP client, session-key header, HTTPS/loopback boundary, workspace-root scoping, tool allowlist, separate message and run approval gates, mocked transport tests | Real pinned Agent Server deployment, container isolation, server-side OpenAPI compatibility and end-to-end execution |
 | n8n | Strict webhook parser, server-derived tenant/capability/risk, request fingerprinting and a version-controlled intake workflow template | HTTP gateway listener, persistent idempotency store, live n8n instance, credentials and execution-history verification |
 | UiPath Orchestrator | HTTPS bearer-token adapter for approved queue-item submission, folder scoping, bounded primitive payloads and mocked transport tests | Real tenant OAuth, folder permissions, queue configuration, Robot execution and business-process UAT |
-| A2A 1.0 | public Agent Card discovery, HTTP+JSON task submission/polling, A2A-Version header, Bearer/OAuth2/OIDC scheme checks, same-origin enforcement, stable message IDs, approval-gated delegation and mocked tests | Real peer agent, signed Agent Card verification, streaming/push callback, external auth integration and conformance testing |
+| A2A 1.0 | public Agent Card discovery, HTTP+JSON task submission/polling, A2A-Version header, Bearer/OAuth2/OIDC scheme checks, same-origin enforcement, stable message IDs, delegation through an injected fail-closed BARI approval verifier and mocked tests | Real peer agent, signed Agent Card verification, streaming/push callback, external auth integration and conformance testing |
 
 ## Control requirements
 
