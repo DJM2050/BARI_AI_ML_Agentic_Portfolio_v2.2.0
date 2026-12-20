@@ -1,0 +1,12 @@
+# BARI Brand Asset Register
+
+| Asset | Path | Format | Purpose | Status |
+|---|---|---|---|---|
+| Corporate banner | assets/brand/bari-corporate-banner.svg | SVG | Corporate hero and overview | Initial master |
+| Corporate symbol | assets/brand/bari-symbol.svg | SVG | Avatar / favicon source | Initial master |
+| Brand guidelines | docs/BRAND_GUIDELINES.md | Markdown | Usage and governance | v1.0 |
+| Brand architecture | docs/BRAND_ARCHITECTURE.md | Markdown | Portfolio families | v1.0 |
+| Design tokens | assets/brand/design-tokens.json | JSON | Shared design tokens | v1.0 |
+| Changelog | CHANGELOG_BRAND.md | Markdown | Brand changes | v1.0 |
+
+Generated panoramic artwork is an art-direction concept only and is not included as a repository asset in this commit. Raster exports (WebP/AVIF), social templates, and a final vector logo review remain planned.
