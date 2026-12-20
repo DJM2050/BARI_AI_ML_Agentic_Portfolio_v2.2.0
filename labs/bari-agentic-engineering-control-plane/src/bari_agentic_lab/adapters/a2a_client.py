@@ -51,6 +51,7 @@ def _stdlib_transport(request: Request, timeout: float) -> tuple[int, bytes]:
 
 _APPROVAL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
 _TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_MESSAGE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
 class A2AHttpJsonClient:
@@ -75,19 +76,27 @@ class A2AHttpJsonClient:
         self._agent_card: dict[str, Any] | None = None
         self._interface_url: str | None = None
 
-    def _request(self, method: str, url: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _request(
+        self,
+        method: str,
+        url: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        authenticated: bool = True,
+    ) -> dict[str, Any]:
         parsed = urlsplit(url)
         if parsed.scheme != "https" or f"https://{parsed.netloc}" != self.origin:
             raise PermissionError("A2A request URL is outside the configured trusted agent origin")
-        token = self._token_provider()
-        if not isinstance(token, str) or len(token.strip()) < 16:
-            raise A2AAuthenticationError("A2A token provider returned no usable bearer token")
-        body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode("utf-8")
         headers = {
             "Accept": "application/a2a+json, application/json",
             "A2A-Version": "1.0",
-            "Authorization": f"Bearer {token}",
         }
+        if authenticated:
+            token = self._token_provider()
+            if not isinstance(token, str) or len(token.strip()) < 16:
+                raise A2AAuthenticationError("A2A token provider returned no usable bearer token")
+            headers["Authorization"] = f"Bearer {token}"
+        body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode("utf-8")
         if body is not None:
             headers["Content-Type"] = "application/a2a+json"
         request = Request(url, data=body, headers=headers, method=method)
@@ -113,7 +122,9 @@ class A2AHttpJsonClient:
 
     def discover(self) -> dict[str, Any]:
         card_url = urljoin(self._discovery_base.rstrip("/") + "/", ".well-known/agent-card.json")
-        card = self._request("GET", card_url)
+        # Fetch the standard public Agent Card without credentials; validate its
+        # declared authentication scheme before sending authenticated requests.
+        card = self._request("GET", card_url, authenticated=False)
         if not isinstance(card.get("name"), str) or not card["name"].strip():
             raise A2ATransportError("A2A Agent Card omitted its name")
         if not isinstance(card.get("version"), str) or not card["version"].strip():
@@ -155,6 +166,7 @@ class A2AHttpJsonClient:
         *,
         bari_task_id: str,
         approval_id: str | None,
+        message_id: str | None = None,
     ) -> dict[str, Any]:
         if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
             raise PermissionError("BARI human approval is required before delegating a task to an external agent")
@@ -164,8 +176,11 @@ class A2AHttpJsonClient:
             raise ValueError("objective must contain 1-4000 characters")
         if not isinstance(bari_task_id, str) or not _TASK_ID.fullmatch(bari_task_id):
             raise ValueError("bari_task_id is invalid")
+        stable_message_id = str(uuid4()) if message_id is None else message_id
+        if not isinstance(stable_message_id, str) or not _MESSAGE_ID.fullmatch(stable_message_id):
+            raise ValueError("message_id is invalid")
         message = {
-            "messageId": str(uuid4()),
+            "messageId": stable_message_id,
             "role": "ROLE_USER",
             "parts": [{"text": objective}],
             "metadata": {"bari/taskId": bari_task_id},
