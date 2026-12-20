@@ -22,8 +22,8 @@ This repository is the **canonical source of truth for BARI Technologies' broad 
 The BARI Agentic Engineering Control Plane extends agent orchestration into enterprise workflow automation while keeping policy, approval and audit authority inside BARI.
 
 - **OpenHands:** Agent Server HTTP client with caller-persisted conversation IDs, explicit create-then-run sequence and bounded tool allowlist.
-- **n8n:** inactive governed intake workflow template, strict webhook contract and durable local idempotency/intake reference service.
-- **UiPath:** approval-verified Orchestrator queue submission adapter.
+- **n8n:** inactive governed intake workflow template, strict webhook contract, SQLite idempotency and authenticated WSGI intake gateway with an injected tenant/capability resolver.
+- **UiPath:** approval-verified Orchestrator queue submission and read-only status polling adapter.
 - **A2A 1.0:** Agent Card discovery, HTTP+JSON task delegation and task-state interoperability.
 - **Workflow packs:** six deterministic reference workflows for ITSM incidents, change governance, infrastructure site readiness, telecom KPI anomalies, cybersecurity alert triage and digital-health data quality.
 
