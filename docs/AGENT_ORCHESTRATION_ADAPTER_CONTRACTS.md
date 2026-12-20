@@ -85,3 +85,14 @@ No A2A client/server implementation or external agent interoperability is claime
 5. Prove that rejected/expired approvals cannot be replayed.
 6. Run data-leakage tests across traces, workflow logs and error paths.
 7. Require independent security review before production connection.
+
+
+## 5. Current upstream integration references
+
+The contract is intentionally version-neutral, but any concrete adapter must pin its upstream implementation and compatibility suite. Reference documentation checked 20 December 2026:
+
+- **OpenHands Software Agent SDK / Agent Server:** the current SDK documents Python, TypeScript and REST interfaces; Agent Server exposes remote execution over HTTP/WebSocket and separates the client service from the runtime/workspace. Start with the [SDK architecture overview](https://docs.openhands.dev/sdk/arch/overview) and [Agent Server package](https://docs.openhands.dev/sdk/arch/agent-server). A concrete BARI adapter should target a pinned SDK/Agent Server release and its selected Docker/Kubernetes workspace implementation.
+- **n8n Webhook node:** the current Webhook node supports Basic, Header, JWT and n8n User OAuth2 authentication, and can return an immediate or workflow-completion response. Use the [Webhook node documentation](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/) and [workflow development guide](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/workflow-development/). BARI should still authenticate callers at the gateway and apply its own authorization policy.
+- **A2A:** the current released protocol specification is **1.0.0**. It defines Agent Cards, messages, parts, tasks, artifacts, streaming and push notifications. Use the [A2A 1.0.0 specification](https://a2a-protocol.org/v1.0.0/specification/). The BARI mapping above is conceptual until protocol-level conformance tests are implemented.
+
+These references describe upstream capabilities; they do not imply that BARI has connected to or validated those external systems.
