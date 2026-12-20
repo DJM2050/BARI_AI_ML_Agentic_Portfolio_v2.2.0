@@ -1,0 +1,79 @@
+# BARI Workflow Automation Portfolio
+
+**Owner:** BARI Technologies — AI Engineering & Enterprise Automation  
+**Status:** workflow architecture and adapter prototypes; no live customer tenant or production workflow is connected.
+
+This portfolio defines reusable workflow automation patterns across enterprise IT, infrastructure, telecommunications, cybersecurity, digital health, software delivery and business operations. The BARI control plane remains the policy and approval authority; n8n, UiPath and A2A are integration/execution options, not sources of authorization.
+
+## Reference architecture
+
+```mermaid
+flowchart LR
+  A[Business event / API / schedule] --> B[n8n workflow orchestration]
+  B --> C[BARI authenticated intake gateway]
+  C --> D[Identity + tenant + capability policy]
+  D --> E{Risk and approval}
+  E -->|Read-only| F[Bounded agent / service]
+  E -->|Write or high impact| G[Human approval]
+  G -->|Approved| H[OpenHands / UiPath / A2A adapter]
+  G -->|Rejected / expired| I[Stop and audit]
+  F --> J[Evidence validation + audit]
+  H --> J
+  J --> K[ITSM / CMDB / enterprise API / data platform]
+  J --> L[Status, trace and exception queue]
+```
+
+**Separation of duties:** n8n coordinates business workflow; BARI authenticates, authorizes, classifies risk and records approval; OpenHands performs bounded engineering work; UiPath performs approved RPA/queue work; A2A delegates bounded tasks between independently operated agents. No platform may grant itself BARI approval.
+
+## Workflow catalogue
+
+| ID | Workflow | Business value | Automation pattern | Guardrail |
+|---|---|---|---|---|
+| WF-01 | ITSM incident intake and triage | Faster classification, routing and SLA visibility | n8n intake → BARI enrichment → ITSM ticket | Human escalation for P1/P2 and customer-impacting actions |
+| WF-02 | Change request and release approval | Traceable change evidence and controlled release | Change form → risk checks → approval → release evidence | No production change without named approver and change window |
+| WF-03 | Infrastructure site readiness and handover | Reduce incomplete handovers and asset mismatches | Checklist + BOQ/asset validation → exception workflow | Site acceptance remains accountable human sign-off |
+| WF-04 | Telecom network anomaly investigation | Correlate KPI/site/energy signals and prioritize investigation | Telemetry trigger → analytics → evidence pack → NOC case | Read-only analysis; network actions require separate approval |
+| WF-05 | Cybersecurity alert triage | Enrich alerts, assemble evidence and route response | SIEM/XDR event → enrichment → case → response authorization | No autonomous isolation, blocking or account disablement |
+| WF-06 | Digital-health data quality and referral follow-up | Improve completeness, timeliness and operational visibility | Data-quality event → validation → authorized follow-up queue | No autonomous diagnosis, treatment or clinical decision |
+| WF-07 | FinOps and technology investment review | Surface cost variance and strengthen CAPEX/OPEX governance | Cost/inventory extract → threshold checks → review task | No purchase, payment or budget transfer without approval |
+| WF-08 | AI-native SDLC assurance | Standardize tests, security evidence and release admission | Repository event → test/evidence gates → reviewer approval | Deployment authorization remains a separate protected control |
+| WF-09 | Enterprise document and record processing | Automate repetitive data entry and document routing | n8n business event → UiPath queue → robot transaction | Queue item is approved and idempotent; exception queue for uncertainty |
+| WF-10 | Multi-agent research and task delegation | Coordinate specialist agents without sharing internal tools | A2A discovery → approved task delegation → evidence review | Agent Card trust, scoped auth, task correlation and BARI approval |
+| WF-11 | Backup/DR assurance and recovery evidence | Identify missing restore evidence and overdue tests | Schedule → metadata validation → owner notification | Never initiate destructive restore/failover without a runbook and approval |
+| WF-12 | Identity/access request lifecycle | Improve access request completeness and review evidence | Request → policy checks → owner approval → IAM ticket | No privilege grant based solely on an agent recommendation |
+
+These are portfolio designs and implementation targets. A workflow becomes “implemented” only when its export/source, executable adapter, automated tests and acceptance evidence are present. It becomes “live” only after connection to a real tenant/system and operational validation.
+
+## Current adapter implementation status
+
+| Integration | Implemented locally | Not yet established |
+|---|---|---|
+| OpenHands Agent Server | Standard-library HTTP client, session-key header, HTTPS/loopback boundary, workspace-root scoping, tool allowlist, separate message and run approval gates, mocked transport tests | Real pinned Agent Server deployment, container isolation, server-side OpenAPI compatibility and end-to-end execution |
+| n8n | Strict webhook parser, server-derived tenant/capability/risk, request fingerprinting and a version-controlled intake workflow template | HTTP gateway listener, persistent idempotency store, live n8n instance, credentials and execution-history verification |
+| UiPath Orchestrator | HTTPS bearer-token adapter for approved queue-item submission, folder scoping, bounded primitive payloads and mocked transport tests | Real tenant OAuth, folder permissions, queue configuration, Robot execution and business-process UAT |
+| A2A 1.0 | Agent Card discovery, HTTP+JSON task submission/polling, protocol-version header, origin/auth checks, approval-gated delegation and mocked tests | Real peer agent, signed Agent Card verification, streaming/push callback, external auth integration and conformance testing |
+
+## Control requirements
+
+1. **Identity:** caller and tenant identity come from verified credentials, never request-body fields.
+2. **Capability authorization:** server-side allowlists; no caller-controlled risk labels or capability escalation.
+3. **Approval:** writes, production actions, financial transactions, clinical actions, security containment and customer-impacting changes require explicit BARI approval.
+4. **Idempotency:** persist tenant + request ID + canonical fingerprint; reject same key with a different body.
+5. **Retries:** GET may use bounded retries; side-effecting POST operations are never blindly retried.
+6. **Isolation:** task-specific workspaces, least-privilege tokens, restricted egress, resource limits and disposable execution environments.
+7. **Evidence:** correlation IDs, source references, hashes, test results, approval identity and audit events.
+8. **Observability:** redact credentials, prompts, clinical data, personal data and sensitive tool output.
+9. **Recovery:** cancellation, timeout, dead-letter routing, compensation and human escalation.
+10. **Release:** workflow exports and configuration are version-controlled; secrets are provisioned at deployment, not embedded in exports.
+
+## Suggested delivery sequence
+
+1. Complete OpenHands Agent Server compatibility tests against a pinned isolated server release.
+2. Deploy a private BARI intake gateway with persistent idempotency and policy enforcement; then import and test the n8n workflow.
+3. Validate UiPath queue submission in a non-production tenant, including unique-reference behavior, folder scoping and Robot exception handling.
+4. Validate A2A 1.0 against a local reference peer, then add Agent Card signature verification, streaming and authenticated push callbacks.
+5. Implement WF-01, WF-03, WF-04 and WF-08 as first reusable workflow packs; select production pilots only after system owners and approval routes are identified.
+
+## Evidence and integrity
+
+Local mock tests establish request construction, input validation, approval gating and sanitized error handling. They do not establish live vendor interoperability, production security, business-process performance, operational savings or customer deployment. Maintain a separate validation report for every real tenant integration.
