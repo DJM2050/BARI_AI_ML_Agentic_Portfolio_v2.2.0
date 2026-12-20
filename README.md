@@ -29,6 +29,12 @@ The following diagrams establish the corporate-level architecture and portfolio 
 
 <p align="center"><img src="assets/brand/bari-enterprise-ai-reference-architecture.svg" alt="Conceptual BARI enterprise AI reference architecture connecting experience channels, orchestration, intelligence, data, trust and governance, platform engineering, enterprise systems, integration and operational assurance" width="100%"/></p>
 
+### Cybersecurity engineering reference architecture
+
+<p align="center"><img src="assets/brand/bari-cybersecurity-reference-architecture.svg" alt="Cybersecurity reference architecture connecting identity, endpoints, cloud, network and application telemetry to detection, AI-assisted investigation and human-authorized security response" width="100%"/></p>
+
+Cybersecurity is a distinct BARI domain covering security architecture, Zero Trust, detection engineering, AI security, cloud/platform assurance and cyber resilience. Its capability taxonomy and staged roadmap are documented in the [Cybersecurity Engineering domain brief](docs/CYBERSECURITY_PORTFOLIO.md). A dedicated specialist repository is not yet established; this page does not imply a deployed SOC or production XDR service.
+
 ### Engineering lifecycle
 
 <p align="center"><img src="assets/brand/bari-engineering-lifecycle.svg" alt="Six-stage BARI engineering lifecycle: discover, architect, engineer, validate, operate and improve, supported by evidence, security, governance, human accountability and measurable value" width="100%"/></p>
@@ -47,6 +53,7 @@ The following diagrams establish the corporate-level architecture and portfolio 
 | **Agentic & Multi-Agent Systems** | long-horizon orchestration, bounded tools, human approval, evaluator/critic/verifier patterns |
 | **Enterprise AI / BARI OS** | process intelligence, digital workforce, governed AI marketplace, sovereign deployment, financial controls |
 | **Production AI Platform** | vLLM/model gateway, Qdrant/pgvector/Neo4j, MLflow, OpenTelemetry, FastAPI, Docker and Kubernetes |
+| **Cybersecurity Engineering (domain)** | Security architecture, Zero Trust, detection engineering, AI security, cloud/platform assurance and governed incident response; see [domain brief](docs/CYBERSECURITY_PORTFOLIO.md) |
 | **AI-Native Software Delivery (specialist)** | Cross-repository SDLC control, repository intelligence and bounded agent workspaces; developed in the [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) |
 
 ## System architecture
