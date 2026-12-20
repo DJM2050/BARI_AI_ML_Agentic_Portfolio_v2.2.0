@@ -1,0 +1,43 @@
+name: agentic-engineering-control-plane
+
+on:
+  push:
+    paths:
+      - "labs/bari-agentic-engineering-control-plane/**"
+      - ".github/workflows/agentic-engineering-control-plane.yml"
+  pull_request:
+    paths:
+      - "labs/bari-agentic-engineering-control-plane/**"
+      - ".github/workflows/agentic-engineering-control-plane.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-reference-lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install lab and test dependencies
+        working-directory: labs/bari-agentic-engineering-control-plane
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run automated tests
+        working-directory: labs/bari-agentic-engineering-control-plane
+        run: pytest -q
+      - name: Verify default run fails closed
+        working-directory: labs/bari-agentic-engineering-control-plane
+        run: |
+          bari-agentic-lab --workspace /tmp/bari-agent-no-approval
+          test ! -f /tmp/bari-agent-no-approval/staged/agent-proposal.md
+      - name: Verify explicitly approved staging path
+        working-directory: labs/bari-agentic-engineering-control-plane
+        run: |
+          bari-agentic-lab --workspace /tmp/bari-agent-approved --approve APPROVAL-123
+          test -f /tmp/bari-agent-approved/staged/agent-proposal.md
