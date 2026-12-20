@@ -1,3 +1,7 @@
+<p align="center"><img src="assets/brand/bari-corporate-banner.svg" alt="BARI Technologies corporate identity: Technology That Moves Business Forward, connecting AI engineering, enterprise architecture, digital transformation, cybersecurity, telecom, digital health and intelligent infrastructure" width="100%"/></p>
+
+> **BARI Technologies** is the public-facing master brand. This portfolio is its canonical broad AI/ML and agentic engineering showcase. See the [brand guidelines](docs/BRAND_GUIDELINES.md), [brand architecture](docs/BRAND_ARCHITECTURE.md), [design tokens](assets/brand/design-tokens.json) and [asset register](ASSET_REGISTER_BRAND.md).
+
 # BARI Technologies — AI Engineering, ML Engineering & Agentic Systems Portfolio
 
 <p align="center"><img src="assets/bari-agentic-ai-banner.svg" alt="BARI AI ML and agentic engineering portfolio banner" width="100%"/></p>
