@@ -97,6 +97,7 @@ def test_rejects_workspace_traversal(relative):
     with pytest.raises(ValueError):
         client.start_conversation(
             task_id="task-1",
+            conversation_id="12345678-abcd-4abc-8def-1234567890ab",
             objective="Inspect safely",
             workspace_relative=relative,
             agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "file_editor"}]},
@@ -109,6 +110,7 @@ def test_shell_and_unknown_tools_are_denied():
     with pytest.raises(PermissionError, match="allowlist"):
         client.start_conversation(
             task_id="task-1",
+            conversation_id="12345678-abcd-4abc-8def-1234567890ab",
             objective="Run a command",
             workspace_relative="task-1",
             agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "terminal"}]},
@@ -198,7 +200,7 @@ def test_start_rejects_agent_without_llm_or_with_nonempty_tool_params():
         )
     with pytest.raises(PermissionError, match="empty tool parameters"):
         client.start_conversation(
-            task_id="task-1", objective="Review a change", workspace_relative="task-1",
+            task_id="task-1", conversation_id="12345678-abcd-4abc-8def-1234567890ab", objective="Review a change", workspace_relative="task-1",
             agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor", "params": {"path": "/"}}]},
             approval_id="APPROVAL-123",
         )
@@ -209,7 +211,7 @@ def test_start_rejects_non_uuid_conversation_response():
     client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     with pytest.raises(OpenHandsTransportError, match="invalid ID"):
         client.start_conversation(
-            task_id="task-1", objective="Review a change", workspace_relative="task-1",
+            task_id="task-1", conversation_id="12345678-abcd-4abc-8def-1234567890ab", objective="Review a change", workspace_relative="task-1",
             agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
             approval_id="APPROVAL-123",
         )
@@ -220,7 +222,7 @@ def test_openhands_denies_when_trusted_approval_verifier_is_missing():
     client = OpenHandsAgentServerClient(config(), transport)
     with pytest.raises(PermissionError, match="verifier is not configured"):
         client.start_conversation(
-            task_id="task-1", objective="Approved-looking but unverifiable", workspace_relative="task-1",
+            task_id="task-1", conversation_id="12345678-abcd-4abc-8def-1234567890ab", objective="Approved-looking but unverifiable", workspace_relative="task-1",
             agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
             approval_id="APPROVAL-123",
         )
