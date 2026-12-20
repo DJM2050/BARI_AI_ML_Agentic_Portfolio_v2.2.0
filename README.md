@@ -190,6 +190,17 @@ make qa
 
 The gate compiles the source, runs the automated suite with coverage, executes all **35 demos across 34 projects**, regenerates evidence and performs Git whitespace validation when the repository is available.
 
+## Governed Multi-Agent Engineering Control Plane
+
+A new local integration lab connects the portfolio's Human-Agent Control Plane, Secure Tool Gateway, Harness Engineering Lab and Long-Horizon Agent patterns in one executable workflow.
+
+- [Explore the BARI Multi-Agent Engineering Control Plane](labs/bari-agentic-engineering-control-plane/)
+- [LangGraph adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/langgraph_adapter.py) — optional state-graph orchestration.
+- [MCP server adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/mcp_server.py) — read-only local portfolio tool.
+- [Automated CI workflow](.github/workflows/agentic-engineering-control-plane.yml) — tests fail-closed behavior and the explicitly approved local staging path.
+
+The default workflow blocks at the approval boundary and performs no write. The approved demo stages a bounded artifact in a local workspace and records a SHA-256 digest. This is a local reference prototype: it does not call an LLM, execute shell commands, modify GitHub, or connect to production systems.
+
 ## Run examples
 
 ```bash
