@@ -25,7 +25,7 @@ The BARI Agentic Engineering Control Plane extends agent orchestration into ente
 - **n8n:** inactive governed intake workflow template, strict webhook contract, SQLite idempotency and authenticated WSGI intake gateway with an injected tenant/capability resolver.
 - **UiPath:** approval-verified Orchestrator queue submission and read-only status polling adapter.
 - **A2A 1.0:** Agent Card discovery, HTTP+JSON task delegation and task-state interoperability.
-- **Workflow packs:** six deterministic reference workflows for ITSM incidents, change governance, infrastructure site readiness, telecom KPI anomalies, cybersecurity alert triage and digital-health data quality.
+- **Workflow packs:** eight deterministic reference workflows spanning ITSM, change governance, infrastructure readiness, telecom analytics, cybersecurity, digital health, FinOps and AI-native SDLC assurance.
 
 Every external write/delegation path requires a trusted, fail-closed BARI `ApprovalVerifier` for the exact action and scope. These adapters and workflow packs have mocked/local test evidence; no live vendor tenant, external agent or production workflow is connected.
 
@@ -221,7 +221,7 @@ A new local integration lab connects the portfolio's Human-Agent Control Plane, 
 - [UiPath Orchestrator adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/uipath.py) — scoped, approval-verified queue-item submission and read-only status polling.
 - [A2A 1.0 HTTP+JSON client](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/a2a_client.py) — Agent Card discovery, approved task delegation and status polling.
 - [Shared BARI approval verifier](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/approval.py) — deny-by-default action/scope verification contract.
-- [Workflow Automation Portfolio](docs/WORKFLOW_AUTOMATION_PORTFOLIO.md) — WF-01–WF-12 catalogue, six implemented local packs and n8n workflow template.
+- [Workflow Automation Portfolio](docs/WORKFLOW_AUTOMATION_PORTFOLIO.md) — WF-01–WF-12 catalogue, eight implemented local packs and n8n workflow template.
 - [External adapter contracts](docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) — API contracts, security boundaries and live integration acceptance gates; no live external connection is claimed.
 - [Automated CI workflow](.github/workflows/agentic-engineering-control-plane.yml) — tests approval, staging, recovery, adapter validation and optional tracing.
 
