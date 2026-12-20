@@ -45,14 +45,14 @@ def call(client, approval="APPROVAL-123"):
 def test_queue_submission_requires_bari_approval_before_network_call():
     transport = FakeTransport()
     client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport, approval_verifier=allow_approval)
-    with pytest.raises(PermissionError, match="human approval"):
+    with pytest.raises(PermissionError, match="approval reference"):
         call(client, None)
     assert transport.requests == []
 
 
 def test_queue_submission_uses_bearer_token_folder_and_idempotency_reference():
     transport = FakeTransport()
-    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport)
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport, approval_verifier=allow_approval)
     result = call(client)
     assert result["Id"] == 42
     request, timeout = transport.requests[0]
@@ -66,7 +66,7 @@ def test_queue_submission_uses_bearer_token_folder_and_idempotency_reference():
 
 
 def test_invalid_payload_and_non_primitive_content_are_rejected():
-    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, FakeTransport())
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, FakeTransport(), approval_verifier=allow_approval)
     with pytest.raises(ValueError):
         client.add_queue_item(
             queue_name="bad/name", reference="ref-001",
@@ -82,12 +82,12 @@ def test_invalid_payload_and_non_primitive_content_are_rejected():
 
 def test_authentication_and_http_errors_are_sanitized():
     transport = FakeTransport(status=401, body={"detail": "secret"})
-    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport)
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport, approval_verifier=allow_approval)
     with pytest.raises(UiPathAuthenticationError) as error:
         call(client)
     assert "secret" not in str(error.value)
     transport = FakeTransport(status=503)
-    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport)
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport, approval_verifier=allow_approval)
     with pytest.raises(UiPathHTTPError) as error:
         call(client)
     assert error.value.status == 503
@@ -96,7 +96,7 @@ def test_authentication_and_http_errors_are_sanitized():
 def test_token_is_injected_and_never_returned_in_result_or_client_repr():
     transport = FakeTransport()
     secret = "x" * 40
-    client = UiPathOrchestratorClient(cfg(), lambda: secret, transport)
+    client = UiPathOrchestratorClient(cfg(), lambda: secret, transport, approval_verifier=allow_approval)
     result = call(client)
     assert secret not in repr(result)
     assert secret not in repr(client)
