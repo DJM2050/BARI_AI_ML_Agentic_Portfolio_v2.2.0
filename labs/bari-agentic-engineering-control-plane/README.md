@@ -22,13 +22,15 @@ It connects the architecture of the existing BARI Projects 07, 08, 18 and 27 int
 - Idempotent artifact staging with conflict detection and SHA-256 evidence.
 - Optional OpenTelemetry in-memory tracing that excludes prompts, objectives, tool arguments and artifact contents.
 - Framework-neutral external agent task/result contract with workspace evidence validation.
-- Strict n8n webhook payload parser with server-side tenant/capability authorization, risk derivation and idempotency fingerprints.
-- A2A 1.0 task-state translator that treats remote authorization requests as local approval holds.
+- Mock-tested OpenHands Agent Server HTTP client with session-key authentication, workspace-root scoping, explicit tool allowlist and separate approval gates for message submission and execution.
+- Strict n8n webhook parser plus an inactive, version-controlled governed task-intake workflow template.
+- Mock-tested UiPath Orchestrator queue adapter with injected bearer token, folder scoping, unique-reference support and BARI approval gate.
+- Mock-tested A2A 1.0 HTTP+JSON client for Agent Card discovery, approved task delegation and task polling; remote authorization requests remain local BARI approval holds.
 - Optional LangGraph state-graph adapter and read-only MCP fixture server.
 
 ## What is not implemented
 
-This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. OpenHands, n8n and A2A are represented by contracts/state translation only; no external runtime, webhook, or A2A endpoint is connected. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion. Checkpoints are local and sequential, not distributed or multi-worker safe.
+This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. OpenHands, UiPath and A2A clients have mocked HTTP contract tests, but no external runtime, tenant or peer is connected. The n8n workflow is an inactive template that requires a separately deployed BARI gateway and persistent idempotency service. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion. Checkpoints are local and sequential, not distributed or multi-worker safe.
 
 ## Quick start
 
@@ -87,9 +89,10 @@ flowchart TD
     H --> I[SHA-256 + Audit Ledger]
     B --> J[OpenTelemetry Summary]
     B --> K[LangGraph Orchestration]
-    L[n8n Webhook Contract] -. task intake .-> B
-    M[A2A 1.0 State Translator] -. delegation boundary .-> B
-    N[External Coding Agent Contract] -. isolated workspace required .-> E
+    L[n8n Webhook Template] -. authenticated intake .-> B
+    M[OpenHands HTTP Client] -. isolated runtime .-> E
+    N[UiPath Queue Adapter] -. approved RPA work .-> E
+    P[A2A 1.0 Client] -. approved delegation .-> B
     G --> O[Sequential Resume]
     O --> F
 ```
@@ -166,7 +169,7 @@ The provider-neutral contract in `bari_agentic_lab.adapters.contracts` defines b
 - [A2A 1.0 state translator](src/bari_agentic_lab/adapters/a2a.py) — maps all eight protocol task states; remote authorization requests do not grant BARI approval.
 
 
-See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) for the OpenHands-compatible execution boundary, n8n webhook contract, A2A state mapping, security requirements and acceptance gates. These are integration contracts/designs only; no live OpenHands, n8n or A2A connection is enabled.
+See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) for the OpenHands HTTP client, n8n intake contract, UiPath queue adapter, A2A 1.0 client, security requirements and acceptance gates. The [Workflow Automation Portfolio](../../docs/WORKFLOW_AUTOMATION_PORTFOLIO.md) defines WF-01–WF-12 across enterprise IT, infrastructure, telecom, cybersecurity, digital health and software delivery. These are mock-tested integration prototypes and workflow templates; no live vendor connection is enabled.
 
 
 ## Integration maturity
@@ -177,7 +180,21 @@ See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPT
 | Durable checkpoint/recovery | Implemented and CI-tested | Sequential local filesystem only |
 | Idempotent staging | Implemented and CI-tested | Same-content replay accepted; conflicting content rejected |
 | OpenTelemetry | Implemented and CI-tested | Opt-in in-memory exporter; no remote collector configured |
-| OpenHands | Adapter contract only | No live Agent Server client or sandbox provisioner |
-| n8n | Payload contract/parser only | No live webhook endpoint or persistent deduplication store |
-| A2A 1.0 | Task-state translation only | No A2A client/server or protocol conformance claim |
+| OpenHands | HTTP client and mocked tests | No live Agent Server, sandbox or external execution |
+| n8n | Strict parser and inactive workflow template | No BARI HTTP gateway, persistent deduplication store or live n8n instance |
+| UiPath | Approved queue submission client and mocked tests | No tenant OAuth, queue or Robot execution |
+| A2A 1.0 | HTTP+JSON client and mocked tests | No live peer, signature validation, streaming or conformance claim |
 | MCP | Optional read-only local fixture server | No external client interoperability claim |
+
+
+## Workflow automation portfolio
+
+The cross-domain workflow catalogue is maintained in [Workflow Automation Portfolio](../../docs/WORKFLOW_AUTOMATION_PORTFOLIO.md). It defines 12 reusable workflow patterns:
+- ITSM incident triage and change approval.
+- Infrastructure site readiness, backup/DR assurance and identity request lifecycle.
+- Telecom anomaly investigation and cybersecurity alert triage.
+- Digital-health data-quality/referral follow-up.
+- FinOps/investment review and AI-native SDLC assurance.
+- UiPath document processing and A2A specialist-agent delegation.
+
+The n8n export at [workflows/n8n/bari-governed-task-intake.json](../../workflows/n8n/bari-governed-task-intake.json) is inactive by design. It must not be activated until the BARI gateway, authentication, persistent idempotency and approval lifecycle are deployed and verified.
