@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+from pathlib import PurePosixPath
 import re
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
@@ -76,6 +77,9 @@ class OpenHandsConfig:
             raise ValueError("a configured session API key of at least 16 characters is required")
         if not isinstance(self.workspace_root, str) or not self.workspace_root.startswith("/"):
             raise ValueError("workspace_root must be an absolute POSIX path on the Agent Server")
+        root_parts = PurePosixPath(self.workspace_root).parts
+        if any(part in {".", ".."} for part in root_parts):
+            raise ValueError("workspace_root must not contain traversal components")
         if not 0.1 <= self.timeout_seconds <= 120:
             raise ValueError("timeout_seconds must be between 0.1 and 120")
         if not 1_024 <= self.max_response_bytes <= 2_000_000:
