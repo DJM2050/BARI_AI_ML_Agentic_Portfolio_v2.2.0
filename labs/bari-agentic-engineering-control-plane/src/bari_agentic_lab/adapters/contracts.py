@@ -59,13 +59,13 @@ _TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 
 def validate_task(task: AgentTask) -> None:
-    if not _TASK_ID.fullmatch(task.task_id):
+    if not isinstance(task.task_id, str) or not _TASK_ID.fullmatch(task.task_id):
         raise ValueError("task_id must be 1-64 safe letters, digits, underscores or hyphens")
-    if not task.objective.strip() or len(task.objective) > 4_000:
+    if not isinstance(task.objective, str) or not task.objective.strip() or len(task.objective) > 4_000:
         raise ValueError("objective must contain 1-4000 characters")
-    if len(task.constraints) > 40 or any(not item.strip() or len(item) > 1_000 for item in task.constraints):
+    if not isinstance(task.constraints, tuple) or len(task.constraints) > 40 or any(not isinstance(item, str) or not item.strip() or len(item) > 1_000 for item in task.constraints):
         raise ValueError("constraints must be non-empty strings of at most 1000 characters")
-    if not task.allowed_capabilities or not set(task.allowed_capabilities) <= {
+    if not isinstance(task.allowed_capabilities, tuple) or not task.allowed_capabilities or not all(isinstance(item, str) for item in task.allowed_capabilities) or not set(task.allowed_capabilities) <= {
         "read_workspace", "propose_changes", "run_tests"
     }:
         raise ValueError("requested capabilities exceed the adapter contract")
@@ -82,7 +82,7 @@ def validate_result(task: AgentTask, result: AgentResult, workspace: Path) -> tu
         raise ValueError("adapter result task_id does not match submitted task")
     if not isinstance(result.status, TaskStatus):
         raise ValueError("adapter result status is invalid")
-    if not result.summary.strip() or len(result.summary) > 4_000:
+    if not isinstance(result.summary, str) or not result.summary.strip() or len(result.summary) > 4_000:
         raise ValueError("adapter result summary must contain 1-4000 characters")
     if len(result.changed_files) > task.max_changed_files:
         raise ValueError("adapter reported more changed files than permitted")
@@ -90,6 +90,8 @@ def validate_result(task: AgentTask, result: AgentResult, workspace: Path) -> tu
     evidence: list[FileEvidence] = []
     seen: set[str] = set()
     for raw in result.changed_files:
+        if not isinstance(raw, str) or not raw:
+            raise ValueError("changed file paths must be non-empty strings")
         relative = Path(raw)
         if relative.is_absolute() or not relative.parts or ".." in relative.parts:
             raise ValueError("changed file must be a safe workspace-relative path")
