@@ -33,7 +33,7 @@ The following diagrams establish the corporate-level architecture and portfolio 
 
 <p align="center"><img src="assets/brand/bari-engineering-lifecycle.svg" alt="Six-stage BARI engineering lifecycle: discover, architect, engineer, validate, operate and improve, supported by evidence, security, governance, human accountability and measurable value" width="100%"/></p>
 
-[Brand guidelines](docs/BRAND_GUIDELINES.md) · [Portfolio architecture](docs/BRAND_ARCHITECTURE.md) · [Design tokens](assets/brand/design-tokens.json) · [Asset register](ASSET_REGISTER_BRAND.md)
+[Brand guidelines](docs/BRAND_GUIDELINES.md) · [Portfolio architecture](docs/BRAND_ARCHITECTURE.md) · [Design tokens](assets/brand/design-tokens.json) · [Asset register](ASSET_REGISTER_BRAND.md) · [Brand implementation QA](docs/BRAND_IMPLEMENTATION_QA.md)
 
 ## Portfolio tracks
 
