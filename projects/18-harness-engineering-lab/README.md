@@ -54,6 +54,10 @@ PYTHONPATH=src python -m pytest -q
 └── Makefile                      # test/demo/validate/coverage/qa
 ```
 
+### Toolchain alignment
+
+This project is the common evaluation harness for [LangGraph](https://langchain-ai.github.io/langgraph/), [CrewAI](https://docs.crewai.com/), [Mastra](https://mastra.ai/docs/), [Vercel AI SDK](https://ai-sdk.dev/docs/introduction), [Inngest AgentKit](https://www.inngest.com/docs/agent-kit) and coding-agent candidates. Compare them on the same task contract, graders, budgets, policy events and trace evidence. No comparative benchmark is claimed until a reproducible run is recorded. See the [toolchain ecosystem](../../docs/AGENTIC_AI_TOOLCHAIN_ECOSYSTEM.md).
+
 ### Engineering evidence
 
 Primary signal: **task contracts, graders, budgets and promotion gates**.
