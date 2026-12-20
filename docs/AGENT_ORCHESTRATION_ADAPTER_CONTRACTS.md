@@ -15,7 +15,7 @@ The Python contracts are in `bari_agentic_lab.adapters.contracts` and `bari_agen
 
 **Required deployment pattern:** provision a disposable workspace through an independently managed container/VM sandbox; give the agent only that workspace; restrict network and credentials; capture output; validate the returned files; then route changes through the existing human approval and staging controls. The adapter contract is not itself a sandbox and must not be treated as one. The current Agent Server documentation states that API authentication is disabled by default; before exposing it to another process, container, host or user, configure indexed session API keys and the secret key, and send the session key in the `X-Session-API-Key` header. Keep local-only test servers bound to `127.0.0.1`; do not expose an unauthenticated server.
 
-A concrete BARI adapter should use the supported SDK/Agent Server client interface, pin a tested release, configure a remote isolated workspace (for example, a container or Kubernetes sandbox), and verify API authentication, tenant isolation, resource limits and network egress. No live OpenHands SDK/API binding is claimed in this release.
+A concrete standard-library HTTP client for the self-hosted Agent Server REST API is implemented with mocked transport tests. It avoids adding the OpenHands SDK dependency to the core lab. Live server compatibility, isolated runtime provisioning and end-to-end execution remain unverified.
 
 ## 2. n8n webhook integration contract
 
@@ -76,7 +76,7 @@ The future A2A adapter should translate BARI task state to and from the publishe
 
 The adapter must send the `A2A-Version: 1.0` header, verify agent identity, authenticate every request, validate task-state transitions, enforce tenant boundaries, prevent replay, and treat remote agent output as untrusted. For push notifications, authenticate the callback, validate expected task IDs and process deliveries idempotently. A2A `TASK_STATE_AUTH_REQUIRED` is not itself proof of authorization: BARI must still validate the scope and issuer of any approval before a tool action. A2A support must not bypass the BARI tool gateway or approval gates.
 
-No A2A client/server implementation or external agent interoperability is claimed in this release.
+A minimal A2A 1.0 HTTP+JSON client is implemented for Agent Card discovery, task submission and task polling, with mocked transport tests. Live peer interoperability, Agent Card signature verification, streaming and push callback validation remain unverified.
 
 ## 4. Acceptance gates before enabling external adapters
 
@@ -136,3 +136,30 @@ The OpenHands Agent Server documentation distinguishes its self-hosted Agent Ser
 - Disable unnecessary tools and browser access; constrain network egress, CPU, memory, process count and execution time at the container/VM layer.
 - Treat returned files and event streams as untrusted; run BARI result validation, static analysis, tests and human approval before staging or promotion.
 - Ensure logs and traces exclude API keys, LLM credentials, prompts and sensitive workspace content.
+
+
+## 8. Concrete adapter prototypes added
+
+### OpenHands Agent Server client
+
+`bari_agentic_lab.adapters.openhands_client` provides a standard-library HTTP client for the self-hosted Agent Server. It requires a session API key, sends `X-Session-API-Key`, requires HTTPS for non-loopback hosts, refuses redirects, scopes working directories beneath a configured workspace root and restricts tools to `file_editor` and `task_tracker`. Message submission is separated from the explicit `POST /run` trigger; both require a BARI approval reference. Mutating POST requests are not retried. Mock tests cover authentication, approval-before-network, path traversal, tool denial, sanitized errors, response limits and the separate run trigger.
+
+The client is not a sandbox. The Agent Server must run separately with a disposable task workspace, container/VM isolation, restricted egress and resource limits. Pin a server release and verify its live OpenAPI schema before deployment.
+
+### UiPath Orchestrator queue adapter
+
+`bari_agentic_lab.adapters.uipath` provides an HTTPS queue-item submission adapter for the Orchestrator `AddQueueItem` API. It injects a bearer token through a provider, scopes requests to an explicit folder ID, accepts bounded primitive `SpecificContent`, requires a BARI approval reference and uses a stable queue `Reference` for duplicate detection when the target queue is configured to enforce unique references. Mock tests cover the request contract, approval gate, folder header, payload validation and sanitized errors.
+
+This is not a live UiPath tenant connection. OAuth token acquisition/refresh, tenant/folder permissions, unique-reference queue configuration, Robot processing and business-process UAT remain deployment gates. The adapter submits queue items only; it does not directly start or control a Robot job.
+
+### A2A 1.0 HTTP+JSON client
+
+`bari_agentic_lab.adapters.a2a_client` provides HTTPS-only Agent Card discovery, validation of the declared HTTP+JSON 1.0 interface and same-origin endpoint, `A2A-Version: 1.0` on each request, approval-gated task delegation and read-only task polling. It uses the existing eight-state translator; `TASK_STATE_AUTH_REQUIRED` creates a BARI local hold and never grants authority.
+
+Mutating task submissions are not automatically retried. Mock tests cover discovery, origin/version validation, authentication, approval gating, request shape and authorization-hold mapping. Signed Agent Card verification, streaming, push notification authentication and live peer-agent conformance remain open.
+
+### n8n workflow template
+
+`workflows/n8n/bari-governed-task-intake.json` is an inactive importable workflow template. It validates the intake envelope and forwards it to a separately deployed BARI gateway. The gateway route `/v1/workflows/intake`, persistent idempotency store and deployment credentials are not yet implemented here. Do not activate the workflow until those components and the end-to-end approval lifecycle are deployed and tested.
+
+See [Workflow Automation Portfolio](WORKFLOW_AUTOMATION_PORTFOLIO.md) for the cross-domain WF-01–WF-12 catalogue and integration maturity matrix.
