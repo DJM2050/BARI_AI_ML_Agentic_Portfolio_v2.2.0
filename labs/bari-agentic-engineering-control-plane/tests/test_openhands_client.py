@@ -52,14 +52,14 @@ def test_start_requires_bari_approval_before_any_http_call():
             task_id="task-1",
             objective="Prepare a bounded documentation change",
             workspace_relative="task-1",
-            agent={"tools": [{"name": "file_editor"}]},
+            agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "file_editor"}]},
             approval_id=None,
         )
     assert transport.requests == []
 
 
 def test_start_restricts_workspace_and_tools_and_sends_approved_request():
-    transport = FakeTransport([(201, {"id": "12345678-abcd"})])
+    transport = FakeTransport([(201, {"id": "12345678-abcd-4abc-8def-1234567890ab"})])
     client = OpenHandsAgentServerClient(config(), transport)
     result = client.start_conversation(
         task_id="task-1",
@@ -68,10 +68,13 @@ def test_start_restricts_workspace_and_tools_and_sends_approved_request():
         agent={"tools": [{"name": "file_editor"}]},
         approval_id="APPROVAL-123",
     )
-    assert result["id"] == "12345678-abcd"
+    assert result["id"] == "12345678-abcd-4abc-8def-1234567890ab"
     request, _ = transport.requests[0]
     payload = json.loads(request.data)
-    assert payload["workspace"]["working_dir"] == "/srv/bari/workspaces/task-1"
+    assert payload["workspace"] == {"kind": "LocalWorkspace", "working_dir": "/srv/bari/workspaces/task-1"}
+    assert payload["agent"]["kind"] == "Agent"
+    assert payload["agent"]["tools"] == [{"name": "file_editor", "params": {}}]
+    assert payload["initial_message"]["run"] is True
     assert payload["tags"]["bari_task_id"] == "task-1"
     assert "APPROVAL-123" not in request.data.decode()
 
@@ -96,7 +99,7 @@ def test_shell_and_unknown_tools_are_denied():
             task_id="task-1",
             objective="Run a command",
             workspace_relative="task-1",
-            agent={"tools": [{"name": "terminal"}]},
+            agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "terminal"}]},
             approval_id="APPROVAL-123",
         )
 
@@ -105,9 +108,9 @@ def test_send_message_requires_approval_and_post_is_not_retried():
     transport = FakeTransport([(503, {"detail": "do not expose"})])
     client = OpenHandsAgentServerClient(config(), transport)
     with pytest.raises(PermissionError):
-        client.send_message("12345678-abcd", "Do the work", approval_id=None)
+        client.send_message("12345678-abcd-4abc-8def-1234567890ab", "Do the work", approval_id=None)
     with pytest.raises(OpenHandsHTTPError) as error:
-        client.send_message("12345678-abcd", "Do the work", approval_id="APPROVAL-123")
+        client.send_message("12345678-abcd-4abc-8def-1234567890ab", "Do the work", approval_id="APPROVAL-123")
     assert error.value.status == 503
     assert len(transport.requests) == 1
 
@@ -142,9 +145,9 @@ def test_rejects_oversized_and_invalid_json_responses():
 
 
 def test_get_conversation_validates_id_and_uses_authenticated_get():
-    transport = FakeTransport([(200, {"id": "12345678-abcd", "execution_status": "finished"})])
+    transport = FakeTransport([(200, {"id": "12345678-abcd-4abc-8def-1234567890ab", "execution_status": "finished"})])
     client = OpenHandsAgentServerClient(config(), transport)
-    result = client.get_conversation("12345678-abcd")
+    result = client.get_conversation("12345678-abcd-4abc-8def-1234567890ab")
     assert result["execution_status"] == "finished"
     assert transport.requests[0][0].get_method() == "GET"
     with pytest.raises(ValueError):
@@ -155,13 +158,13 @@ def test_get_conversation_validates_id_and_uses_authenticated_get():
 def test_message_is_staged_without_run_and_execution_trigger_requires_fresh_approval():
     transport = FakeTransport([(200, {"success": True}), (204, {})])
     client = OpenHandsAgentServerClient(config(), transport)
-    client.send_message("12345678-abcd", "Prepare the bounded change", approval_id="APPROVAL-123")
+    client.send_message("12345678-abcd-4abc-8def-1234567890ab", "Prepare the bounded change", approval_id="APPROVAL-123")
     message_request, _ = transport.requests[0]
     assert json.loads(message_request.data)["run"] is False
     with pytest.raises(PermissionError, match="human approval"):
-        client.run_conversation("12345678-abcd", approval_id=None)
+        client.run_conversation("12345678-abcd-4abc-8def-1234567890ab", approval_id=None)
     assert len(transport.requests) == 1
-    result = client.run_conversation("12345678-abcd", approval_id="APPROVAL-456")
+    result = client.run_conversation("12345678-abcd-4abc-8def-1234567890ab", approval_id="APPROVAL-456")
     assert result == {}
     run_request, _ = transport.requests[1]
     assert run_request.get_method() == "POST"
@@ -171,3 +174,30 @@ def test_message_is_staged_without_run_and_execution_trigger_requires_fresh_appr
 def test_workspace_root_rejects_traversal_components():
     with pytest.raises(ValueError, match="traversal"):
         config(workspace_root="/srv/bari/../shared")
+
+
+def test_start_rejects_agent_without_llm_or_with_nonempty_tool_params():
+    client = OpenHandsAgentServerClient(config(), FakeTransport([]))
+    with pytest.raises(ValueError, match="LLM model"):
+        client.start_conversation(
+            task_id="task-1", objective="Review a change", workspace_relative="task-1",
+            agent={"kind": "Agent", "tools": [{"name": "file_editor"}]},
+            approval_id="APPROVAL-123",
+        )
+    with pytest.raises(PermissionError, match="empty tool parameters"):
+        client.start_conversation(
+            task_id="task-1", objective="Review a change", workspace_relative="task-1",
+            agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor", "params": {"path": "/"}}]},
+            approval_id="APPROVAL-123",
+        )
+
+
+def test_start_rejects_non_uuid_conversation_response():
+    transport = FakeTransport([(201, {"id": "not-a-uuid"})])
+    client = OpenHandsAgentServerClient(config(), transport)
+    with pytest.raises(OpenHandsTransportError, match="invalid ID"):
+        client.start_conversation(
+            task_id="task-1", objective="Review a change", workspace_relative="task-1",
+            agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
+            approval_id="APPROVAL-123",
+        )
