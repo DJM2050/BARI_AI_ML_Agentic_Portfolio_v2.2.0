@@ -218,7 +218,7 @@ A new local integration lab connects the portfolio's Human-Agent Control Plane, 
 - [n8n webhook contract](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/webhook.py) — authenticated tenant context, server-side capability authorization and idempotency fingerprints.
 - [A2A 1.0 state translator](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/a2a.py) — explicit task-state mapping with a non-authorizing approval hold.
 - [OpenHands Agent Server client](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/openhands_client.py) — session-key HTTP client, persisted conversation ID, bounded tool set and explicit approved run trigger.
-- [UiPath Orchestrator adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/uipath.py) — scoped, approval-verified queue-item submission.
+- [UiPath Orchestrator adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/uipath.py) — scoped, approval-verified queue-item submission and read-only status polling.
 - [A2A 1.0 HTTP+JSON client](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/a2a_client.py) — Agent Card discovery, approved task delegation and status polling.
 - [Shared BARI approval verifier](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/approval.py) — deny-by-default action/scope verification contract.
 - [Workflow Automation Portfolio](docs/WORKFLOW_AUTOMATION_PORTFOLIO.md) — WF-01–WF-12 catalogue, six implemented local packs and n8n workflow template.
