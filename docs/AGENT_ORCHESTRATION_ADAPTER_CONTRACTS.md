@@ -148,13 +148,13 @@ The client is not a sandbox. The Agent Server must run separately with a disposa
 
 ### UiPath Orchestrator queue adapter
 
-`bari_agentic_lab.adapters.uipath` provides an HTTPS queue-item submission adapter for the Orchestrator `AddQueueItem` API. It injects a bearer token through a provider, scopes requests to an explicit folder ID, accepts bounded primitive `SpecificContent`, requires the injected `ApprovalVerifier` to authorize the exact queue/reference scope and uses a stable queue `Reference` for duplicate detection when the target queue is configured to enforce unique references. Mock tests cover the request contract, approval gate, folder header, payload validation and sanitized errors.
+`bari_agentic_lab.adapters.uipath` provides an HTTPS queue-item submission and read-only queue-status polling adapter for the Orchestrator `AddQueueItem` API and queue-item OData resource. Redirects are not followed, preventing bearer-token forwarding to another origin. It injects a bearer token through a provider, scopes requests to an explicit folder ID, accepts bounded primitive `SpecificContent`, requires the injected `ApprovalVerifier` to authorize the exact queue/reference scope and uses a stable queue `Reference` for duplicate detection when the target queue is configured to enforce unique references. Mock tests cover the request contract, approval gate, folder header, payload validation and sanitized errors.
 
 This is not a live UiPath tenant connection. OAuth token acquisition/refresh, tenant/folder permissions, unique-reference queue configuration, Robot processing and business-process UAT remain deployment gates. The adapter submits queue items only; it does not directly start or control a Robot job.
 
 ### A2A 1.0 HTTP+JSON client
 
-`bari_agentic_lab.adapters.a2a_client` provides HTTPS-only Agent Card discovery, validation of the declared HTTP+JSON 1.0 interface and same-origin endpoint, `A2A-Version: 1.0` on each request, task delegation through the injected `ApprovalVerifier` and read-only task polling. It uses the existing eight-state translator; `TASK_STATE_AUTH_REQUIRED` creates a BARI local hold and never grants authority.
+`bari_agentic_lab.adapters.a2a_client` provides HTTPS-only Agent Card discovery, validation of the declared HTTP+JSON 1.0 interface and same-origin endpoint, `A2A-Version: 1.0` on each request, task delegation through the injected `ApprovalVerifier` and read-only task polling. Redirects are not followed on authenticated requests. It uses the existing eight-state translator; `TASK_STATE_AUTH_REQUIRED` creates a BARI local hold and never grants authority.
 
 The verifier is a trusted BARI-side callback that must validate approval existence, expiry, actor and action/resource scope; the adapter does not accept a string token as proof. Mutating task submissions are not automatically retried. Mock tests cover discovery, origin/version validation, authentication, approval gating, request shape and authorization-hold mapping. Signed Agent Card verification, streaming, push notification authentication and live peer-agent conformance remain open.
 
