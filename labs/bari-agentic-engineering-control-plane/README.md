@@ -152,4 +152,4 @@ This is optional instrumentation, not a continuously running telemetry service.
 
 The provider-neutral contract in `bari_agentic_lab.adapters.contracts` defines bounded task metadata, a runtime protocol, and validation of returned workspace files (task identity, relative paths, symlinks, file count/size and SHA-256 evidence). It does not launch OpenHands or provision a sandbox.
 
-See [Agent Orchestration Adapter Contracts](../../../blob/main/docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) for the OpenHands-compatible execution boundary, n8n webhook contract, A2A state mapping, security requirements and acceptance gates. These are integration contracts/designs only; no live OpenHands, n8n or A2A connection is enabled.
+See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) for the OpenHands-compatible execution boundary, n8n webhook contract, A2A state mapping, security requirements and acceptance gates. These are integration contracts/designs only; no live OpenHands, n8n or A2A connection is enabled.
