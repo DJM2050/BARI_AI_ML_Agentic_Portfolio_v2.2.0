@@ -41,6 +41,14 @@ class OpenHandsTransportError(OpenHandsError):
     pass
 
 
+class OpenHandsStartError(OpenHandsError):
+    def __init__(self, conversation_id: str):
+        self.conversation_id = conversation_id
+        super().__init__(
+            f"OpenHands conversation {conversation_id} was created but its run trigger failed; inspect the conversation before retrying"
+        )
+
+
 class Transport(Protocol):
     def __call__(self, request: Request, timeout: float) -> tuple[int, bytes]:
         ...
@@ -161,16 +169,21 @@ class OpenHandsAgentServerClient:
         self,
         *,
         task_id: str,
+        conversation_id: str,
         objective: str,
         workspace_relative: str,
         agent: dict[str, Any],
         approval_id: str | None,
     ) -> dict[str, Any]:
+        try:
+            conversation_id = str(UUID(conversation_id))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("conversation_id must be a caller-persisted UUID") from exc
         require_bari_approval(
             self._approval_verifier,
             approval_id,
             action="openhands.start_conversation",
-            scope=task_id,
+            scope=f"{task_id}:{conversation_id}",
         )
         if not isinstance(task_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", task_id):
             raise ValueError("task_id is invalid")
@@ -206,6 +219,7 @@ class OpenHandsAgentServerClient:
             raise PermissionError("agent tool configuration exceeds the BARI OpenHands allowlist")
         safe_agent = {"kind": "Agent", "llm": llm, "tools": normalized_tools}
         payload = {
+            "conversation_id": conversation_id,
             "agent": safe_agent,
             "workspace": {"kind": "LocalWorkspace", "working_dir": working_dir},
             "initial_message": {
@@ -220,13 +234,18 @@ class OpenHandsAgentServerClient:
         if not isinstance(result.get("id"), str):
             raise OpenHandsTransportError("OpenHands create-conversation response omitted its ID")
         try:
-            UUID(result["id"])
+            returned_id = str(UUID(result["id"]))
         except (ValueError, AttributeError) as exc:
             raise OpenHandsTransportError("OpenHands create-conversation response contained an invalid ID") from exc
+        if returned_id != conversation_id:
+            raise OpenHandsTransportError("OpenHands returned a conversation ID different from the persisted BARI ID")
         # The Agent Server stores the initial message during conversation
         # creation; execution is a distinct POST /run operation. This method
         # triggers it only after the BARI approval verifier authorized this task.
-        self._request("POST", f"/api/conversations/{result['id']}/run")
+        try:
+            self._request("POST", f"/api/conversations/{conversation_id}/run")
+        except OpenHandsError as exc:
+            raise OpenHandsStartError(conversation_id) from exc
         result["run_started"] = True
         return result
 
