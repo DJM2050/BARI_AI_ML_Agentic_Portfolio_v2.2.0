@@ -217,7 +217,12 @@ A new local integration lab connects the portfolio's Human-Agent Control Plane, 
 - [Agent adapter contract](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/contracts.py) — bounded task/result validation for external coding agents.
 - [n8n webhook contract](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/webhook.py) — authenticated tenant context, server-side capability authorization and idempotency fingerprints.
 - [A2A 1.0 state translator](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/a2a.py) — explicit task-state mapping with a non-authorizing approval hold.
-- [External adapter contracts](docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) — OpenHands-compatible workspace contract, n8n webhook contract and A2A state mapping; no live external connection is claimed.
+- [OpenHands Agent Server client](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/openhands_client.py) — session-key HTTP client, persisted conversation ID, bounded tool set and explicit approved run trigger.
+- [UiPath Orchestrator adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/uipath.py) — scoped, approval-verified queue-item submission.
+- [A2A 1.0 HTTP+JSON client](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/a2a_client.py) — Agent Card discovery, approved task delegation and status polling.
+- [Shared BARI approval verifier](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/approval.py) — deny-by-default action/scope verification contract.
+- [Workflow Automation Portfolio](docs/WORKFLOW_AUTOMATION_PORTFOLIO.md) — WF-01–WF-12 catalogue, six implemented local packs and n8n workflow template.
+- [External adapter contracts](docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) — API contracts, security boundaries and live integration acceptance gates; no live external connection is claimed.
 - [Automated CI workflow](.github/workflows/agentic-engineering-control-plane.yml) — tests approval, staging, recovery, adapter validation and optional tracing.
 
 The default workflow blocks at the approval boundary and performs no write. The approved demo stages a bounded artifact in a local workspace and records a SHA-256 digest. This is a local reference prototype: it does not call an LLM, execute shell commands, modify GitHub, or connect to production systems.
