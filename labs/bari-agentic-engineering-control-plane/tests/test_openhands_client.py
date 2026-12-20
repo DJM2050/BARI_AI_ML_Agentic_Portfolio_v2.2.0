@@ -51,7 +51,7 @@ def test_health_uses_session_key_and_does_not_log_it():
 def test_start_requires_bari_approval_before_any_http_call():
     transport = FakeTransport([])
     client = OpenHandsAgentServerClient(config(), transport)
-    with pytest.raises(PermissionError, match="human approval"):
+    with pytest.raises(PermissionError, match="approval reference"):
         client.start_conversation(
             task_id="task-1",
             objective="Prepare a bounded documentation change",
@@ -69,7 +69,7 @@ def test_start_restricts_workspace_and_tools_and_sends_approved_request():
         task_id="task-1",
         objective="Prepare a documentation proposal",
         workspace_relative="task-1",
-        agent={"tools": [{"name": "file_editor"}]},
+        agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "file_editor"}]},
         approval_id="APPROVAL-123",
     )
     assert result["id"] == "12345678-abcd-4abc-8def-1234567890ab"
@@ -91,7 +91,7 @@ def test_rejects_workspace_traversal(relative):
             task_id="task-1",
             objective="Inspect safely",
             workspace_relative=relative,
-            agent={"tools": [{"name": "file_editor"}]},
+            agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "file_editor"}]},
             approval_id="APPROVAL-123",
         )
 
@@ -172,7 +172,7 @@ def test_message_is_staged_without_run_and_execution_trigger_requires_fresh_appr
     assert result == {}
     run_request, _ = transport.requests[1]
     assert run_request.get_method() == "POST"
-    assert run_request.full_url.endswith("/api/conversations/12345678-abcd/run")
+    assert run_request.full_url.endswith("/api/conversations/12345678-abcd-4abc-8def-1234567890ab/run")
 
 
 def test_workspace_root_rejects_traversal_components():
