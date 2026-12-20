@@ -32,7 +32,7 @@ def test_wf07_zero_budget_with_spend_is_over_budget_without_division_error():
 
 
 def test_wf07_flags_near_limit_and_rejects_invalid_inputs():
-    result = assess_finops((CostLine("OPS", "cloud", 100, 90, 112),))
+    result = assess_finops((CostLine("OPS", "cloud", 100, 90, 95),))
     assert result.portfolio_status == "at_risk"
     with pytest.raises(ValueError):
         assess_finops(())
