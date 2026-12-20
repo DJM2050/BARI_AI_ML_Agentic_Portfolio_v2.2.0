@@ -111,7 +111,7 @@ flowchart TD
 
 ## CI evidence
 
-The hosted GitHub Actions run [#2](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50649336587) completed successfully. It installed the optional LangGraph and MCP dependencies, passed the automated test step, confirmed that an unapproved run creates no staged file, and confirmed that an explicitly approved run stages the bounded artifact. This validates the local adapter construction and control-flow tests; it does not establish external MCP-client interoperability, LLM behavior, enterprise identity verification or production readiness.
+The latest verified control-plane run [#70](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50658125578) passed **97 automated tests**, including mocked OpenHands, UiPath and A2A clients, durable workflow-intake idempotency, n8n export validation and WF-01–WF-04 workflow packs. It also confirmed fail-closed default behavior and the explicitly approved local staging path. The full portfolio QA run [#207](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50658125604) passed the QA gate and package build. These results validate local code and mock contracts—not live vendor interoperability, tenant configuration, external identity verification or production readiness.
 
 ## Validation
 
