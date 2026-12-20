@@ -4,6 +4,7 @@ from urllib.request import Request
 import pytest
 
 from bari_agentic_lab.adapters.a2a_client import (
+    _NoRedirect,
     A2AAuthenticationError,
     A2AHttpJsonClient,
     A2ATransportError,
@@ -197,3 +198,8 @@ def test_a2a_denies_when_approval_verifier_is_missing():
 def test_a2a_agent_origin_rejects_path_prefix():
     with pytest.raises(ValueError, match="without a path"):
         A2AHttpJsonClient("https://agent.example.com/a2a", lambda: "a" * 32)
+
+
+def test_a2a_transport_refuses_automatic_redirects():
+    handler = _NoRedirect()
+    assert handler.redirect_request(None, None, 302, "Found", {}, "https://other.example.net/") is None
