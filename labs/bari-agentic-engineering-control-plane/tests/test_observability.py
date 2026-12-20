@@ -28,5 +28,5 @@ def test_observability_module_has_no_exporter_side_effect_by_default():
     # Creating the tracer explicitly chooses an in-memory exporter. The helper
     # never configures OTLP, HTTP, gRPC, or a vendor backend.
     tracer, provider, exporter = create_in_memory_tracer()
-    assert exporter.get_finished_spans() == []
+    assert exporter.get_finished_spans() == ()
     provider.shutdown()
