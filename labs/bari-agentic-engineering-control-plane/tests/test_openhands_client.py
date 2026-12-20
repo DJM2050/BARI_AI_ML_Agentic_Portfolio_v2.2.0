@@ -50,7 +50,7 @@ def test_health_uses_session_key_and_does_not_log_it():
 
 def test_start_requires_bari_approval_before_any_http_call():
     transport = FakeTransport([])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     with pytest.raises(PermissionError, match="approval reference"):
         client.start_conversation(
             task_id="task-1",
@@ -64,7 +64,7 @@ def test_start_requires_bari_approval_before_any_http_call():
 
 def test_start_restricts_workspace_and_tools_and_sends_approved_request():
     transport = FakeTransport([(201, {"id": "12345678-abcd-4abc-8def-1234567890ab"})])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     result = client.start_conversation(
         task_id="task-1",
         objective="Prepare a documentation proposal",
@@ -85,7 +85,7 @@ def test_start_restricts_workspace_and_tools_and_sends_approved_request():
 
 @pytest.mark.parametrize("relative", ["../escape", "/etc", "task/../escape", "task//nested"])
 def test_rejects_workspace_traversal(relative):
-    client = OpenHandsAgentServerClient(config(), FakeTransport([]))
+    client = OpenHandsAgentServerClient(config(), FakeTransport([]), approval_verifier=allow_approval)
     with pytest.raises(ValueError):
         client.start_conversation(
             task_id="task-1",
@@ -97,7 +97,7 @@ def test_rejects_workspace_traversal(relative):
 
 
 def test_shell_and_unknown_tools_are_denied():
-    client = OpenHandsAgentServerClient(config(), FakeTransport([]))
+    client = OpenHandsAgentServerClient(config(), FakeTransport([]), approval_verifier=allow_approval)
     with pytest.raises(PermissionError, match="allowlist"):
         client.start_conversation(
             task_id="task-1",
@@ -110,7 +110,7 @@ def test_shell_and_unknown_tools_are_denied():
 
 def test_send_message_requires_approval_and_post_is_not_retried():
     transport = FakeTransport([(503, {"detail": "do not expose"})])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     with pytest.raises(PermissionError):
         client.send_message("12345678-abcd-4abc-8def-1234567890ab", "Do the work", approval_id=None)
     with pytest.raises(OpenHandsHTTPError) as error:
@@ -126,7 +126,7 @@ def test_send_message_requires_approval_and_post_is_not_retried():
 )
 def test_maps_http_errors_without_exposing_response_body(status, expected):
     transport = FakeTransport([(status, {"detail": "secret provider response"})])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     with pytest.raises(expected) as error:
         client.health()
     assert "secret provider response" not in str(error.value)
@@ -150,7 +150,7 @@ def test_rejects_oversized_and_invalid_json_responses():
 
 def test_get_conversation_validates_id_and_uses_authenticated_get():
     transport = FakeTransport([(200, {"id": "12345678-abcd-4abc-8def-1234567890ab", "execution_status": "finished"})])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     result = client.get_conversation("12345678-abcd-4abc-8def-1234567890ab")
     assert result["execution_status"] == "finished"
     assert transport.requests[0][0].get_method() == "GET"
@@ -161,7 +161,7 @@ def test_get_conversation_validates_id_and_uses_authenticated_get():
 
 def test_message_is_staged_without_run_and_execution_trigger_requires_fresh_approval():
     transport = FakeTransport([(200, {"success": True}), (204, {})])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     client.send_message("12345678-abcd-4abc-8def-1234567890ab", "Prepare the bounded change", approval_id="APPROVAL-123")
     message_request, _ = transport.requests[0]
     assert json.loads(message_request.data)["run"] is False
@@ -181,7 +181,7 @@ def test_workspace_root_rejects_traversal_components():
 
 
 def test_start_rejects_agent_without_llm_or_with_nonempty_tool_params():
-    client = OpenHandsAgentServerClient(config(), FakeTransport([]))
+    client = OpenHandsAgentServerClient(config(), FakeTransport([]), approval_verifier=allow_approval)
     with pytest.raises(ValueError, match="LLM model"):
         client.start_conversation(
             task_id="task-1", objective="Review a change", workspace_relative="task-1",
@@ -198,7 +198,7 @@ def test_start_rejects_agent_without_llm_or_with_nonempty_tool_params():
 
 def test_start_rejects_non_uuid_conversation_response():
     transport = FakeTransport([(201, {"id": "not-a-uuid"})])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     with pytest.raises(OpenHandsTransportError, match="invalid ID"):
         client.start_conversation(
             task_id="task-1", objective="Review a change", workspace_relative="task-1",
