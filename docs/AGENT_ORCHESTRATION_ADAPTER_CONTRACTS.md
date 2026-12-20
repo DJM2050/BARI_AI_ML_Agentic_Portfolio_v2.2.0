@@ -160,7 +160,7 @@ The verifier is a trusted BARI-side callback that must validate approval existen
 
 ### n8n workflow template
 
-`workflows/n8n/bari-governed-task-intake.json` is an inactive importable workflow template. It validates the intake envelope and forwards it to a separately deployed BARI gateway. A local `WorkflowIntakeService` and SQLite-backed idempotency ledger are now implemented with transactional duplicate handling and same-key/different-fingerprint conflict rejection. The gateway route `/v1/workflows/intake`, HTTP authentication middleware, production shared persistence and deployment credentials are not yet implemented here. Do not activate the workflow until those components and the end-to-end approval lifecycle are deployed and tested.
+`workflows/n8n/bari-governed-task-intake.json` is an inactive importable workflow template. It validates the intake envelope and forwards it to `/v1/workflows/intake`. A local `WorkflowIntakeService`, SQLite-backed idempotency ledger and WSGI gateway are implemented with bearer authentication through an injected tenant/capability principal resolver, transactional duplicate handling and same-key/different-fingerprint conflict rejection. The gateway code is not deployed; production identity resolver, TLS/reverse proxy, shared multi-host persistence, n8n credentials and end-to-end execution verification remain deployment gates. Do not activate the workflow until those components and the approval lifecycle are deployed and tested.
 
 See [Workflow Automation Portfolio](WORKFLOW_AUTOMATION_PORTFOLIO.md) for the cross-domain WF-01–WF-12 catalogue and integration maturity matrix.
 
@@ -177,3 +177,15 @@ See [Workflow Automation Portfolio](WORKFLOW_AUTOMATION_PORTFOLIO.md) for the cr
 `bari_agentic_lab.adapters.approval.require_bari_approval` is the common external-action gate. Every adapter defaults to deny when no verifier is injected. The trusted callback receives `(approval_id, action, scope)`; it must validate the issuing authority, approver identity, expiry/revocation, one-time or replay policy, and exact action/resource scope. Callback exceptions and any result other than literal `True` deny the action. Approval references are never forwarded to external vendors as proof of authorization.
 
 This callback is an integration boundary, not a complete identity or approval service. The live BARI approval registry and identity provider are not connected in this repository. Unit tests prove fail-closed behavior and scope propagation; they do not prove the trustworthiness of a future verifier implementation.
+
+
+### Authenticated WSGI workflow gateway
+
+`bari_agentic_lab.adapters.workflow_gateway.create_wsgi_app` exposes the n8n target route `POST /v1/workflows/intake`. It:
+- Requires Bearer authentication and delegates token validation to an injected trusted principal resolver.
+- Derives tenant identity and authorized capabilities from the resolved principal; request-body tenant and risk fields are rejected by the strict parser.
+- Enforces JSON content type and a 16 KiB request-body limit.
+- Persists the intake decision through `WorkflowIntakeService` and the SQLite idempotency ledger.
+- Returns 202 for a new accepted/approval-held request, 200 for an exact replay, 403 for capability escalation, 409 for same-key/different-body conflicts and sanitized error responses.
+
+The resolver must validate issuer, audience, expiry, revocation and tenant/capability claims. The WSGI app does not terminate TLS or implement the identity provider; deploy it behind a private TLS reverse proxy. SQLite is single-host local persistence, not a multi-host production database. The n8n export remains inactive until deployment and end-to-end tests are complete.
