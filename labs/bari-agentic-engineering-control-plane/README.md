@@ -22,16 +22,16 @@ It connects the architecture of the existing BARI Projects 07, 08, 18 and 27 int
 - Idempotent artifact staging with conflict detection and SHA-256 evidence.
 - Optional OpenTelemetry in-memory tracing that excludes prompts, objectives, tool arguments and artifact contents.
 - Framework-neutral external agent task/result contract with workspace evidence validation.
-- Mock-tested OpenHands Agent Server HTTP client with session-key authentication, workspace-root scoping, explicit tool allowlist and separate approval gates for message submission and execution.
+- Mock-tested OpenHands Agent Server HTTP client with session-key authentication, workspace-root scoping, explicit tool allowlist and separate fail-closed ApprovalVerifier checks for message submission and execution.
 - Strict n8n webhook parser, inactive workflow template and SQLite-backed tenant-scoped idempotency ledger with a local intake service that blocks write/high-risk requests pending approval.
-- Mock-tested UiPath Orchestrator queue adapter with injected bearer token, folder scoping, unique-reference support and BARI approval gate.
-- Mock-tested A2A 1.0 HTTP+JSON client for Agent Card discovery, approved task delegation and task polling; remote authorization requests remain local BARI approval holds.
+- Mock-tested UiPath Orchestrator queue adapter with injected bearer token, folder scoping, unique-reference support and fail-closed BARI ApprovalVerifier gate.
+- Mock-tested A2A 1.0 HTTP+JSON client for Agent Card discovery, task delegation through the fail-closed ApprovalVerifier and task polling; remote authorization requests remain local BARI approval holds.
 - Six deterministic workflow packs: WF-01 ITSM incident triage, WF-02 change governance preflight, WF-03 infrastructure site readiness, WF-04 read-only telecom KPI anomaly triage, WF-05 cybersecurity alert triage and WF-06 digital-health data-quality triage.
 - Optional LangGraph state-graph adapter and read-only MCP fixture server.
 
 ## What is not implemented
 
-This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. OpenHands, UiPath and A2A clients have mocked HTTP contract tests, but no external runtime, tenant or peer is connected. The n8n workflow is an inactive template that requires a separately deployed authenticated BARI gateway and HTTP adapter; a local SQLite idempotency/intake service is available, but is not yet exposed over HTTP or connected to n8n. Human approval is represented by an explicit local approval reference, not a verified enterprise identity assertion. Checkpoints are local and sequential, not distributed or multi-worker safe.
+This is not an autonomous coding agent and does not call an LLM. It does not execute shell commands, clone or modify Git repositories, call GitHub APIs, connect to production systems, or provide an operating-system sandbox. The MCP tool returns a local synthetic fixture. The LangGraph adapter is optional and does not add model calls. OpenHands, UiPath and A2A clients have mocked HTTP contract tests, but no external runtime, tenant or peer is connected. The n8n workflow is an inactive template that requires a separately deployed authenticated BARI gateway and HTTP adapter; a local SQLite idempotency/intake service is available, but is not yet exposed over HTTP or connected to n8n. The local demo runtime still uses a demonstration approval reference, not a verified enterprise identity assertion. External OpenHands, UiPath and A2A adapters default to deny unless a trusted BARI ApprovalVerifier callback validates the exact action and scope. Checkpoints are local and sequential, not distributed or multi-worker safe.
 
 ## Quick start
 
