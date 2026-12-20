@@ -69,11 +69,11 @@ These are portfolio designs and implementation targets. A workflow becomes “im
 ## Suggested delivery sequence
 
 1. Complete OpenHands Agent Server compatibility tests against a pinned isolated server release.
-2. Deploy a private BARI intake gateway with persistent idempotency and policy enforcement; then import and test the n8n workflow.
-3. Validate UiPath queue submission in a non-production tenant, including unique-reference behavior, folder scoping and Robot exception handling.
+2. Expose the local workflow intake service through a private authenticated HTTP gateway, replace local SQLite with managed shared persistence for multi-host use, then import and test the n8n workflow.
+3. Validate UiPath queue submission in a non-production tenant, including OAuth, unique-reference behavior, folder scoping and Robot exception handling.
 4. Validate A2A 1.0 against a local reference peer, then add Agent Card signature verification, streaming and authenticated push callbacks.
 5. Implement WF-01, WF-03, WF-04 and WF-08 as first reusable workflow packs; select production pilots only after system owners and approval routes are identified.
 
 ## Evidence and integrity
 
-Local mock tests establish request construction, input validation, approval gating and sanitized error handling. They do not establish live vendor interoperability, production security, business-process performance, operational savings or customer deployment. Maintain a separate validation report for every real tenant integration.
+Local mock tests establish request construction, input validation, approval gating, sanitized error handling, durable single-host SQLite idempotency and concurrency-safe intake decisions. They do not establish live vendor interoperability, a production HTTP gateway, production multi-host persistence, production security, business-process performance, operational savings or customer deployment. Maintain a separate validation report for every real tenant integration.
