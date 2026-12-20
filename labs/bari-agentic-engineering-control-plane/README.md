@@ -131,3 +131,18 @@ print(resumed.status)  # staged
 - The staged artifact is scoped to `staged/<run_id>/`; conflicting pre-existing content is rejected by the underlying staging tool.
 
 **Operational boundary:** this is a single-process/local-filesystem reference implementation. It does not provide multi-process locking, distributed leases, encrypted checkpoint storage, tamper-evident signatures, identity-backed approvals, or crash-consistent transactions across the checkpoint and artifact files. Do not share a workspace between concurrent workers or use the demo approval token as an enterprise authorization mechanism.
+
+
+## OpenTelemetry observability (opt-in)
+
+Install the optional SDK:
+
+```bash
+python -m pip install -e '.[observability]'
+```
+
+The lab provides `create_in_memory_tracer()` and `record_run_summary(tracer, state)`. The example uses an in-memory exporter only; it does not configure OTLP, HTTP, gRPC, or a vendor backend.
+
+The summary span records run ID, status, event/observation counts, approval presence and event names. It intentionally excludes objectives, prompts, tool arguments, artifact contents and approval references. Production exporters, sampling, retention, access controls and redaction policy must be configured and reviewed by the adopting organization.
+
+This is optional instrumentation, not a continuously running telemetry service.
