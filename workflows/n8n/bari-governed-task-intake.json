@@ -1,0 +1,147 @@
+{
+  "name": "BARI - Governed Task Intake (Template)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bari-governed-task-intake",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "bari-webhook-001",
+      "name": "Authenticated Intake Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "bari-governed-task-intake",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "BARI Intake Webhook Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\nconst required = ['schema_version','request_id','task_id','objective','constraints','requested_capabilities'];\nconst keys = Object.keys(body).sort();\nif (JSON.stringify(keys) !== JSON.stringify([...required].sort())) {\n  throw new Error('Invalid BARI task-intake schema');\n}\nif (body.schema_version !== '1.0' || typeof body.request_id !== 'string' || typeof body.task_id !== 'string' || typeof body.objective !== 'string' || !Array.isArray(body.constraints) || !Array.isArray(body.requested_capabilities)) {\n  throw new Error('Invalid BARI task-intake field types');\n}\nif (body.request_id.length > 96 || body.task_id.length > 64 || body.objective.length < 1 || body.objective.length > 4000) {\n  throw new Error('BARI task-intake field limit exceeded');\n}\nif (body.constraints.length > 40 || body.requested_capabilities.length < 1 || body.requested_capabilities.length > 3) {\n  throw new Error('BARI task-intake collection limit exceeded');\n}\nreturn [{ json: body }];"
+      },
+      "id": "bari-validate-001",
+      "name": "Validate Intake Shape",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.BARI_CONTROL_PLANE_URL + '/v1/workflows/intake'}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "bari-gateway-001",
+      "name": "Submit to BARI Policy Gateway",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "BARI Control Plane Gateway Credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "bari-response-001",
+      "name": "Return Accepted Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Authenticated Intake Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Intake Shape",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Intake Shape": {
+      "main": [
+        [
+          {
+            "node": "Submit to BARI Policy Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit to BARI Policy Gateway": {
+      "main": [
+        [
+          {
+            "node": "Return Accepted Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  },
+  "versionId": "bari-governed-intake-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "BARI"
+    },
+    {
+      "name": "Governed Automation"
+    }
+  ]
+}
