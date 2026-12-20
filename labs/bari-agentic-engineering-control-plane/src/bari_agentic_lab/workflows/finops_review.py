@@ -84,7 +84,7 @@ def assess_finops(
         forecast_variance = forecast - budget
         pct = (forecast_variance / budget * Decimal("100")) if budget else (Decimal("0") if forecast == 0 else None)
         breached = forecast > budget
-        near_limit = pct is not None and pct > threshold
+        near_limit = budget > 0 and forecast >= budget * (Decimal("1") - threshold / Decimal("100"))
         status = "over_budget" if breached else ("at_risk" if near_limit else "within_budget")
         results.append(CostCenterAssessment(
             cost_center=line.cost_center,
