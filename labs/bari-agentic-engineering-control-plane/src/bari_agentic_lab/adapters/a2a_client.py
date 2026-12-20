@@ -10,7 +10,7 @@ import re
 from typing import Any, Callable, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import uuid4
 
 from .a2a import map_a2a_state
@@ -40,9 +40,14 @@ class Transport(Protocol):
         ...
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _stdlib_transport(request: Request, timeout: float) -> tuple[int, bytes]:
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
             return response.status, response.read(1_000_001)
     except HTTPError as exc:
         return exc.code, exc.read(1_000_001)
