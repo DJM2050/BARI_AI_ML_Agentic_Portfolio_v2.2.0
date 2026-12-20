@@ -1,5 +1,7 @@
 name: agentic-engineering-control-plane
 
+# Contract tests include external adapter mocks and persistent workflow-intake idempotency.
+
 on:
   push:
     paths:
