@@ -165,7 +165,7 @@ def test_message_is_staged_without_run_and_execution_trigger_requires_fresh_appr
     client.send_message("12345678-abcd-4abc-8def-1234567890ab", "Prepare the bounded change", approval_id="APPROVAL-123")
     message_request, _ = transport.requests[0]
     assert json.loads(message_request.data)["run"] is False
-    with pytest.raises(PermissionError, match="human approval"):
+    with pytest.raises(PermissionError, match="approval reference"):
         client.run_conversation("12345678-abcd-4abc-8def-1234567890ab", approval_id=None)
     assert len(transport.requests) == 1
     result = client.run_conversation("12345678-abcd-4abc-8def-1234567890ab", approval_id="APPROVAL-456")
