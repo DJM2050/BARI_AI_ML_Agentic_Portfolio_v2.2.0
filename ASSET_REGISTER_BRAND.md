@@ -8,5 +8,9 @@
 | Brand architecture | docs/BRAND_ARCHITECTURE.md | Markdown | Portfolio families | v1.0 |
 | Design tokens | assets/brand/design-tokens.json | JSON | Shared design tokens | v1.0 |
 | Changelog | CHANGELOG_BRAND.md | Markdown | Brand changes | v1.0 |
+| Corporate solution map | assets/brand/bari-solution-portfolio-map.svg | SVG | Master-brand domain taxonomy | v1.0 |
+| Enterprise AI architecture | assets/brand/bari-enterprise-ai-reference-architecture.svg | SVG | Conceptual reference architecture | v1.0 |
+| Engineering lifecycle | assets/brand/bari-engineering-lifecycle.svg | SVG | Discover-to-improve delivery model | v1.0 |
+
 
 Generated panoramic artwork is an art-direction concept only and is not included as a repository asset in this commit. Raster exports (WebP/AVIF), social templates, and a final vector logo review remain planned.
