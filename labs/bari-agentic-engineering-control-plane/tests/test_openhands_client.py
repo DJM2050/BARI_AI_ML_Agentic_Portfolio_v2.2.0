@@ -69,6 +69,7 @@ def test_start_restricts_workspace_and_tools_and_sends_approved_request():
     client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     result = client.start_conversation(
         task_id="task-1",
+        conversation_id="12345678-abcd-4abc-8def-1234567890ab",
         objective="Prepare a documentation proposal",
         workspace_relative="task-1",
         agent={"kind": "Agent", "llm": {"model": "mock-provider/mock-model"}, "tools": [{"name": "file_editor"}]},
