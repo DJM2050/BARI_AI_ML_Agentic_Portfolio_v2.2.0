@@ -105,3 +105,34 @@ def test_gateway_validates_route_method_media_type_and_body_size(tmp_path):
     assert response["status"] == "415 Unsupported Media Type"
     response, _ = invoke(app, body=b"x" * 16_385)
     assert response["status"] == "413 Payload Too Large"
+
+
+def test_gateway_sanitizes_principal_resolver_exception(tmp_path):
+    service = WorkflowIntakeService(tmp_path / "gateway.sqlite")
+    def broken(_token):
+        raise RuntimeError("secret identity-provider diagnostic")
+    app = create_wsgi_app(service, broken)
+    response, body = invoke(app)
+    assert response["status"] == "401 Unauthorized"
+    assert body["error"] == "invalid_or_expired_credentials"
+    assert "secret" not in json.dumps(body)
+
+
+def test_gateway_rejects_invalid_content_length_without_calling_resolver(tmp_path):
+    service = WorkflowIntakeService(tmp_path / "gateway.sqlite")
+    calls = []
+    app = create_wsgi_app(service, lambda token: calls.append(token) or GatewayPrincipal("tenant-a", frozenset({"read_workspace"})))
+    body = payload()
+    environ = {
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/v1/workflows/intake",
+        "CONTENT_TYPE": "application/json",
+        "CONTENT_LENGTH": "not-a-number",
+        "HTTP_AUTHORIZATION": "Bearer valid-token",
+        "wsgi.input": io.BytesIO(body),
+    }
+    captured = {}
+    response_body = b"".join(app(environ, lambda status, headers: captured.update(status=status, headers=dict(headers))))
+    assert captured["status"] == "400 Bad Request"
+    assert json.loads(response_body)["error"] == "invalid_content_length"
+    assert calls == []
