@@ -26,20 +26,22 @@ Sector-specific solutions remain in their own repositories. Telecom AI, digital 
 The [AI-Native Engineering Portfolio](https://github.com/DJM2050/ai-native-engineering-portfoliov1.0) is an **active specialist repository** for AI-assisted software delivery and engineering automation.
 
 It owns differentiated capabilities:
+
 - Project 35 — AI-native SDLC orchestration and human-controlled release gates.
 - Project 36 — Python repository intelligence and change-impact analysis.
 - Project 37 — bounded agent candidate-workspace staging and integrity controls.
 - Project 38 — Ed25519-signed evidence bundles and trusted-key release attestation.
 - Project 39 — CycloneDX SBOM generation, dependency pinning and supply-chain policy checks.
+- Project 40 — fail-closed release-admission decisions binding quality evidence, signed attestations, supply-chain evidence and human approval to a specific release. Deployment enforcement remains the responsibility of a separately protected controller.
 
 BARI remains the canonical home for broad AI/ML engineering, RAG, MLOps, fine-tuning, enterprise AI and general agentic systems. AI-Native owns the specialist software-delivery lifecycle. The repositories are complementary, not competing general-purpose AI/ML portfolios.
 
-The AI-Native repository also retains 34 earlier AI/ML reference packages that substantially overlap with this BARI catalogue. Those inherited packages preserve historical continuity and must not be counted as 34 additional unique capabilities. Its five new specialist projects (35–39) are independently developed and maintained in the AI-Native repository.
+The AI-Native repository retains 34 earlier AI/ML reference packages that substantially overlap with this BARI catalogue. Those inherited packages preserve historical continuity and must not be counted as 34 additional unique capabilities. Its six specialist projects (35–40) are independently developed and maintained in the AI-Native repository.
 
 ## Change-control rules
 
 1. Make broad AI/ML, RAG, MLOps, fine-tuning and enterprise agentic project changes in this BARI repository.
-2. Make AI-native SDLC, repository intelligence and candidate workspace changes in the specialist AI-Native repository.
+2. Make AI-native SDLC, repository intelligence, candidate workspace, evidence attestation, supply-chain and release-admission changes in the specialist AI-Native repository.
 3. Keep project IDs and evidence in their owning repository; link across repositories rather than duplicating implementations.
 4. Keep sector-specific telecom, digital health and other sector implementations in their own repositories.
 5. Preserve source attribution and license notices for any reused or imported material.
