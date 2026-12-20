@@ -89,7 +89,7 @@ def test_agent_card_rejects_wrong_protocol_and_cross_origin_interface():
     wrong = card()
     wrong["supportedInterfaces"][0]["protocolVersion"] = "0.3"
     client = make_client(FakeTransport([(200, wrong)]))
-    with pytest.raises(A2ATransportError, match="HTTP+JSON"):
+    with pytest.raises(A2ATransportError, match=r"HTTP\+JSON"):
         client.discover()
     cross = card("https://attacker.example.net/a2a")
     client = make_client(FakeTransport([(200, cross)]))
