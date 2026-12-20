@@ -58,7 +58,7 @@ def test_send_message_requires_bari_approval_before_post():
     transport = FakeTransport([(200, card())])
     client = make_client(transport)
     client.discover()
-    with pytest.raises(PermissionError, match="BARI human approval"):
+    with pytest.raises(PermissionError, match="approval reference"):
         client.send_message("Do bounded work", bari_task_id="bari-001", approval_id=None)
     assert len(transport.requests) == 1
 
