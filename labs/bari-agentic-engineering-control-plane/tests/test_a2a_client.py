@@ -15,7 +15,7 @@ def card(url="https://agent.example.com/a2a"):
         "name": "Example Agent",
         "description": "Mock agent",
         "version": "1.0.0",
-        "securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer"}},
+        "securitySchemes": {"bearerAuth": {"httpAuthSecurityScheme": {"scheme": "Bearer"}}},
         "supportedInterfaces": [{
             "url": url,
             "protocolBinding": "HTTP+JSON",
@@ -104,7 +104,7 @@ def test_agent_card_requires_declared_authentication_scheme():
     unauthenticated = card()
     unauthenticated.pop("securitySchemes")
     client = make_client(FakeTransport([(200, unauthenticated)]))
-    with pytest.raises(A2ATransportError, match="bearer/OAuth2 authentication scheme"):
+    with pytest.raises(A2ATransportError, match="Bearer, OAuth2 or OpenID Connect"):
         client.discover()
 
 
@@ -138,10 +138,10 @@ def test_agent_origin_must_be_https_origin():
 def test_agent_card_rejects_non_bearer_authentication_scheme():
     api_key_card = card()
     api_key_card["securitySchemes"] = {
-        "apiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key"}
+        "apiKey": {"apiKeySecurityScheme": {"location": "header", "name": "X-API-Key"}}
     }
     client = make_client(FakeTransport([(200, api_key_card)]))
-    with pytest.raises(A2ATransportError, match="bearer/OAuth2"):
+    with pytest.raises(A2ATransportError, match="Bearer, OAuth2 or OpenID Connect"):
         client.discover()
 
 
@@ -170,3 +170,12 @@ def test_message_id_can_be_reused_by_durable_caller_and_is_validated():
             approval_id="APPROVAL-123",
             message_id="bad id with spaces",
         )
+
+
+def test_agent_card_accepts_protocol_openid_connect_security_scheme():
+    oidc_card = card()
+    oidc_card["securitySchemes"] = {
+        "oidc": {"openIdConnectSecurityScheme": {"openIdConnectUrl": "https://idp.example.com/.well-known/openid-configuration"}}
+    }
+    client = make_client(FakeTransport([(200, oidc_card)]))
+    assert client.discover()["name"] == "Example Agent"
