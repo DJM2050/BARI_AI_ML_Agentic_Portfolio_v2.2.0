@@ -146,16 +146,18 @@ class A2AHttpJsonClient:
         if parsed.scheme != "https" or f"https://{parsed.netloc}" != self.origin:
             raise A2ATransportError("A2A interface URL does not match the trusted agent origin")
         schemes = card.get("securitySchemes")
-        bearer_compatible = isinstance(schemes, dict) and any(
-            isinstance(scheme, dict)
-            and (
-                (scheme.get("type") == "http" and scheme.get("scheme", "").lower() == "bearer")
-                or scheme.get("type") == "oauth2"
-            )
-            for scheme in schemes.values()
-        )
+        bearer_compatible = False
+        if isinstance(schemes, dict):
+            for scheme in schemes.values():
+                if not isinstance(scheme, dict):
+                    continue
+                http_scheme = scheme.get("httpAuthSecurityScheme")
+                if isinstance(http_scheme, dict) and isinstance(http_scheme.get("scheme"), str) and http_scheme["scheme"].lower() == "bearer":
+                    bearer_compatible = True
+                if isinstance(scheme.get("oauth2SecurityScheme"), dict) or isinstance(scheme.get("openIdConnectSecurityScheme"), dict):
+                    bearer_compatible = True
         if not bearer_compatible:
-            raise A2ATransportError("A2A Agent Card does not declare a supported bearer/OAuth2 authentication scheme")
+            raise A2ATransportError("A2A Agent Card does not declare a supported Bearer, OAuth2 or OpenID Connect scheme")
         self._agent_card = card
         self._interface_url = interface_url.rstrip("/")
         return card
