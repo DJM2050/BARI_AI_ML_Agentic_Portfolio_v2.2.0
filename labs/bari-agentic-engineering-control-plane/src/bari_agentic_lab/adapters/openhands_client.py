@@ -12,6 +12,8 @@ from pathlib import PurePosixPath
 import re
 from typing import Any, Protocol
 from uuid import UUID
+
+from .approval import ApprovalVerifier, require_bari_approval
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -89,7 +91,6 @@ class OpenHandsConfig:
             raise ValueError("max_iterations must be between 1 and 50")
 
 
-_APPROVAL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
 _TOOL_ALLOWLIST = {"file_editor", "task_tracker"}
 
 
@@ -101,9 +102,15 @@ class OpenHandsAgentServerClient:
     as an OpenHands identity assertion and is not sent to the remote server.
     """
 
-    def __init__(self, config: OpenHandsConfig, transport: Transport | None = None):
+    def __init__(
+        self,
+        config: OpenHandsConfig,
+        transport: Transport | None = None,
+        approval_verifier: ApprovalVerifier | None = None,
+    ):
         self.config = config
         self._transport = transport or _stdlib_transport
+        self._approval_verifier = approval_verifier
         self._base = config.base_url.rstrip("/")
 
     def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -159,8 +166,12 @@ class OpenHandsAgentServerClient:
         agent: dict[str, Any],
         approval_id: str | None,
     ) -> dict[str, Any]:
-        if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
-            raise PermissionError("BARI human approval is required before starting a remote agent")
+        require_bari_approval(
+            self._approval_verifier,
+            approval_id,
+            action="openhands.start_conversation",
+            scope=task_id,
+        )
         if not isinstance(task_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", task_id):
             raise ValueError("task_id is invalid")
         if not isinstance(objective, str) or not objective.strip() or len(objective) > 4_000:
@@ -229,14 +240,18 @@ class OpenHandsAgentServerClient:
         return self._request("GET", f"/api/conversations/{conversation_id}/events/search?limit=100")
 
     def send_message(self, conversation_id: str, message: str, *, approval_id: str | None) -> dict[str, Any]:
-        if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
-            raise PermissionError("BARI human approval is required before sending a remote execution message")
         try:
             conversation_id = str(UUID(conversation_id))
         except (ValueError, AttributeError, TypeError) as exc:
             raise ValueError("conversation_id must be a valid UUID") from exc
         if not isinstance(message, str) or not message.strip() or len(message) > 4_000:
             raise ValueError("message must contain 1-4000 characters")
+        require_bari_approval(
+            self._approval_verifier,
+            approval_id,
+            action="openhands.send_message",
+            scope=conversation_id,
+        )
         payload = {
             "role": "user",
             "content": [{"type": "text", "text": message}],
@@ -246,10 +261,14 @@ class OpenHandsAgentServerClient:
 
     def run_conversation(self, conversation_id: str, *, approval_id: str | None) -> dict[str, Any]:
         """Explicitly trigger an already-prepared conversation after BARI approval."""
-        if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
-            raise PermissionError("BARI human approval is required before triggering remote execution")
         try:
             conversation_id = str(UUID(conversation_id))
         except (ValueError, AttributeError, TypeError) as exc:
             raise ValueError("conversation_id must be a valid UUID") from exc
+        require_bari_approval(
+            self._approval_verifier,
+            approval_id,
+            action="openhands.run_conversation",
+            scope=conversation_id,
+        )
         return self._request("POST", f"/api/conversations/{conversation_id}/run")
