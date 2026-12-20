@@ -65,3 +65,13 @@ def test_event_log_has_lifecycle_boundaries(tmp_path: Path):
     assert kinds[0] == "run_started"
     assert "tool_executed" in kinds
     assert kinds[-1] == "run_finished"
+
+
+def test_staging_is_idempotent_for_same_content_and_rejects_conflicts(tmp_path: Path):
+    runtime = AgentControlPlane(tmp_path, lambda _proposal: "APPROVAL-123")
+    first = runtime._stage_change({"path": "staged/retry.txt", "content": "same"})
+    replay = runtime._stage_change({"path": "staged/retry.txt", "content": "same"})
+    assert first["sha256"] == replay["sha256"]
+    assert replay["idempotent_replay"] is True
+    with pytest.raises(FileExistsError):
+        runtime._stage_change({"path": "staged/retry.txt", "content": "different"})
