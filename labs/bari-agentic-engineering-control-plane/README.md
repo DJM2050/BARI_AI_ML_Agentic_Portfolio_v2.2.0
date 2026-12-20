@@ -22,9 +22,9 @@ It connects the architecture of the existing BARI Projects 07, 08, 18 and 27 int
 - Idempotent artifact staging with conflict detection and SHA-256 evidence.
 - Optional OpenTelemetry in-memory tracing that excludes prompts, objectives, tool arguments and artifact contents.
 - Framework-neutral external agent task/result contract with workspace evidence validation.
-- Mock-tested OpenHands Agent Server HTTP client with session-key authentication, workspace-root scoping, explicit tool allowlist and separate fail-closed ApprovalVerifier checks for message submission and execution.
+- Mock-tested OpenHands Agent Server HTTP client with session-key authentication, caller-persisted conversation UUIDs, workspace-root scoping, explicit tool allowlist and a create-then-approved-run sequence.
 - Strict n8n webhook parser, inactive workflow template and SQLite-backed tenant-scoped idempotency ledger with a local intake service that blocks write/high-risk requests pending approval.
-- Mock-tested UiPath Orchestrator queue adapter with injected bearer token, folder scoping, unique-reference support and fail-closed BARI ApprovalVerifier gate.
+- Mock-tested UiPath Orchestrator queue adapter with injected bearer token, folder scoping, unique-reference support, approved queue submission, read-only status polling and redirect refusal.
 - Mock-tested A2A 1.0 HTTP+JSON client for Agent Card discovery, task delegation through the fail-closed ApprovalVerifier and task polling; remote authorization requests remain local BARI approval holds.
 - Six deterministic workflow packs: WF-01 ITSM incident triage, WF-02 change governance preflight, WF-03 infrastructure site readiness, WF-04 read-only telecom KPI anomaly triage, WF-05 cybersecurity alert triage and WF-06 digital-health data-quality triage.
 - Optional LangGraph state-graph adapter and read-only MCP fixture server.
@@ -184,7 +184,7 @@ See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPT
 | OpenTelemetry | Implemented and CI-tested | Opt-in in-memory exporter; no remote collector configured |
 | OpenHands | HTTP client and mocked tests | No live Agent Server, sandbox or external execution |
 | n8n | Strict parser, inactive workflow template, SQLite idempotency ledger and local intake service | No BARI HTTP gateway, production database deployment or live n8n instance |
-| UiPath | Approved queue submission client and mocked tests | No tenant OAuth, queue or Robot execution |
+| UiPath | Approved queue submission/status client and mocked tests | No tenant OAuth, queue or Robot execution |
 | A2A 1.0 | HTTP+JSON client and mocked tests | No live peer, signature validation, streaming or conformance claim |
 | MCP | Optional read-only local fixture server | No external client interoperability claim |
 
