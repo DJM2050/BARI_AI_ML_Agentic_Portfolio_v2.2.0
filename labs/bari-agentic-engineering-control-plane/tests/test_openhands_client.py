@@ -11,6 +11,7 @@ from bari_agentic_lab.adapters.openhands_client import (
     OpenHandsStartError,
     OpenHandsNotFoundError,
     OpenHandsTransportError,
+    _NoRedirect,
 )
 
 
@@ -256,3 +257,8 @@ def test_openhands_start_failure_exposes_persisted_conversation_id_without_retry
     assert error.value.conversation_id == conversation_id
     assert len(transport.requests) == 2
     assert transport.requests[1][0].full_url.endswith(f"/api/conversations/{conversation_id}/run")
+
+
+def test_openhands_transport_refuses_automatic_redirects():
+    handler = _NoRedirect()
+    assert handler.redirect_request(None, None, 302, "Found", {}, "https://other.example.net/") is None
