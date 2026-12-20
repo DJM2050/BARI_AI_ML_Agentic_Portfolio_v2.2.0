@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import sqlite3
+import time
 from typing import Any
 
 
@@ -22,26 +23,38 @@ class IdempotencyResult:
 class SQLiteIdempotencyStore:
     """Atomic single-database deduplication suitable for a local gateway service.
 
-    Uses SQLite WAL and BEGIN IMMEDIATE so concurrent workers sharing this
-    database cannot both create a first response for the same key. For
-    multi-host deployments, replace with a managed transactional store.
+    Uses SQLite WAL and BEGIN IMMEDIATE. Initialization tolerates simultaneous
+    first-use by multiple local workers. Multi-host deployments need a managed
+    transactional store.
     """
 
     def __init__(self, database_path: Path):
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(self._connect()) as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS idempotency_records (
-                    idempotency_key TEXT PRIMARY KEY,
-                    request_fingerprint TEXT NOT NULL,
-                    response_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )
-                """
-            )
+        last_error: sqlite3.OperationalError | None = None
+        for attempt in range(200):
+            try:
+                with closing(self._connect()) as connection:
+                    connection.execute("PRAGMA journal_mode=WAL")
+                    connection.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS idempotency_records (
+                            idempotency_key TEXT PRIMARY KEY,
+                            request_fingerprint TEXT NOT NULL,
+                            response_json TEXT NOT NULL,
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        )
+                        """
+                    )
+                break
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc).lower() or attempt == 199:
+                    raise
+                last_error = exc
+                time.sleep(0.05)
+        else:  # pragma: no cover - defensive guard for future loop changes
+            if last_error:
+                raise last_error
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10, isolation_level=None)
@@ -62,20 +75,27 @@ class SQLiteIdempotencyStore:
         if not isinstance(response, dict):
             raise ValueError("response must be a JSON object")
         response_json = json.dumps(response, sort_keys=True, separators=(",", ":"))
-        with self._connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            row = connection.execute(
-                "SELECT request_fingerprint, response_json FROM idempotency_records WHERE idempotency_key = ?",
-                (idempotency_key,),
-            ).fetchone()
-            if row is not None:
+        with closing(self._connect()) as connection:
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT request_fingerprint, response_json FROM idempotency_records WHERE idempotency_key = ?",
+                    (idempotency_key,),
+                ).fetchone()
+                if row is not None:
+                    if row["request_fingerprint"] != request_fingerprint:
+                        raise IdempotencyConflict(
+                            "idempotency key already exists with a different request fingerprint"
+                        )
+                    connection.execute("COMMIT")
+                    return IdempotencyResult("replay", json.loads(row["response_json"]))
+                connection.execute(
+                    "INSERT INTO idempotency_records (idempotency_key, request_fingerprint, response_json) VALUES (?, ?, ?)",
+                    (idempotency_key, request_fingerprint, response_json),
+                )
                 connection.execute("COMMIT")
-                if row["request_fingerprint"] != request_fingerprint:
-                    raise IdempotencyConflict("idempotency key already exists with a different request fingerprint")
-                return IdempotencyResult("replay", json.loads(row["response_json"]))
-            connection.execute(
-                "INSERT INTO idempotency_records (idempotency_key, request_fingerprint, response_json) VALUES (?, ?, ?)",
-                (idempotency_key, request_fingerprint, response_json),
-            )
-            connection.execute("COMMIT")
-            return IdempotencyResult("created", json.loads(response_json))
+                return IdempotencyResult("created", json.loads(response_json))
+            except Exception:
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
+                raise
