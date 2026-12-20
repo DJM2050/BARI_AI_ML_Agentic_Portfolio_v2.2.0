@@ -160,6 +160,13 @@ Mutating task submissions are not automatically retried. Mock tests cover discov
 
 ### n8n workflow template
 
-`workflows/n8n/bari-governed-task-intake.json` is an inactive importable workflow template. It validates the intake envelope and forwards it to a separately deployed BARI gateway. The gateway route `/v1/workflows/intake`, persistent idempotency store and deployment credentials are not yet implemented here. Do not activate the workflow until those components and the end-to-end approval lifecycle are deployed and tested.
+`workflows/n8n/bari-governed-task-intake.json` is an inactive importable workflow template. It validates the intake envelope and forwards it to a separately deployed BARI gateway. A local `WorkflowIntakeService` and SQLite-backed idempotency ledger are now implemented with transactional duplicate handling and same-key/different-fingerprint conflict rejection. The gateway route `/v1/workflows/intake`, HTTP authentication middleware, production shared persistence and deployment credentials are not yet implemented here. Do not activate the workflow until those components and the end-to-end approval lifecycle are deployed and tested.
 
 See [Workflow Automation Portfolio](WORKFLOW_AUTOMATION_PORTFOLIO.md) for the cross-domain WF-01–WF-12 catalogue and integration maturity matrix.
+
+
+### Persistent local workflow intake
+
+`bari_agentic_lab.adapters.idempotency.SQLiteIdempotencyStore` uses SQLite WAL and an immediate transaction to serialize first writes across concurrent local workers. It stores a tenant-scoped idempotency key, canonical request fingerprint and sanitized response. An exact duplicate replays the original response; reuse of the same key with a different fingerprint raises a conflict.
+
+`bari_agentic_lab.adapters.workflow_intake.WorkflowIntakeService` composes this store with the strict webhook parser. Read-only requests are recorded as `accepted_pending_dispatch`; write/high-risk requests are recorded as `blocked_pending_approval`. The service deliberately does not dispatch tasks or execute tools. SQLite is suitable for the local reference lab; multi-host production deployments require a managed transactional store and an authenticated gateway.
