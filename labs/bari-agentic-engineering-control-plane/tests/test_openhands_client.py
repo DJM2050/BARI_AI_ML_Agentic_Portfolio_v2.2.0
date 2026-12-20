@@ -1,0 +1,151 @@
+import json
+from urllib.request import Request
+
+import pytest
+
+from bari_agentic_lab.adapters.openhands_client import (
+    OpenHandsAgentServerClient,
+    OpenHandsAuthenticationError,
+    OpenHandsConfig,
+    OpenHandsHTTPError,
+    OpenHandsNotFoundError,
+    OpenHandsTransportError,
+)
+
+
+def config(**overrides):
+    values = {
+        "base_url": "http://127.0.0.1:8000",
+        "session_api_key": "s" * 32,
+        "workspace_root": "/srv/bari/workspaces",
+    }
+    values.update(overrides)
+    return OpenHandsConfig(**values)
+
+
+class FakeTransport:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.requests = []
+
+    def __call__(self, request: Request, timeout: float):
+        self.requests.append((request, timeout))
+        status, body = self.responses.pop(0)
+        return status, json.dumps(body).encode()
+
+
+def test_health_uses_session_key_and_does_not_log_it():
+    transport = FakeTransport([(200, {"status": "ok"})])
+    client = OpenHandsAgentServerClient(config(), transport)
+    assert client.health() == {"status": "ok"}
+    request, timeout = transport.requests[0]
+    assert request.get_header("X-session-api-key") == "s" * 32
+    assert timeout == 10
+    assert "s" * 32 not in repr(client)
+
+
+def test_start_requires_bari_approval_before_any_http_call():
+    transport = FakeTransport([])
+    client = OpenHandsAgentServerClient(config(), transport)
+    with pytest.raises(PermissionError, match="human approval"):
+        client.start_conversation(
+            task_id="task-1",
+            objective="Prepare a bounded documentation change",
+            workspace_relative="task-1",
+            agent={"tools": [{"name": "file_editor"}]},
+            approval_id=None,
+        )
+    assert transport.requests == []
+
+
+def test_start_restricts_workspace_and_tools_and_sends_approved_request():
+    transport = FakeTransport([(201, {"id": "12345678-abcd"})])
+    client = OpenHandsAgentServerClient(config(), transport)
+    result = client.start_conversation(
+        task_id="task-1",
+        objective="Prepare a documentation proposal",
+        workspace_relative="task-1",
+        agent={"tools": [{"name": "file_editor"}]},
+        approval_id="APPROVAL-123",
+    )
+    assert result["id"] == "12345678-abcd"
+    request, _ = transport.requests[0]
+    payload = json.loads(request.data)
+    assert payload["workspace"]["working_dir"] == "/srv/bari/workspaces/task-1"
+    assert payload["tags"]["bari_task_id"] == "task-1"
+    assert "APPROVAL-123" not in request.data.decode()
+
+
+@pytest.mark.parametrize("relative", ["../escape", "/etc", "task/../escape", "task//nested"])
+def test_rejects_workspace_traversal(relative):
+    client = OpenHandsAgentServerClient(config(), FakeTransport([]))
+    with pytest.raises(ValueError):
+        client.start_conversation(
+            task_id="task-1",
+            objective="Inspect safely",
+            workspace_relative=relative,
+            agent={"tools": [{"name": "file_editor"}]},
+            approval_id="APPROVAL-123",
+        )
+
+
+def test_shell_and_unknown_tools_are_denied():
+    client = OpenHandsAgentServerClient(config(), FakeTransport([]))
+    with pytest.raises(PermissionError, match="allowlist"):
+        client.start_conversation(
+            task_id="task-1",
+            objective="Run a command",
+            workspace_relative="task-1",
+            agent={"tools": [{"name": "terminal"}]},
+            approval_id="APPROVAL-123",
+        )
+
+
+def test_send_message_requires_approval_and_post_is_not_retried():
+    transport = FakeTransport([(503, {"detail": "do not expose"})])
+    client = OpenHandsAgentServerClient(config(), transport)
+    with pytest.raises(PermissionError):
+        client.send_message("12345678-abcd", "Do the work", approval_id=None)
+    with pytest.raises(OpenHandsHTTPError) as error:
+        client.send_message("12345678-abcd", "Do the work", approval_id="APPROVAL-123")
+    assert error.value.status == 503
+    assert len(transport.requests) == 1
+
+
+@pytest.mark.parametrize(
+    "status,expected",
+    [(401, OpenHandsAuthenticationError), (403, OpenHandsAuthenticationError),
+     (404, OpenHandsNotFoundError), (502, OpenHandsHTTPError)],
+)
+def test_maps_http_errors_without_exposing_response_body(status, expected):
+    transport = FakeTransport([(status, {"detail": "secret provider response"})])
+    client = OpenHandsAgentServerClient(config(), transport)
+    with pytest.raises(expected) as error:
+        client.health()
+    assert "secret provider response" not in str(error.value)
+
+
+def test_rejects_non_https_remote_endpoint_and_missing_credentials():
+    with pytest.raises(ValueError, match="HTTPS"):
+        config(base_url="http://agent.internal:8000")
+    with pytest.raises(ValueError, match="session API key"):
+        config(session_api_key="")
+
+
+def test_rejects_oversized_and_invalid_json_responses():
+    client = OpenHandsAgentServerClient(config(), lambda _r, _t: (200, b"x" * 2_000_001))
+    with pytest.raises(OpenHandsTransportError, match="size limit"):
+        client.health()
+    client = OpenHandsAgentServerClient(config(), lambda _r, _t: (200, b"not-json"))
+    with pytest.raises(OpenHandsTransportError, match="invalid JSON"):
+        client.health()
+
+
+def test_get_conversation_validates_id_and_uses_authenticated_get():
+    transport = FakeTransport([(200, {"id": "12345678-abcd", "execution_status": "finished"})])
+    client = OpenHandsAgentServerClient(config(), transport)
+    result = client.get_conversation("12345678-abcd")
+    assert result["execution_status"] == "finished"
+    assert transport.requests[0][0].get_method() == "GET"
+    with pytest.raises(ValueError):
+        client.get_conversation("../escape")
