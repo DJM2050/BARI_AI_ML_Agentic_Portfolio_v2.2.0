@@ -121,12 +121,33 @@ class AgentControlPlane:
         if not target.is_relative_to(self.workspace):
             raise ValueError("path escapes workspace")
         content = str(args.get("content", ""))
-        if len(content.encode("utf-8")) > 16_384:
+        encoded = content.encode("utf-8")
+        if len(encoded) > 16_384:
             raise ValueError("staged artifact exceeds 16 KiB limit")
+        digest = hashlib.sha256(encoded).hexdigest()
+        if target.exists():
+            if not target.is_file() or target.read_bytes() != encoded:
+                raise FileExistsError("idempotency conflict: target already contains different content")
+            return {"staged_path": str(relative), "sha256": digest, "bytes": len(encoded), "idempotent_replay": True}
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
-        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-        return {"staged_path": str(relative), "sha256": digest, "bytes": len(content.encode("utf-8"))}
+        target = (self.workspace / relative).resolve()
+        if not target.is_relative_to(self.workspace):
+            raise ValueError("path escapes workspace")
+        if target.exists():
+            if target.is_file() and target.read_bytes() == encoded:
+                return {"staged_path": str(relative), "sha256": digest, "bytes": len(encoded), "idempotent_replay": True}
+            raise FileExistsError("idempotency conflict: target already contains different content")
+        temporary = target.with_name(target.name + ".tmp")
+        try:
+            with temporary.open("xb") as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            temporary.rename(target)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+        return {"staged_path": str(relative), "sha256": digest, "bytes": len(encoded), "idempotent_replay": False}
 
     @staticmethod
     def _event(state: RunState, event_type: str, **details: Any) -> None:
