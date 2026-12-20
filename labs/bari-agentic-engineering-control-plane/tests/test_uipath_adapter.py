@@ -11,6 +11,10 @@ from bari_agentic_lab.adapters.uipath import (
 )
 
 
+def allow_approval(approval_id, action, scope):
+    return approval_id.startswith("APPROVAL-") and bool(action) and bool(scope)
+
+
 def cfg():
     return UiPathConfig(
         "https://cloud.uipath.com/org/tenant/orchestrator_",
@@ -40,7 +44,7 @@ def call(client, approval="APPROVAL-123"):
 
 def test_queue_submission_requires_bari_approval_before_network_call():
     transport = FakeTransport()
-    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport)
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport, approval_verifier=allow_approval)
     with pytest.raises(PermissionError, match="human approval"):
         call(client, None)
     assert transport.requests == []
@@ -103,3 +107,11 @@ def test_requires_https_and_valid_folder_id():
         UiPathConfig("http://cloud.uipath.com/org/tenant/orchestrator_", "123")
     with pytest.raises(ValueError):
         UiPathConfig("https://cloud.uipath.com/org/tenant/orchestrator_", "folder")
+
+
+def test_uipath_denies_when_approval_verifier_is_missing():
+    transport = FakeTransport()
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport)
+    with pytest.raises(PermissionError, match="verifier is not configured"):
+        call(client)
+    assert transport.requests == []
