@@ -82,7 +82,7 @@ def test_send_message_posts_a2a_1_0_and_validates_task_state():
     request, _ = transport.requests[1]
     assert request.get_method() == "POST"
     assert request.get_header("A2a-version") == "1.0"
-    assert request.get_header("Content-type") == "application/a2a+json"
+    assert request.get_header("Content-type") == "application/json"
     assert request.get_header("Authorization") == "Bearer " + "a" * 32
     payload = json.loads(request.data)
     assert payload["message"]["messageId"] == "bari-msg-001"
@@ -192,3 +192,8 @@ def test_a2a_denies_when_approval_verifier_is_missing():
     with pytest.raises(PermissionError, match="verifier is not configured"):
         client.send_message("Delegate without trusted approval", bari_task_id="bari-999", approval_id="APPROVAL-123")
     assert len(transport.requests) == 1
+
+
+def test_a2a_agent_origin_rejects_path_prefix():
+    with pytest.raises(ValueError, match="without a path"):
+        A2AHttpJsonClient("https://agent.example.com/a2a", lambda: "a" * 32)
