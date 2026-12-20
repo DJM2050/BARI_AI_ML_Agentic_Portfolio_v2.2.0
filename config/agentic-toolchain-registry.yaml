@@ -1,0 +1,124 @@
+schema_version: 1
+catalogue: BARI Technologies Agentic AI Toolchain
+reviewed: 2026-12-20
+status: evaluation_catalogue
+integrations:
+  - id: langgraph
+    category: framework
+    language: python
+    posture: priority_evaluation
+    maps_to: [07, 18, 27, 33]
+    official_url: https://langchain-ai.github.io/langgraph/
+  - id: crewai
+    category: framework
+    language: python
+    posture: prototype_candidate
+    maps_to: [07, 11, 13, 27]
+    official_url: https://docs.crewai.com/
+  - id: autogen
+    category: framework
+    language: python
+    posture: legacy_compatibility_review
+    maps_to: [07, 27]
+    official_url: https://microsoft.github.io/autogen/
+    note: Verify maintenance/archive status and migration path before new adoption.
+  - id: mastra
+    category: framework
+    language: typescript
+    posture: priority_evaluation
+    maps_to: [11, 17, 33]
+    official_url: https://mastra.ai/docs
+  - id: vercel_ai_sdk
+    category: sdk
+    language: typescript
+    posture: priority_evaluation
+    maps_to: [08, 24, 33]
+    official_url: https://ai-sdk.dev/docs/introduction
+  - id: inngest_agentkit
+    category: durable_agent_execution
+    language: typescript
+    posture: priority_evaluation
+    maps_to: [11, 13, 27, 33]
+    official_url: https://www.inngest.com/docs/agent-kit
+  - id: claude_code
+    category: coding_agent
+    posture: evaluation_candidate
+    maps_to: [01, 02, 10, 18]
+    official_url: https://docs.anthropic.com/en/docs/claude-code/overview
+  - id: openhands
+    category: coding_agent
+    posture: priority_evaluation
+    maps_to: [02, 07, 08, 18]
+    official_url: https://docs.openhands.dev/
+  - id: augment_code
+    category: coding_agent
+    posture: evaluation_candidate
+    maps_to: [05, 10]
+    official_url: https://www.augmentcode.com/
+  - id: kilo_code
+    category: coding_agent
+    posture: evaluation_candidate
+    maps_to: [01, 02, 08, 18]
+    official_url: https://kilocode.ai/
+  - id: parade
+    category: parallel_coding_agent_workspace
+    posture: verify_availability_before_adoption
+    maps_to: [07, 10, 18]
+    official_url: https://parade.dev/
+  - id: n8n
+    category: visual_workflow_automation
+    posture: priority_evaluation
+    maps_to: [11, 12, 13, 14, 17]
+    official_url: https://docs.n8n.io/
+  - id: flowise
+    category: visual_agent_builder
+    posture: prototype_candidate
+    maps_to: [19, 23, 27, 34]
+    official_url: https://docs.flowiseai.com/
+  - id: google_vertex_ai_agent_builder
+    category: managed_enterprise_platform
+    posture: customer_context_dependent
+    maps_to: [11, 15, 33]
+    official_url: https://cloud.google.com/products/agent-builder
+  - id: google_antigravity
+    category: coding_agent_environment
+    posture: evaluation_candidate
+    maps_to: [01, 02, 18]
+    official_url: https://antigravity.google/
+  - id: amazon_bedrock_agentcore
+    category: managed_agent_runtime
+    posture: customer_context_dependent
+    maps_to: [11, 15, 27, 33]
+    official_url: https://docs.aws.amazon.com/bedrock-agentcore/
+  - id: microsoft_copilot_studio
+    category: enterprise_low_code_agent_platform
+    posture: customer_context_dependent
+    maps_to: [11, 12, 13, 14, 17]
+    official_url: https://learn.microsoft.com/en-us/microsoft-copilot-studio/
+  - id: salesforce_agentforce
+    category: crm_agent_platform
+    posture: customer_context_dependent
+    maps_to: [11, 13, 14, 17]
+    official_url: https://developer.salesforce.com/docs/ai/agentforce/guide/get-started.html
+  - id: uipath_agentic_automation
+    category: enterprise_process_automation
+    posture: customer_context_dependent
+    maps_to: [11, 12, 13, 17]
+    official_url: https://www.uipath.com/product/agentic-automation
+protocols:
+  - id: mcp
+    role: tools_and_context
+    posture: priority_interoperability_target
+    maps_to: [08, 14, 18, 33]
+    official_url: https://modelcontextprotocol.io/
+  - id: a2a
+    role: agent_to_agent_delegation
+    posture: priority_interoperability_target
+    maps_to: [07, 11, 13, 27]
+    official_url: https://a2a-protocol.org/
+  - id: acp
+    role: historical_agent_communication_protocol_context
+    posture: compatibility_review_only
+    maps_to: [07, 27]
+    official_url: https://agentcommunicationprotocol.dev/
+    note: Verify current protocol governance and A2A relationship before implementing new ACP-specific work.
