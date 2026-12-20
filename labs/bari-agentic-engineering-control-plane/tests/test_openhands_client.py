@@ -149,3 +149,20 @@ def test_get_conversation_validates_id_and_uses_authenticated_get():
     assert transport.requests[0][0].get_method() == "GET"
     with pytest.raises(ValueError):
         client.get_conversation("../escape")
+
+
+
+def test_message_is_staged_without_run_and_execution_trigger_requires_fresh_approval():
+    transport = FakeTransport([(200, {"success": True}), (204, {})])
+    client = OpenHandsAgentServerClient(config(), transport)
+    client.send_message("12345678-abcd", "Prepare the bounded change", approval_id="APPROVAL-123")
+    message_request, _ = transport.requests[0]
+    assert json.loads(message_request.data)["run"] is False
+    with pytest.raises(PermissionError, match="human approval"):
+        client.run_conversation("12345678-abcd", approval_id=None)
+    assert len(transport.requests) == 1
+    result = client.run_conversation("12345678-abcd", approval_id="APPROVAL-456")
+    assert result == {}
+    run_request, _ = transport.requests[1]
+    assert run_request.get_method() == "POST"
+    assert run_request.full_url.endswith("/api/conversations/12345678-abcd/run")
