@@ -19,4 +19,5 @@ def test_n8n_workflow_export_is_valid_inactive_and_credential_referenced():
     assert "BARI Intake Webhook Credential" in serialized
     assert "BARI Control Plane Gateway Credential" in serialized
     assert "Bearer " not in serialized
-    assert "token" not in serialized.lower() or "token" in serialized.lower()  # no literal secret assertion
+    assert "password" not in serialized.lower()
+    assert "session_api_key" not in serialized.lower()
