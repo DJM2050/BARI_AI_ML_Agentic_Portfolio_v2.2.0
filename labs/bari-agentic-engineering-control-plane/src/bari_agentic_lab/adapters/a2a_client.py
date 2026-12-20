@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 from .a2a import map_a2a_state
+from .approval import ApprovalVerifier, require_bari_approval
 
 
 class A2AError(RuntimeError):
@@ -49,7 +50,6 @@ def _stdlib_transport(request: Request, timeout: float) -> tuple[int, bytes]:
         raise A2ATransportError("A2A transport failed") from exc
 
 
-_APPROVAL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
 _TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _MESSAGE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
@@ -62,6 +62,7 @@ class A2AHttpJsonClient:
         *,
         timeout_seconds: float = 10.0,
         transport: Transport | None = None,
+        approval_verifier: ApprovalVerifier | None = None,
     ):
         parts = urlsplit(agent_origin)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
@@ -73,6 +74,7 @@ class A2AHttpJsonClient:
         self._token_provider = token_provider
         self.timeout_seconds = timeout_seconds
         self._transport = transport or _stdlib_transport
+        self._approval_verifier = approval_verifier
         self._agent_card: dict[str, Any] | None = None
         self._interface_url: str | None = None
 
@@ -170,14 +172,18 @@ class A2AHttpJsonClient:
         approval_id: str | None,
         message_id: str | None = None,
     ) -> dict[str, Any]:
-        if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
-            raise PermissionError("BARI human approval is required before delegating a task to an external agent")
         if self._agent_card is None or self._interface_url is None:
             raise RuntimeError("discover and validate the A2A Agent Card before sending a task")
         if not isinstance(objective, str) or not objective.strip() or len(objective) > 4_000:
             raise ValueError("objective must contain 1-4000 characters")
         if not isinstance(bari_task_id, str) or not _TASK_ID.fullmatch(bari_task_id):
             raise ValueError("bari_task_id is invalid")
+        require_bari_approval(
+            self._approval_verifier,
+            approval_id,
+            action="a2a.send_message",
+            scope=f"{self.origin}:{bari_task_id}",
+        )
         stable_message_id = str(uuid4()) if message_id is None else message_id
         if not isinstance(stable_message_id, str) or not _MESSAGE_ID.fullmatch(stable_message_id):
             raise ValueError("message_id is invalid")
