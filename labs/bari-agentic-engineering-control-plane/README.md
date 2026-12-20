@@ -111,7 +111,7 @@ flowchart TD
 
 ## CI evidence
 
-The latest verified control-plane run [#74](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50658244853) passed **103 automated tests**, including mocked OpenHands, UiPath and A2A clients, durable workflow-intake idempotency, n8n export validation and WF-01–WF-06 workflow packs. It also confirmed fail-closed default behavior and the explicitly approved local staging path. The full portfolio QA run [#213](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50658244773) passed the QA gate and package build. These results validate local code and mock contracts—not live vendor interoperability, tenant configuration, external identity verification or production readiness.
+The latest verified control-plane run [#96](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50658965382) passed **113 automated tests**, including fail-closed scoped approval verification, mocked OpenHands/UiPath/A2A clients, durable workflow-intake idempotency, n8n export validation and WF-01–WF-06 workflow packs. It also confirmed the default run fails closed and the explicitly approved local staging path succeeds. The full portfolio QA run [#240](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50658965373) passed the QA gate and package build. These results validate local code and mock contracts—not live vendor interoperability, tenant configuration, external identity verification or production readiness.
 
 ## Validation
 
