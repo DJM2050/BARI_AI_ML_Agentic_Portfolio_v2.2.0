@@ -55,6 +55,10 @@ PYTHONPATH=src python -m pytest -q
 └── Makefile                      # test/demo/validate/coverage/qa
 ```
 
+### Toolchain alignment
+
+Primary interoperability target: [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) for exposing approved tools and context through a governed boundary. Candidate coding agents and workflow platforms must call through explicit allowlists, scopes, approvals and audit events. A protocol connection does not itself provide authorization. See the [toolchain ecosystem](../../docs/AGENTIC_AI_TOOLCHAIN_ECOSYSTEM.md).
+
 ### Engineering evidence
 
 Primary signal: **sandbox/policy/approval boundaries**.
