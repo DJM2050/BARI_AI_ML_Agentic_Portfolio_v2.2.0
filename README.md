@@ -199,6 +199,9 @@ A new local integration lab connects the portfolio's Human-Agent Control Plane, 
 - [MCP server adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/mcp_server.py) — read-only local portfolio tool.
 - [Durable checkpoint and recovery](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/durable.py) — sequential local recovery at the human-approval boundary.
 - [OpenTelemetry observability](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/observability.py) — opt-in in-memory tracing with sensitive-content exclusion.
+- [Agent adapter contract](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/contracts.py) — bounded task/result validation for external coding agents.
+- [n8n webhook contract](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/webhook.py) — authenticated tenant context, server-side capability authorization and idempotency fingerprints.
+- [A2A 1.0 state translator](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/a2a.py) — explicit task-state mapping with a non-authorizing approval hold.
 - [External adapter contracts](docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) — OpenHands-compatible workspace contract, n8n webhook contract and A2A state mapping; no live external connection is claimed.
 - [Automated CI workflow](.github/workflows/agentic-engineering-control-plane.yml) — tests approval, staging, recovery, adapter validation and optional tracing.
 
