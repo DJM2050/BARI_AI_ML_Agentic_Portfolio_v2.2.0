@@ -40,3 +40,11 @@ def test_wf07_flags_near_limit_and_rejects_invalid_inputs():
         assess_finops((CostLine("OPS", "cloud", -1, 0, 0),))
     with pytest.raises(ValueError):
         assess_finops((CostLine("OPS", "cloud", 1, 0, 0), CostLine("OPS", "cloud", 1, 0, 0)))
+
+
+
+def test_wf07_rejects_non_finite_amounts_and_out_of_range_threshold():
+    with pytest.raises(ValueError):
+        assess_finops((CostLine("OPS", "cloud", Decimal("NaN"), 0, 0),))
+    with pytest.raises(ValueError):
+        assess_finops((CostLine("OPS", "cloud", 100, 0, 0),), variance_threshold_pct=Decimal("101"))
