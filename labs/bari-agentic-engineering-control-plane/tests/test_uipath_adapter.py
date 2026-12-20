@@ -115,3 +115,22 @@ def test_uipath_denies_when_approval_verifier_is_missing():
     with pytest.raises(PermissionError, match="verifier is not configured"):
         call(client)
     assert transport.requests == []
+
+
+def test_uipath_queue_status_polling_is_read_only_and_folder_scoped():
+    transport = FakeTransport(status=200, body={"Id": 42, "Status": "Successful"})
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport, approval_verifier=allow_approval)
+    result = client.get_queue_item(42)
+    assert result["Status"] == "Successful"
+    request, _ = transport.requests[0]
+    assert request.get_method() == "GET"
+    assert request.full_url.endswith("/odata/QueueItems(42)")
+    assert request.get_header("X-uipath-organizationunitid") == "12345"
+
+
+def test_uipath_queue_status_polling_validates_id_without_approval():
+    transport = FakeTransport()
+    client = UiPathOrchestratorClient(cfg(), lambda: "t" * 32, transport)
+    with pytest.raises(ValueError):
+        client.get_queue_item(0)
+    assert transport.requests == []
