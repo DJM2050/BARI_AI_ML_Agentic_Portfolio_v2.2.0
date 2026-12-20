@@ -146,3 +146,10 @@ The lab provides `create_in_memory_tracer()` and `record_run_summary(tracer, sta
 The summary span records run ID, status, event/observation counts, approval presence and event names. It intentionally excludes objectives, prompts, tool arguments, artifact contents and approval references. Production exporters, sampling, retention, access controls and redaction policy must be configured and reviewed by the adopting organization.
 
 This is optional instrumentation, not a continuously running telemetry service.
+
+
+## External agent and workflow adapter contracts
+
+The provider-neutral contract in `bari_agentic_lab.adapters.contracts` defines bounded task metadata, a runtime protocol, and validation of returned workspace files (task identity, relative paths, symlinks, file count/size and SHA-256 evidence). It does not launch OpenHands or provision a sandbox.
+
+See [Agent Orchestration Adapter Contracts](../../../blob/main/docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) for the OpenHands-compatible execution boundary, n8n webhook contract, A2A state mapping, security requirements and acceptance gates. These are integration contracts/designs only; no live OpenHands, n8n or A2A connection is enabled.
