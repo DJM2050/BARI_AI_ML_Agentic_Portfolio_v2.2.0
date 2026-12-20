@@ -125,7 +125,7 @@ No vendor should be selected solely on feature count or demo quality. Run a comm
 ## 10. Phased implementation roadmap
 
 1. **Baseline (first):** preserve the framework-neutral BARI harness, task contracts, eval suite, tool gateway and OpenTelemetry evidence.
-2. **Python interoperability:** build a small LangGraph adapter and MCP tool-server demonstration against Project 08; test approvals, denied tools, timeouts and retries.
+2. **Python interoperability — initial local slice published:** `labs/bari-agentic-engineering-control-plane/` now contains a deterministic approval-gated runtime, optional LangGraph state-graph adapter, read-only MCP server adapter, and automated CI for fail-closed and approved local staging paths. This is not yet a live LLM, GitHub, external MCP-client or production integration. Extend with adapter contract tests, timeout/retry behavior and identity-backed approvals before wider use.
 3. **Durable workflows:** compare Inngest AgentKit and a self-hosted workflow option using the same interrupted long-running task.
 4. **TypeScript path:** implement a small Mastra or Vercel AI SDK example that consumes the same API/tool contract.
 5. **Visual automation:** build an n8n workflow that calls a local/mock BARI API and records correlation IDs; keep Flowise as an RAG prototype option.
