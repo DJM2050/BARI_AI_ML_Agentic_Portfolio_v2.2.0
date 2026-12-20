@@ -16,7 +16,7 @@ from uuid import UUID
 from .approval import ApprovalVerifier, require_bari_approval
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 class OpenHandsError(RuntimeError):
@@ -54,11 +54,16 @@ class Transport(Protocol):
         ...
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _stdlib_transport(request: Request, timeout: float) -> tuple[int, bytes]:
     # Redirects are intentionally not followed: credentials must never be
     # forwarded to a different origin by an automatic redirect handler.
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
             return response.status, response.read(2_000_001)
     except HTTPError as exc:
         return exc.code, exc.read(2_000_001)
