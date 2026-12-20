@@ -26,7 +26,7 @@ It connects the architecture of the existing BARI Projects 07, 08, 18 and 27 int
 - Strict n8n webhook parser, inactive workflow template and SQLite-backed tenant-scoped idempotency ledger with a local intake service that blocks write/high-risk requests pending approval.
 - Mock-tested UiPath Orchestrator queue adapter with injected bearer token, folder scoping, unique-reference support and BARI approval gate.
 - Mock-tested A2A 1.0 HTTP+JSON client for Agent Card discovery, approved task delegation and task polling; remote authorization requests remain local BARI approval holds.
-- Four deterministic workflow packs: WF-01 ITSM incident triage, WF-02 change governance preflight, WF-03 infrastructure site readiness and WF-04 read-only telecom KPI anomaly triage.
+- Six deterministic workflow packs: WF-01 ITSM incident triage, WF-02 change governance preflight, WF-03 infrastructure site readiness, WF-04 read-only telecom KPI anomaly triage, WF-05 cybersecurity alert triage and WF-06 digital-health data-quality triage.
 - Optional LangGraph state-graph adapter and read-only MCP fixture server.
 
 ## What is not implemented
@@ -191,7 +191,7 @@ See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPT
 
 ## Workflow automation portfolio
 
-The cross-domain workflow catalogue is maintained in [Workflow Automation Portfolio](../../docs/WORKFLOW_AUTOMATION_PORTFOLIO.md). Four packs have executable local source and automated tests: WF-01 incident triage, WF-02 change governance, WF-03 site readiness and WF-04 telecom KPI anomaly investigation. They generate triage decisions and evidence only; they do not create tickets, approve or execute changes, accept sites or modify network state. The wider catalogue defines 12 reusable workflow patterns:
+The cross-domain workflow catalogue is maintained in [Workflow Automation Portfolio](../../docs/WORKFLOW_AUTOMATION_PORTFOLIO.md). Six packs have executable local source and automated tests: WF-01 incident triage, WF-02 change governance, WF-03 site readiness, WF-04 telecom KPI anomaly investigation, WF-05 cybersecurity alert triage and WF-06 health data-quality triage. They generate triage decisions and evidence only; they do not create tickets, approve or execute changes, accept sites, contain threats, modify network state or make clinical decisions. The wider catalogue defines 12 reusable workflow patterns:
 - ITSM incident triage and change approval.
 - Infrastructure site readiness, backup/DR assurance and identity request lifecycle.
 - Telecom anomaly investigation and cybersecurity alert triage.
@@ -199,4 +199,4 @@ The cross-domain workflow catalogue is maintained in [Workflow Automation Portfo
 - FinOps/investment review and AI-native SDLC assurance.
 - UiPath document processing and A2A specialist-agent delegation.
 
-Implementation sources: [WF-01](src/bari_agentic_lab/workflows/incident_triage.py) · [WF-02](src/bari_agentic_lab/workflows/change_governance.py) · [WF-03](src/bari_agentic_lab/workflows/site_readiness.py) · [WF-04](src/bari_agentic_lab/workflows/telecom_anomaly.py). The n8n export at [workflows/n8n/bari-governed-task-intake.json](../../workflows/n8n/bari-governed-task-intake.json) is inactive by design. The local intake service and SQLite idempotency ledger are implemented and tested, but no HTTP gateway or n8n instance is connected. Do not activate the template until the authenticated gateway, production-grade shared persistence and approval lifecycle are deployed and verified.
+Implementation sources: [WF-01](src/bari_agentic_lab/workflows/incident_triage.py) · [WF-02](src/bari_agentic_lab/workflows/change_governance.py) · [WF-03](src/bari_agentic_lab/workflows/site_readiness.py) · [WF-04](src/bari_agentic_lab/workflows/telecom_anomaly.py) · [WF-05](src/bari_agentic_lab/workflows/security_alert_triage.py) · [WF-06](src/bari_agentic_lab/workflows/health_data_quality.py). The n8n export at [workflows/n8n/bari-governed-task-intake.json](../../workflows/n8n/bari-governed-task-intake.json) is inactive by design. The local intake service and SQLite idempotency ledger are implemented and tested, but no HTTP gateway or n8n instance is connected. Do not activate the template until the authenticated gateway, production-grade shared persistence and approval lifecycle are deployed and verified.
