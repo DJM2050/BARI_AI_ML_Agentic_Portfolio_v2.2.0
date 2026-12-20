@@ -65,6 +65,8 @@ class A2AHttpJsonClient:
         parts = urlsplit(agent_origin)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
             raise ValueError("A2A agent origin must be an HTTPS origin without credentials or query")
+        if not 0.1 <= timeout_seconds <= 120:
+            raise ValueError("timeout_seconds must be between 0.1 and 120")
         self.origin = f"https://{parts.netloc}"
         self._discovery_base = self.origin + (parts.path.rstrip("/") if parts.path else "")
         self._token_provider = token_provider
@@ -132,8 +134,17 @@ class A2AHttpJsonClient:
         parsed = urlsplit(interface_url)
         if parsed.scheme != "https" or f"https://{parsed.netloc}" != self.origin:
             raise A2ATransportError("A2A interface URL does not match the trusted agent origin")
-        if not isinstance(card.get("securitySchemes"), dict) or not card["securitySchemes"]:
-            raise A2ATransportError("A2A Agent Card does not declare authentication schemes")
+        schemes = card.get("securitySchemes")
+        bearer_compatible = isinstance(schemes, dict) and any(
+            isinstance(scheme, dict)
+            and (
+                (scheme.get("type") == "http" and scheme.get("scheme", "").lower() == "bearer")
+                or scheme.get("type") == "oauth2"
+            )
+            for scheme in schemes.values()
+        )
+        if not bearer_compatible:
+            raise A2ATransportError("A2A Agent Card does not declare a supported bearer/OAuth2 authentication scheme")
         self._agent_card = card
         self._interface_url = interface_url.rstrip("/")
         return card
