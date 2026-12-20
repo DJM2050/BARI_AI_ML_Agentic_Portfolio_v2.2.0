@@ -201,7 +201,7 @@ class OpenHandsAgentServerClient:
     def get_events(self, conversation_id: str) -> dict[str, Any]:
         if not isinstance(conversation_id, str) or not re.fullmatch(r"[A-Fa-f0-9-]{8,64}", conversation_id):
             raise ValueError("conversation_id is invalid")
-        return self._request("GET", f"/api/conversations/{conversation_id}/events")
+        return self._request("GET", f"/api/conversations/{conversation_id}/events/search?limit=100")
 
     def send_message(self, conversation_id: str, message: str, *, approval_id: str | None) -> dict[str, Any]:
         if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
@@ -213,5 +213,14 @@ class OpenHandsAgentServerClient:
         payload = {
             "role": "user",
             "content": [{"type": "text", "text": message}],
+            "run": False,
         }
         return self._request("POST", f"/api/conversations/{conversation_id}/events", payload)
+
+    def run_conversation(self, conversation_id: str, *, approval_id: str | None) -> dict[str, Any]:
+        """Explicitly trigger an already-prepared conversation after BARI approval."""
+        if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
+            raise PermissionError("BARI human approval is required before triggering remote execution")
+        if not isinstance(conversation_id, str) or not re.fullmatch(r"[A-Fa-f0-9-]{8,64}", conversation_id):
+            raise ValueError("conversation_id is invalid")
+        return self._request("POST", f"/api/conversations/{conversation_id}/run")
