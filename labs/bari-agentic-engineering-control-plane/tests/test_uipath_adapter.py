@@ -4,6 +4,7 @@ from urllib.request import Request
 import pytest
 
 from bari_agentic_lab.adapters.uipath import (
+    _NoRedirect,
     UiPathAuthenticationError,
     UiPathConfig,
     UiPathHTTPError,
@@ -134,3 +135,8 @@ def test_uipath_queue_status_polling_validates_id_without_approval():
     with pytest.raises(ValueError):
         client.get_queue_item(0)
     assert transport.requests == []
+
+
+def test_uipath_transport_refuses_automatic_redirects():
+    handler = _NoRedirect()
+    assert handler.redirect_request(None, None, 302, "Found", {}, "https://other.example.net/") is None
