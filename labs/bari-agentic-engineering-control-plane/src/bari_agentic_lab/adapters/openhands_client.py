@@ -239,6 +239,14 @@ class OpenHandsAgentServerClient:
             raise ValueError("conversation_id must be a valid UUID") from exc
         return self._request("GET", f"/api/conversations/{conversation_id}/events/search?limit=100")
 
+    def get_final_response(self, conversation_id: str) -> dict[str, Any]:
+        """Read the final assistant response when the Agent Server has produced one."""
+        try:
+            conversation_id = str(UUID(conversation_id))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("conversation_id must be a valid UUID") from exc
+        return self._request("GET", f"/api/conversations/{conversation_id}/agent_final_response")
+
     def send_message(self, conversation_id: str, message: str, *, approval_id: str | None) -> dict[str, Any]:
         try:
             conversation_id = str(UUID(conversation_id))
