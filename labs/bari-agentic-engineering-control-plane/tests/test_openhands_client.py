@@ -166,3 +166,8 @@ def test_message_is_staged_without_run_and_execution_trigger_requires_fresh_appr
     run_request, _ = transport.requests[1]
     assert run_request.get_method() == "POST"
     assert run_request.full_url.endswith("/api/conversations/12345678-abcd/run")
+
+
+def test_workspace_root_rejects_traversal_components():
+    with pytest.raises(ValueError, match="traversal"):
+        config(workspace_root="/srv/bari/../shared")
