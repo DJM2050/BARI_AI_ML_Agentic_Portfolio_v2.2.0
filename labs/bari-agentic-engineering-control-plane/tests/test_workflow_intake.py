@@ -67,3 +67,23 @@ def test_workflow_intake_rejects_same_request_id_with_different_body(tmp_path):
     changed = request_payload(["read_workspace"]).replace("Review the declared infrastructure change", "Different request")
     with pytest.raises(IdempotencyConflict):
         service.accept(changed, authenticated_tenant="tenant-a", authorized_capabilities={"read_workspace"})
+
+
+def test_idempotency_survives_service_recreation(tmp_path):
+    database = tmp_path / "persistent.sqlite"
+    first_service = WorkflowIntakeService(database)
+    body = request_payload(["read_workspace"])
+    first = first_service.accept(
+        body,
+        authenticated_tenant="tenant-persist",
+        authorized_capabilities={"read_workspace"},
+    )
+    second_service = WorkflowIntakeService(database)
+    replay = second_service.accept(
+        body,
+        authenticated_tenant="tenant-persist",
+        authorized_capabilities={"read_workspace"},
+    )
+    assert first.idempotency.disposition == "created"
+    assert replay.idempotency.disposition == "replay"
+    assert replay.idempotency.response == first.idempotency.response
