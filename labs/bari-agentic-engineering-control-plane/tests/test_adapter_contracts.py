@@ -56,3 +56,15 @@ def test_reject_unsupported_capabilities():
     task = AgentTask("task-05", "Run untrusted command", allowed_capabilities=("shell",))
     with pytest.raises(ValueError):
         validate_task(task)
+
+
+def test_malformed_task_and_result_types_are_rejected(tmp_path: Path):
+    with pytest.raises(ValueError):
+        validate_task(AgentTask("task-06", 42))  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        validate_task(AgentTask(123, "objective"))  # type: ignore[arg-type]
+    task = AgentTask("task-07", "Review files")
+    with pytest.raises(ValueError):
+        validate_result(task, AgentResult("task-07", TaskStatus.COMPLETED, 42), tmp_path)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        validate_result(task, AgentResult("task-07", TaskStatus.COMPLETED, "Done", (42,)), tmp_path)  # type: ignore[arg-type]
