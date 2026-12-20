@@ -6,7 +6,7 @@ This document defines the boundary between the BARI control plane and external a
 
 ## 1. OpenHands-compatible coding-agent boundary
 
-The Python contract is in `bari_agentic_lab.adapters.contracts`:
+The Python contracts are in `bari_agentic_lab.adapters.contracts` and `bari_agentic_lab.adapters.webhook`:
 
 - `AgentTask`: bounded objective, constraints, declared capabilities and output limits.
 - `AgentRuntimeAdapter`: provider-neutral execution interface.
@@ -30,8 +30,7 @@ Example inbound payload:
   "task_id": "infra-doc-review-042",
   "objective": "Review a proposed infrastructure runbook change",
   "constraints": ["Read-only review", "Do not execute commands"],
-  "requested_capabilities": ["read_workspace"],
-  "risk": "read"
+  "requested_capabilities": ["read_workspace"]
 }
 ```
 
@@ -51,13 +50,13 @@ Contract requirements:
 - HTTPS endpoint behind an authenticated gateway; no unauthenticated public webhook.
 - Validate schema, request size, request ID and replay/idempotency key.
 - Resolve caller identity from verified credentials, never from a user-supplied JSON field.
-- Map requested capabilities to server-side policy; reject escalation.
+- Supply verified tenant identity and the caller's server-side authorized-capability set to the parser; reject capability escalation. The client cannot submit a trusted tenant or risk classification. Derive risk from the requested capability set (read, write, high) on the server.
 - Use asynchronous job status for long-running work; do not keep webhook requests open.
 - Do not return secrets, prompts, raw tool output or sensitive file content to workflow logs.
-- Treat retries as at-least-once delivery; deduplicate by authenticated tenant + request ID.
+- Treat retries as at-least-once delivery; deduplicate by authenticated tenant + request ID. Persist the canonical request fingerprint beside the idempotency key: an exact retry may replay the prior response, but the same key with a different fingerprint must be rejected as a conflict.
 - Route every write/high-risk action through the BARI approval mechanism.
 
-No live n8n workflow or webhook endpoint is configured.
+The local parser enforces a 16 KiB body limit, strict field set, server-supplied tenant identity, caller capability authorization, server-derived risk, tenant-scoped idempotency key and canonical request fingerprint. It does not persist the deduplication store or expose an HTTP listener. No live n8n workflow or webhook endpoint is configured.
 
 ## 3. A2A interoperability boundary
 
@@ -96,7 +95,7 @@ The contract is intentionally version-neutral, but any concrete adapter must pin
 
 - **OpenHands Software Agent SDK / Agent Server:** the current SDK documents Python, TypeScript and REST interfaces; Agent Server exposes remote execution over HTTP/WebSocket and separates the client service from the runtime/workspace. Start with the [SDK architecture overview](https://docs.openhands.dev/sdk/arch/overview) and [Agent Server package](https://docs.openhands.dev/sdk/arch/agent-server). A concrete BARI adapter should target a pinned SDK/Agent Server release and its selected Docker/Kubernetes workspace implementation.
 - **n8n Webhook node:** the current Webhook node supports Basic, Header, JWT and n8n User OAuth2 authentication, and can return an immediate or workflow-completion response. Use the [Webhook node documentation](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/) and [workflow development guide](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/workflow-development/). BARI should still authenticate callers at the gateway and apply its own authorization policy.
-- **A2A:** the current released protocol specification is **1.0.0**. It defines Agent Cards, messages, parts, tasks, artifacts, streaming and push notifications. Use the [A2A 1.0.0 specification](https://a2a-protocol.org/v1.0.0/specification/). The BARI mapping above is conceptual until protocol-level conformance tests are implemented.
+- **A2A:** the current released protocol specification is **1.0.0**. It defines Agent Cards, messages, parts, tasks, artifacts, streaming and push notifications. Use the [A2A 1.0.0 specification](https://a2a-protocol.org/v1.0.0/specification/). The local state translator is in `bari_agentic_lab.adapters.a2a`; it maps all eight A2A 1.0 task states and treats `TASK_STATE_AUTH_REQUIRED` as a local approval hold only. This is not a protocol client/server and does not establish A2A conformance.
 
 These references describe upstream capabilities; they do not imply that BARI has connected to or validated those external systems.
 
@@ -106,3 +105,11 @@ These references describe upstream capabilities; they do not imply that BARI has
 - OpenHands Agent Server security reference: configure `OH_SESSION_API_KEYS_0` (and additional indexed keys for rotation) plus `OH_SECRET_KEY`; authenticate requests with `X-Session-API-Key`. The upstream server documentation notes that authentication is off by default unless configured.
 - A2A 1.0 clients send `A2A-Version: 1.0`. Its task states include `SUBMITTED`, `WORKING`, `COMPLETED`, `FAILED`, `CANCELED`, `REJECTED`, `INPUT_REQUIRED` and `AUTH_REQUIRED`. A2A explicitly leaves authorization scope and revocation semantics to the implementation; BARI must therefore keep its own approval validation.
 - A2A push notifications are at-least-once in the specification; consumers must validate task identity and handle duplicate deliveries idempotently.
+
+
+## 6. Local adapter contract test coverage
+
+The local suite now covers:
+- Agent task/result identity, safe workspace-relative paths, symlink rejection, output count/size limits and SHA-256 evidence.
+- Webhook strict schema, 16 KiB cap, authenticated tenant scoping, server-side capability authorization, derived risk and same-ID/different-payload fingerprint conflicts.
+- All eight A2A 1.0 task states, including the non-authorizing local hold for `TASK_STATE_AUTH_REQUIRED`.
