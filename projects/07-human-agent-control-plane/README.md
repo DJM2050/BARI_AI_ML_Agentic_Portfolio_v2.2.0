@@ -55,6 +55,10 @@ PYTHONPATH=src python -m pytest -q
 └── Makefile                      # test/demo/validate/coverage/qa
 ```
 
+### Toolchain alignment
+
+Candidate orchestration frameworks: [LangGraph](https://langchain-ai.github.io/langgraph/), [CrewAI](https://docs.crewai.com/), [Mastra](https://mastra.ai/docs/) and [A2A](https://a2a-protocol.org/) for agent delegation. The BARI implementation remains framework-neutral; no vendor runtime adapter is implied. See the [toolchain ecosystem and adoption gates](../../docs/AGENTIC_AI_TOOLCHAIN_ECOSYSTEM.md).
+
 ### Engineering evidence
 
 Primary signal: **planner → coder → tester → critic → verifier**.
