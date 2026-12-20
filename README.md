@@ -152,6 +152,15 @@ The runtime factory now selects configured Qdrant/pgvector, optional Neo4j graph
 
 See [`docs/AI_ENGINEERING_RESEARCH_ROADMAP.md`](docs/AI_ENGINEERING_RESEARCH_ROADMAP.md) for the remaining research and scale roadmap.
 
+## Agentic AI toolchain ecosystem
+
+The portfolio now includes a curated toolchain and interoperability catalogue covering developer frameworks, coding agents, visual automation, enterprise agent platforms and protocols. It maps each candidate to existing BARI projects and defines an adoption scorecard, phased integration roadmap and minimum security/QA gates.
+
+- [Agentic AI Toolchain & Platform Ecosystem](docs/AGENTIC_AI_TOOLCHAIN_ECOSYSTEM.md) — capability comparison, project mapping, reference stack, decision criteria and implementation roadmap.
+- [Machine-readable toolchain registry](config/agentic-toolchain-registry.yaml) — structured catalogue for future tooling dashboards and automated checks.
+
+The catalogue distinguishes **priority evaluation**, **prototype candidates**, **customer-context-dependent platforms**, and **legacy/compatibility review**. It does not claim that every listed product has been installed or integrated. The immediate engineering priorities are a LangGraph/MCP proof of concept against the secure tool gateway, durable workflow comparison, and a coding-agent bake-off using the existing test and release-evidence controls. MCP is treated as the agent-to-tool/context boundary; A2A is the agent-to-agent delegation boundary.
+
 ## BARI enterprise architecture documents
 
 - [`docs/BARI_AGENTIC_ENTERPRISE_OS.md`](docs/BARI_AGENTIC_ENTERPRISE_OS.md)
