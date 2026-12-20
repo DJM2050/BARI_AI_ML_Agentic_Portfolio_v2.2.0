@@ -13,6 +13,10 @@ from bari_agentic_lab.adapters.openhands_client import (
 )
 
 
+def allow_approval(approval_id, action, scope):
+    return approval_id.startswith("APPROVAL-") and bool(action) and bool(scope)
+
+
 def config(**overrides):
     values = {
         "base_url": "http://127.0.0.1:8000",
@@ -36,7 +40,7 @@ class FakeTransport:
 
 def test_health_uses_session_key_and_does_not_log_it():
     transport = FakeTransport([(200, {"status": "ok"})])
-    client = OpenHandsAgentServerClient(config(), transport)
+    client = OpenHandsAgentServerClient(config(), transport, approval_verifier=allow_approval)
     assert client.health() == {"status": "ok"}
     request, timeout = transport.requests[0]
     assert request.get_header("X-session-api-key") == "s" * 32
@@ -136,10 +140,10 @@ def test_rejects_non_https_remote_endpoint_and_missing_credentials():
 
 
 def test_rejects_oversized_and_invalid_json_responses():
-    client = OpenHandsAgentServerClient(config(), lambda _r, _t: (200, b"x" * 2_000_001))
+    client = OpenHandsAgentServerClient(config(), lambda _r, _t: (200, b"x" * 2_000_001), approval_verifier=allow_approval)
     with pytest.raises(OpenHandsTransportError, match="size limit"):
         client.health()
-    client = OpenHandsAgentServerClient(config(), lambda _r, _t: (200, b"not-json"))
+    client = OpenHandsAgentServerClient(config(), lambda _r, _t: (200, b"not-json"), approval_verifier=allow_approval)
     with pytest.raises(OpenHandsTransportError, match="invalid JSON"):
         client.health()
 
@@ -201,3 +205,15 @@ def test_start_rejects_non_uuid_conversation_response():
             agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
             approval_id="APPROVAL-123",
         )
+
+
+def test_openhands_denies_when_trusted_approval_verifier_is_missing():
+    transport = FakeTransport([])
+    client = OpenHandsAgentServerClient(config(), transport)
+    with pytest.raises(PermissionError, match="verifier is not configured"):
+        client.start_conversation(
+            task_id="task-1", objective="Approved-looking but unverifiable", workspace_relative="task-1",
+            agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
+            approval_id="APPROVAL-123",
+        )
+    assert transport.requests == []
