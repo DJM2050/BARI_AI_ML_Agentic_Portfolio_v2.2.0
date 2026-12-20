@@ -67,10 +67,12 @@ class A2AHttpJsonClient:
         parts = urlsplit(agent_origin)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
             raise ValueError("A2A agent origin must be an HTTPS origin without credentials or query")
+        if parts.path not in {"", "/"}:
+            raise ValueError("agent_origin must be an HTTPS origin without a path")
         if not 0.1 <= timeout_seconds <= 120:
             raise ValueError("timeout_seconds must be between 0.1 and 120")
         self.origin = f"https://{parts.netloc}"
-        self._discovery_base = self.origin + (parts.path.rstrip("/") if parts.path else "")
+        self._discovery_base = self.origin
         self._token_provider = token_provider
         self.timeout_seconds = timeout_seconds
         self._transport = transport or _stdlib_transport
@@ -90,7 +92,7 @@ class A2AHttpJsonClient:
         if parsed.scheme != "https" or f"https://{parsed.netloc}" != self.origin:
             raise PermissionError("A2A request URL is outside the configured trusted agent origin")
         headers = {
-            "Accept": "application/a2a+json, application/json",
+            "Accept": "application/json, application/a2a+json",
             "A2A-Version": "1.0",
         }
         if authenticated:
@@ -100,7 +102,7 @@ class A2AHttpJsonClient:
             headers["Authorization"] = f"Bearer {token}"
         body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode("utf-8")
         if body is not None:
-            headers["Content-Type"] = "application/a2a+json"
+            headers["Content-Type"] = "application/json"
         request = Request(url, data=body, headers=headers, method=method)
         try:
             status, raw = self._transport(request, self.timeout_seconds)
