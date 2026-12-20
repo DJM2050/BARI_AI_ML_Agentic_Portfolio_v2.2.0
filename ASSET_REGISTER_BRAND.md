@@ -14,3 +14,7 @@
 
 
 Generated panoramic artwork is an art-direction concept only and is not included as a repository asset in this commit. Raster exports (WebP/AVIF), social templates, and a final vector logo review remain planned.
+
+| Horizontal logo — dark | assets/brand/bari-logo-horizontal-dark.svg | SVG | Primary logo on dark surfaces | v1.0 |
+| Horizontal logo — light | assets/brand/bari-logo-horizontal-light.svg | SVG | Primary logo on light surfaces | v1.0 |
+| LinkedIn company banner | assets/brand/bari-linkedin-company-banner.svg | SVG | Corporate social header | v1.0 |
