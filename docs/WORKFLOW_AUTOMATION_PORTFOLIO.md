@@ -3,7 +3,7 @@
 **Owner:** BARI Technologies — AI Engineering & Enterprise Automation  
 **Status:** workflow architecture and adapter prototypes; no live customer tenant or production workflow is connected.
 
-This portfolio defines reusable workflow automation patterns across enterprise IT, infrastructure, telecommunications, cybersecurity, digital health, software delivery and business operations. The BARI control plane remains the policy and approval authority; n8n, UiPath and A2A are integration/execution options, not sources of authorization.
+This portfolio defines reusable workflow automation patterns across enterprise IT, infrastructure, telecommunications, cybersecurity, digital health, software delivery and business operations. Three deterministic local workflow packs are implemented for ITSM incident triage (WF-01), infrastructure site readiness (WF-03) and telecom KPI anomaly investigation (WF-04). The BARI control plane remains the policy and approval authority; n8n, UiPath and A2A are integration/execution options, not sources of authorization.
 
 ## Reference architecture
 
@@ -42,7 +42,7 @@ flowchart LR
 | WF-11 | Backup/DR assurance and recovery evidence | Identify missing restore evidence and overdue tests | Schedule → metadata validation → owner notification | Never initiate destructive restore/failover without a runbook and approval |
 | WF-12 | Identity/access request lifecycle | Improve access request completeness and review evidence | Request → policy checks → owner approval → IAM ticket | No privilege grant based solely on an agent recommendation |
 
-These are portfolio designs and implementation targets. A workflow becomes “implemented” only when its export/source, executable adapter, automated tests and acceptance evidence are present. It becomes “live” only after connection to a real tenant/system and operational validation.
+**Implemented local workflow packs:** [WF-01 incident triage](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/incident_triage.py), [WF-03 site readiness](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/site_readiness.py) and [WF-04 telecom anomaly triage](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/telecom_anomaly.py) have deterministic source and automated tests. They produce recommendations/evidence only; they do not create tickets, accept sites or change network configurations. The remaining catalogue entries are design targets. A workflow becomes “live” only after connection to a real tenant/system and operational validation.
 
 ## Current adapter implementation status
 
