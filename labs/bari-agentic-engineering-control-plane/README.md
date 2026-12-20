@@ -111,7 +111,7 @@ flowchart TD
 
 ## CI evidence
 
-The latest control-plane run [#130](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50667500372) passed **137 automated tests**, including WF-07 FinOps variance/near-budget classification, WF-08 SDLC release-evidence gates and concurrent SQLite initialization. It also verified that the default run fails closed and the explicitly approved local staging path succeeds. The full portfolio QA run [#292](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50667518291) passed the QA gate and package build. These results validate local code and test fixtures—not live vendor interoperability, tenant configuration, external identity verification or production readiness.
+The latest control-plane run [#133](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50667636730) passed **138 automated tests**, including WF-07 numeric boundary checks, WF-08 SDLC release-evidence gates and concurrent SQLite initialization. It also verified that the default run fails closed and the explicitly approved local staging path succeeds. The full portfolio QA run [#295](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50667636727) passed the QA gate and package build. These results validate local code and test fixtures—not live vendor interoperability, tenant configuration, external identity verification or production readiness.
 
 ## Validation
 
