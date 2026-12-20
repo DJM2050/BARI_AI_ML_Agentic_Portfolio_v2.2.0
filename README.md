@@ -197,7 +197,10 @@ A new local integration lab connects the portfolio's Human-Agent Control Plane, 
 - [Explore the BARI Multi-Agent Engineering Control Plane](labs/bari-agentic-engineering-control-plane/)
 - [LangGraph adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/langgraph_adapter.py) — optional state-graph orchestration.
 - [MCP server adapter](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/mcp_server.py) — read-only local portfolio tool.
-- [Automated CI workflow](.github/workflows/agentic-engineering-control-plane.yml) — tests fail-closed behavior and the explicitly approved local staging path.
+- [Durable checkpoint and recovery](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/durable.py) — sequential local recovery at the human-approval boundary.
+- [OpenTelemetry observability](labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/observability.py) — opt-in in-memory tracing with sensitive-content exclusion.
+- [External adapter contracts](docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md) — OpenHands-compatible workspace contract, n8n webhook contract and A2A state mapping; no live external connection is claimed.
+- [Automated CI workflow](.github/workflows/agentic-engineering-control-plane.yml) — tests approval, staging, recovery, adapter validation and optional tracing.
 
 The default workflow blocks at the approval boundary and performs no write. The approved demo stages a bounded artifact in a local workspace and records a SHA-256 digest. This is a local reference prototype: it does not call an LLM, execute shell commands, modify GitHub, or connect to production systems.
 
