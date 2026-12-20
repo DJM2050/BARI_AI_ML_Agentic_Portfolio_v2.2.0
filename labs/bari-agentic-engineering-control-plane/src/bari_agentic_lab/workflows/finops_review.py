@@ -56,8 +56,8 @@ def assess_finops(
 ) -> FinOpsAssessment:
     """Assess actual/forecast spend against budget; values are currency-unit agnostic."""
     threshold = _amount(variance_threshold_pct, "variance_threshold_pct")
-    if threshold > 1000:
-        raise ValueError("variance_threshold_pct must not exceed 1000")
+    if threshold > 100:
+        raise ValueError("variance_threshold_pct must not exceed 100")
     records = tuple(lines)
     if not records:
         raise ValueError("at least one cost line is required")
