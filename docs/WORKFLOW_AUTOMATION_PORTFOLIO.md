@@ -48,7 +48,7 @@ flowchart LR
 
 | Integration | Implemented locally | Not yet established |
 |---|---|---|
-| OpenHands Agent Server | Standard-library HTTP client, session-key header, HTTPS/loopback boundary, workspace-root scoping, tool allowlist, separate message and run approval gates, mocked transport tests | Real pinned Agent Server deployment, container isolation, server-side OpenAPI compatibility and end-to-end execution |
+| OpenHands Agent Server | Standard-library HTTP client, session-key header, HTTPS/loopback boundary, caller-persisted conversation UUID, workspace-root scoping, tool allowlist, explicit create-then-run sequence and scoped approval verification, mocked transport tests | Real pinned Agent Server deployment, container isolation, server-side OpenAPI compatibility and end-to-end execution |
 | n8n | Strict webhook parser, server-derived tenant/capability/risk, request fingerprinting and a version-controlled intake workflow template | HTTP gateway listener, persistent idempotency store, live n8n instance, credentials and execution-history verification |
 | UiPath Orchestrator | HTTPS bearer-token adapter for approved queue-item submission, folder scoping, bounded primitive payloads and mocked transport tests | Real tenant OAuth, folder permissions, queue configuration, Robot execution and business-process UAT |
 | A2A 1.0 | public Agent Card discovery, HTTP+JSON task submission/polling, A2A-Version header, Bearer/OAuth2/OIDC scheme checks, same-origin enforcement, stable message IDs, delegation through an injected fail-closed BARI approval verifier and mocked tests | Real peer agent, signed Agent Card verification, streaming/push callback, external auth integration and conformance testing |
