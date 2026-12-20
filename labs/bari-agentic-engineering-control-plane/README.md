@@ -190,7 +190,7 @@ See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPT
 
 ## Workflow automation portfolio
 
-The cross-domain workflow catalogue is maintained in [Workflow Automation Portfolio](../../docs/WORKFLOW_AUTOMATION_PORTFOLIO.md). It defines 12 reusable workflow patterns:
+The cross-domain workflow catalogue is maintained in [Workflow Automation Portfolio](../../docs/WORKFLOW_AUTOMATION_PORTFOLIO.md). Three packs have executable local source and automated tests: WF-01 incident triage, WF-03 site readiness and WF-04 telecom KPI anomaly investigation. They generate triage decisions and evidence only; they do not create tickets, accept sites or modify network state. The wider catalogue defines 12 reusable workflow patterns:
 - ITSM incident triage and change approval.
 - Infrastructure site readiness, backup/DR assurance and identity request lifecycle.
 - Telecom anomaly investigation and cybersecurity alert triage.
@@ -198,4 +198,4 @@ The cross-domain workflow catalogue is maintained in [Workflow Automation Portfo
 - FinOps/investment review and AI-native SDLC assurance.
 - UiPath document processing and A2A specialist-agent delegation.
 
-The n8n export at [workflows/n8n/bari-governed-task-intake.json](../../workflows/n8n/bari-governed-task-intake.json) is inactive by design. The local intake service and SQLite idempotency ledger are implemented and tested, but no HTTP gateway or n8n instance is connected. Do not activate the template until the authenticated gateway, production-grade shared persistence and approval lifecycle are deployed and verified.
+Implementation sources: [WF-01](src/bari_agentic_lab/workflows/incident_triage.py) · [WF-03](src/bari_agentic_lab/workflows/site_readiness.py) · [WF-04](src/bari_agentic_lab/workflows/telecom_anomaly.py). The n8n export at [workflows/n8n/bari-governed-task-intake.json](../../workflows/n8n/bari-governed-task-intake.json) is inactive by design. The local intake service and SQLite idempotency ledger are implemented and tested, but no HTTP gateway or n8n instance is connected. Do not activate the template until the authenticated gateway, production-grade shared persistence and approval lifecycle are deployed and verified.
