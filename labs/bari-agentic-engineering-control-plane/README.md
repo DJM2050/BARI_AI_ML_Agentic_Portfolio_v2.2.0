@@ -95,6 +95,10 @@ flowchart TD
 | Project 27 — Long-Horizon Agent Orchestrator | State transitions and future checkpoint/recovery extension |
 | AI-Native Projects 35–40 | Bounded workspaces, signed evidence, SBOM, provenance and release admission remain downstream controls |
 
+## CI evidence
+
+The hosted GitHub Actions run [#2](https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0/actions/runs/50649336587) completed successfully. It installed the optional LangGraph and MCP dependencies, passed the automated test step, confirmed that an unapproved run creates no staged file, and confirmed that an explicitly approved run stages the bounded artifact. This validates the local adapter construction and control-flow tests; it does not establish external MCP-client interoperability, LLM behavior, enterprise identity verification or production readiness.
+
 ## Validation
 
 ```bash
