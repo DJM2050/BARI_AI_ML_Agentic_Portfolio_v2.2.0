@@ -101,7 +101,7 @@ def test_agent_card_requires_declared_authentication_scheme():
     unauthenticated = card()
     unauthenticated.pop("securitySchemes")
     client = make_client(FakeTransport([(200, unauthenticated)]))
-    with pytest.raises(A2ATransportError, match="authentication schemes"):
+    with pytest.raises(A2ATransportError, match="bearer/OAuth2 authentication scheme"):
         client.discover()
 
 
@@ -129,3 +129,19 @@ def test_authentication_failure_is_sanitized():
 def test_agent_origin_must_be_https_origin():
     with pytest.raises(ValueError):
         A2AHttpJsonClient("http://agent.example.com", lambda: "a" * 32)
+
+
+
+def test_agent_card_rejects_non_bearer_authentication_scheme():
+    api_key_card = card()
+    api_key_card["securitySchemes"] = {
+        "apiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key"}
+    }
+    client = make_client(FakeTransport([(200, api_key_card)]))
+    with pytest.raises(A2ATransportError, match="bearer/OAuth2"):
+        client.discover()
+
+
+def test_rejects_invalid_timeout():
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        A2AHttpJsonClient("https://agent.example.com", lambda: "a" * 32, timeout_seconds=0)
