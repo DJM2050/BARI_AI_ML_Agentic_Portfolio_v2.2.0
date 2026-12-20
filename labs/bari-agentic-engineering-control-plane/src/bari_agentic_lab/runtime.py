@@ -59,7 +59,7 @@ class PolicyEngine:
     """Deny-by-default policy for registered tools and declared risk."""
 
     def __init__(self, allowed_tools: set[str] | None = None) -> None:
-        self.allowed_tools = allowed_tools or {"portfolio.read", "workspace.stage"}
+        self.allowed_tools = {"portfolio.read", "workspace.stage"} if allowed_tools is None else set(allowed_tools)
 
     def evaluate(self, request: ToolRequest, approval_id: str | None = None) -> PolicyDecision:
         if request.tool not in self.allowed_tools:
