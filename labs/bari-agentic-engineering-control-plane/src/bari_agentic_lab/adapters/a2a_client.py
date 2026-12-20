@@ -1,0 +1,188 @@
+"""Minimal A2A 1.0 HTTP+JSON client with BARI approval gating.
+
+Uses the standard Agent Card well-known URI, HTTP+JSON message:send and task
+lookup. It deliberately does not retry mutating task submissions.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Callable, Protocol
+from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+from .a2a import map_a2a_state
+
+
+class A2AError(RuntimeError):
+    pass
+
+
+class A2AAuthenticationError(A2AError):
+    pass
+
+
+class A2AHTTPError(A2AError):
+    def __init__(self, status: int):
+        self.status = status
+        super().__init__(f"A2A agent returned HTTP {status}")
+
+
+class A2ATransportError(A2AError):
+    pass
+
+
+class Transport(Protocol):
+    def __call__(self, request: Request, timeout: float) -> tuple[int, bytes]:
+        ...
+
+
+def _stdlib_transport(request: Request, timeout: float) -> tuple[int, bytes]:
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return response.status, response.read(1_000_001)
+    except HTTPError as exc:
+        return exc.code, exc.read(1_000_001)
+    except (URLError, TimeoutError, OSError) as exc:
+        raise A2ATransportError("A2A transport failed") from exc
+
+
+_APPROVAL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
+_TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+
+
+class A2AHttpJsonClient:
+    def __init__(
+        self,
+        agent_origin: str,
+        token_provider: Callable[[], str],
+        *,
+        timeout_seconds: float = 10.0,
+        transport: Transport | None = None,
+    ):
+        parts = urlsplit(agent_origin)
+        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("A2A agent origin must be an HTTPS origin without credentials or query")
+        self.origin = f"https://{parts.netloc}"
+        self._discovery_base = self.origin + (parts.path.rstrip("/") if parts.path else "")
+        self._token_provider = token_provider
+        self.timeout_seconds = timeout_seconds
+        self._transport = transport or _stdlib_transport
+        self._agent_card: dict[str, Any] | None = None
+        self._interface_url: str | None = None
+
+    def _request(self, method: str, url: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or f"https://{parsed.netloc}" != self.origin:
+            raise PermissionError("A2A request URL is outside the configured trusted agent origin")
+        token = self._token_provider()
+        if not isinstance(token, str) or len(token.strip()) < 16:
+            raise A2AAuthenticationError("A2A token provider returned no usable bearer token")
+        body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        headers = {
+            "Accept": "application/a2a+json, application/json",
+            "A2A-Version": "1.0",
+            "Authorization": f"Bearer {token}",
+        }
+        if body is not None:
+            headers["Content-Type"] = "application/a2a+json"
+        request = Request(url, data=body, headers=headers, method=method)
+        try:
+            status, raw = self._transport(request, self.timeout_seconds)
+        except A2AError:
+            raise
+        except Exception as exc:
+            raise A2ATransportError("A2A transport failed") from exc
+        if len(raw) > 1_000_000:
+            raise A2ATransportError("A2A response exceeded the 1 MB limit")
+        if status in (401, 403):
+            raise A2AAuthenticationError("A2A agent rejected authentication or authorization")
+        if status < 200 or status >= 300:
+            raise A2AHTTPError(status)
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw else {}
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise A2ATransportError("A2A agent returned invalid JSON") from exc
+        if not isinstance(data, dict):
+            raise A2ATransportError("A2A agent returned an unexpected response shape")
+        return data
+
+    def discover(self) -> dict[str, Any]:
+        card_url = urljoin(self._discovery_base.rstrip("/") + "/", ".well-known/agent-card.json")
+        card = self._request("GET", card_url)
+        if not isinstance(card.get("name"), str) or not card["name"].strip():
+            raise A2ATransportError("A2A Agent Card omitted its name")
+        if not isinstance(card.get("version"), str) or not card["version"].strip():
+            raise A2ATransportError("A2A Agent Card omitted its version")
+        interfaces = card.get("supportedInterfaces")
+        if not isinstance(interfaces, list) or not interfaces:
+            raise A2ATransportError("A2A Agent Card omitted supportedInterfaces")
+        candidates = [
+            item for item in interfaces
+            if isinstance(item, dict)
+            and item.get("protocolBinding") == "HTTP+JSON"
+            and item.get("protocolVersion") == "1.0"
+            and isinstance(item.get("url"), str)
+        ]
+        if not candidates:
+            raise A2ATransportError("A2A Agent Card does not advertise HTTP+JSON protocol version 1.0")
+        interface_url = candidates[0]["url"]
+        parsed = urlsplit(interface_url)
+        if parsed.scheme != "https" or f"https://{parsed.netloc}" != self.origin:
+            raise A2ATransportError("A2A interface URL does not match the trusted agent origin")
+        if not isinstance(card.get("securitySchemes"), dict) or not card["securitySchemes"]:
+            raise A2ATransportError("A2A Agent Card does not declare authentication schemes")
+        self._agent_card = card
+        self._interface_url = interface_url.rstrip("/")
+        return card
+
+    def send_message(
+        self,
+        objective: str,
+        *,
+        bari_task_id: str,
+        approval_id: str | None,
+    ) -> dict[str, Any]:
+        if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
+            raise PermissionError("BARI human approval is required before delegating a task to an external agent")
+        if self._agent_card is None or self._interface_url is None:
+            raise RuntimeError("discover and validate the A2A Agent Card before sending a task")
+        if not isinstance(objective, str) or not objective.strip() or len(objective) > 4_000:
+            raise ValueError("objective must contain 1-4000 characters")
+        if not isinstance(bari_task_id, str) or not _TASK_ID.fullmatch(bari_task_id):
+            raise ValueError("bari_task_id is invalid")
+        message = {
+            "messageId": str(uuid4()),
+            "role": "ROLE_USER",
+            "parts": [{"text": objective}],
+            "metadata": {"bari/taskId": bari_task_id},
+        }
+        response = self._request(
+            "POST",
+            self._interface_url + "/message:send",
+            {"message": message},
+        )
+        task = response.get("task")
+        if task is not None:
+            if not isinstance(task, dict) or not isinstance(task.get("id"), str) or not isinstance((task.get("status") or {}).get("state"), str):
+                raise A2ATransportError("A2A task response is malformed")
+            map_a2a_state(task["status"]["state"])
+            return {"kind": "task", "task": task}
+        direct = response.get("message")
+        if isinstance(direct, dict):
+            return {"kind": "message", "message": direct}
+        raise A2ATransportError("A2A response contained neither task nor message")
+
+    def get_task(self, task_id: str) -> dict[str, Any]:
+        if self._interface_url is None:
+            raise RuntimeError("discover and validate the A2A Agent Card before retrieving tasks")
+        if not isinstance(task_id, str) or not _TASK_ID.fullmatch(task_id):
+            raise ValueError("A2A task ID is invalid")
+        result = self._request("GET", self._interface_url + "/tasks/" + task_id)
+        task = result.get("task", result)
+        if not isinstance(task, dict) or not isinstance((task.get("status") or {}).get("state"), str):
+            raise A2ATransportError("A2A task response is malformed")
+        mapped = map_a2a_state(task["status"]["state"])
+        return {"task": task, "bari_status": mapped.bari_status, "requires_local_authorization": mapped.requires_local_authorization}
