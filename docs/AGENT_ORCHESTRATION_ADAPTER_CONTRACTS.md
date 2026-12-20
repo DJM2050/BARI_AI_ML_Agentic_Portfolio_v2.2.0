@@ -13,9 +13,9 @@ The Python contract is in `bari_agentic_lab.adapters.contracts`:
 - `AgentResult`: explicit terminal status and reported changed files.
 - `validate_result`: verifies task identity, safe relative paths, no symlink evidence, file existence, count/size limits and SHA-256 evidence.
 
-**Required deployment pattern:** provision a disposable workspace through an independently managed container/VM sandbox; give the agent only that workspace; restrict network and credentials; capture output; validate the returned files; then route changes through the existing human approval and staging controls. The adapter contract is not itself a sandbox and must not be treated as one.
+**Required deployment pattern:** provision a disposable workspace through an independently managed container/VM sandbox; give the agent only that workspace; restrict network and credentials; capture output; validate the returned files; then route changes through the existing human approval and staging controls. The adapter contract is not itself a sandbox and must not be treated as one. The current Agent Server documentation states that API authentication is disabled by default; before exposing it to another process, container, host or user, configure indexed session API keys and the secret key, and send the session key in the `X-Session-API-Key` header. Keep local-only test servers bound to `127.0.0.1`; do not expose an unauthenticated server.
 
-No OpenHands SDK/API binding is claimed. A concrete adapter should be implemented only against a pinned, tested OpenHands deployment/API contract.
+A concrete BARI adapter should use the supported SDK/Agent Server client interface, pin a tested release, configure a remote isolated workspace (for example, a container or Kubernetes sandbox), and verify API authentication, tenant isolation, resource limits and network egress. No live OpenHands SDK/API binding is claimed in this release.
 
 ## 2. n8n webhook integration contract
 
@@ -68,11 +68,14 @@ The future A2A adapter should translate BARI task state to and from the publishe
 | Task ID | Task identifier / correlation ID |
 | Objective and constraints | Task message and parts |
 | Agent capability profile | Agent Card capabilities |
-| Pending approval | BARI policy hold; do not signal task completion |
-| Completed/failed/needs approval | Explicit task-state mapping |
+| BARI approval hold | A2A `TASK_STATE_AUTH_REQUIRED` only when the remote agent is explicitly requesting authorization; otherwise keep the BARI task pending locally |
+| Awaiting user clarification | A2A `TASK_STATE_INPUT_REQUIRED` |
+| Running | A2A `TASK_STATE_WORKING` |
+| Completed / failed / cancelled / rejected | A2A `TASK_STATE_COMPLETED` / `TASK_STATE_FAILED` / `TASK_STATE_CANCELED` / `TASK_STATE_REJECTED` |
+| Submitted | A2A `TASK_STATE_SUBMITTED` |
 | Evidence digests | BARI-side evidence references; share only authorized metadata |
 
-The adapter must verify agent identity, authenticate transport, validate message/task state transitions, enforce tenant boundaries, prevent replay, and treat remote agent output as untrusted. A2A support must not bypass the BARI tool gateway or approval gates.
+The adapter must send the `A2A-Version: 1.0` header, verify agent identity, authenticate every request, validate task-state transitions, enforce tenant boundaries, prevent replay, and treat remote agent output as untrusted. For push notifications, authenticate the callback, validate expected task IDs and process deliveries idempotently. A2A `TASK_STATE_AUTH_REQUIRED` is not itself proof of authorization: BARI must still validate the scope and issuer of any approval before a tool action. A2A support must not bypass the BARI tool gateway or approval gates.
 
 No A2A client/server implementation or external agent interoperability is claimed in this release.
 
@@ -96,3 +99,10 @@ The contract is intentionally version-neutral, but any concrete adapter must pin
 - **A2A:** the current released protocol specification is **1.0.0**. It defines Agent Cards, messages, parts, tasks, artifacts, streaming and push notifications. Use the [A2A 1.0.0 specification](https://a2a-protocol.org/v1.0.0/specification/). The BARI mapping above is conceptual until protocol-level conformance tests are implemented.
 
 These references describe upstream capabilities; they do not imply that BARI has connected to or validated those external systems.
+
+
+### Additional implementation notes
+
+- OpenHands Agent Server security reference: configure `OH_SESSION_API_KEYS_0` (and additional indexed keys for rotation) plus `OH_SECRET_KEY`; authenticate requests with `X-Session-API-Key`. The upstream server documentation notes that authentication is off by default unless configured.
+- A2A 1.0 clients send `A2A-Version: 1.0`. Its task states include `SUBMITTED`, `WORKING`, `COMPLETED`, `FAILED`, `CANCELED`, `REJECTED`, `INPUT_REQUIRED` and `AUTH_REQUIRED`. A2A explicitly leaves authorization scope and revocation semantics to the implementation; BARI must therefore keep its own approval validation.
+- A2A push notifications are at-least-once in the specification; consumers must validate task identity and handle duplicate deliveries idempotently.
