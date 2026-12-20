@@ -1,0 +1,131 @@
+import json
+from urllib.request import Request
+
+import pytest
+
+from bari_agentic_lab.adapters.a2a_client import (
+    A2AAuthenticationError,
+    A2AHttpJsonClient,
+    A2ATransportError,
+)
+
+
+def card(url="https://agent.example.com/a2a"):
+    return {
+        "name": "Example Agent",
+        "description": "Mock agent",
+        "version": "1.0.0",
+        "securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer"}},
+        "supportedInterfaces": [{
+            "url": url,
+            "protocolBinding": "HTTP+JSON",
+            "protocolVersion": "1.0",
+        }],
+    }
+
+
+class FakeTransport:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.requests = []
+
+    def __call__(self, request: Request, timeout: float):
+        self.requests.append((request, timeout))
+        status, body = self.responses.pop(0)
+        return status, json.dumps(body).encode()
+
+
+def make_client(transport):
+    return A2AHttpJsonClient("https://agent.example.com", lambda: "a" * 32, transport=transport)
+
+
+def test_discovery_uses_well_known_agent_card_and_version_header():
+    transport = FakeTransport([(200, card())])
+    client = make_client(transport)
+    result = client.discover()
+    assert result["name"] == "Example Agent"
+    request, _ = transport.requests[0]
+    assert request.full_url == "https://agent.example.com/.well-known/agent-card.json"
+    assert request.get_header("A2a-version") == "1.0"
+    assert request.get_header("Authorization") == "Bearer " + "a" * 32
+
+
+def test_send_message_requires_bari_approval_before_post():
+    transport = FakeTransport([(200, card())])
+    client = make_client(transport)
+    client.discover()
+    with pytest.raises(PermissionError, match="BARI human approval"):
+        client.send_message("Do bounded work", bari_task_id="bari-001", approval_id=None)
+    assert len(transport.requests) == 1
+
+
+def test_send_message_posts_a2a_1_0_and_validates_task_state():
+    task = {
+        "id": "remote-task-001",
+        "contextId": "ctx-001",
+        "status": {"state": "TASK_STATE_WORKING"},
+    }
+    transport = FakeTransport([(200, card()), (200, {"task": task})])
+    client = make_client(transport)
+    client.discover()
+    result = client.send_message(
+        "Review a bounded change",
+        bari_task_id="bari-001",
+        approval_id="APPROVAL-123",
+    )
+    assert result["kind"] == "task"
+    request, _ = transport.requests[1]
+    assert request.get_method() == "POST"
+    assert request.get_header("A2a-version") == "1.0"
+    assert request.get_header("Content-type") == "application/a2a+json"
+    payload = json.loads(request.data)
+    assert payload["message"]["role"] == "ROLE_USER"
+    assert payload["message"]["metadata"]["bari/taskId"] == "bari-001"
+    assert payload["message"]["parts"][0]["text"] == "Review a bounded change"
+    assert "APPROVAL-123" not in request.data.decode()
+
+
+def test_agent_card_rejects_wrong_protocol_and_cross_origin_interface():
+    wrong = card()
+    wrong["supportedInterfaces"][0]["protocolVersion"] = "0.3"
+    client = make_client(FakeTransport([(200, wrong)]))
+    with pytest.raises(A2ATransportError, match="HTTP+JSON"):
+        client.discover()
+    cross = card("https://attacker.example.net/a2a")
+    client = make_client(FakeTransport([(200, cross)]))
+    with pytest.raises(A2ATransportError, match="trusted agent origin"):
+        client.discover()
+
+
+def test_agent_card_requires_declared_authentication_scheme():
+    unauthenticated = card()
+    unauthenticated.pop("securitySchemes")
+    client = make_client(FakeTransport([(200, unauthenticated)]))
+    with pytest.raises(A2ATransportError, match="authentication schemes"):
+        client.discover()
+
+
+def test_task_polling_maps_auth_required_to_local_hold():
+    task = {
+        "id": "remote-task-002",
+        "status": {"state": "TASK_STATE_AUTH_REQUIRED"},
+    }
+    transport = FakeTransport([(200, card()), (200, {"task": task})])
+    client = make_client(transport)
+    client.discover()
+    result = client.get_task("remote-task-002")
+    assert result["bari_status"] == "blocked_pending_approval"
+    assert result["requires_local_authorization"] is True
+
+
+def test_authentication_failure_is_sanitized():
+    transport = FakeTransport([(401, {"detail": "secret token rejected"})])
+    client = make_client(transport)
+    with pytest.raises(A2AAuthenticationError) as error:
+        client.discover()
+    assert "secret token rejected" not in str(error.value)
+
+
+def test_agent_origin_must_be_https_origin():
+    with pytest.raises(ValueError):
+        A2AHttpJsonClient("http://agent.example.com", lambda: "a" * 32)
