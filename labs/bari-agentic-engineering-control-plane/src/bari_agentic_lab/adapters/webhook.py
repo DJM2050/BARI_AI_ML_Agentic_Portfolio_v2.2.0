@@ -30,9 +30,15 @@ class WebhookTask:
     derived_risk: str
     approval_required: bool
     idempotency_key: str
+    request_fingerprint: str
 
 
-def parse_webhook_request(payload: str | bytes, authenticated_tenant: str) -> WebhookTask:
+def parse_webhook_request(
+    payload: str | bytes,
+    authenticated_tenant: str,
+    *,
+    authorized_capabilities: set[str] | frozenset[str],
+) -> WebhookTask:
     """Validate a bounded webhook body and derive risk server-side.
 
     The caller must pass a tenant identity obtained from verified gateway
@@ -40,6 +46,8 @@ def parse_webhook_request(payload: str | bytes, authenticated_tenant: str) -> We
     """
     if not isinstance(authenticated_tenant, str) or not _TENANT_ID.fullmatch(authenticated_tenant):
         raise ValueError("authenticated tenant identity is missing or invalid")
+    if not isinstance(authorized_capabilities, (set, frozenset)) or not authorized_capabilities <= set(_CAPABILITY_RISK):
+        raise ValueError("server-side authorized capabilities are missing or invalid")
     raw = payload.encode("utf-8") if isinstance(payload, str) else payload
     if not isinstance(raw, bytes) or len(raw) > 16_384:
         raise ValueError("webhook body must be bytes/text and no larger than 16 KiB")
@@ -63,6 +71,8 @@ def parse_webhook_request(payload: str | bytes, authenticated_tenant: str) -> We
         raise ValueError("requested_capabilities must be a non-empty list of strings")
     if len(set(capabilities)) != len(capabilities) or not set(capabilities) <= set(_CAPABILITY_RISK):
         raise ValueError("requested capabilities contain duplicates or unsupported values")
+    if not set(capabilities) <= authorized_capabilities:
+        raise PermissionError("requested capabilities exceed authenticated caller authorization")
     risk_order = {"read": 0, "write": 1, "high": 2}
     derived_risk = max((_CAPABILITY_RISK[c] for c in capabilities), key=lambda risk: risk_order[risk])
     task = AgentTask(
@@ -81,4 +91,5 @@ def parse_webhook_request(payload: str | bytes, authenticated_tenant: str) -> We
         derived_risk=derived_risk,
         approval_required=derived_risk in {"write", "high"},
         idempotency_key=hashlib.sha256(key_material).hexdigest(),
+        request_fingerprint=fingerprint,
     )
