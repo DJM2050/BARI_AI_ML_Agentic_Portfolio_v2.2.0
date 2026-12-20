@@ -11,6 +11,7 @@ import json
 from pathlib import PurePosixPath
 import re
 from typing import Any, Protocol
+from uuid import UUID
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -170,48 +171,70 @@ class OpenHandsAgentServerClient:
         if any(part in {"", ".", ".."} for part in parts):
             raise ValueError("workspace_relative contains an unsafe path component")
         working_dir = self.config.workspace_root.rstrip("/") + "/" + "/".join(parts)
-        if not isinstance(agent, dict):
-            raise ValueError("agent configuration must be an object")
+        if not isinstance(agent, dict) or agent.get("kind") != "Agent":
+            raise ValueError("agent configuration must declare kind='Agent'")
+        llm = agent.get("llm")
+        if not isinstance(llm, dict) or not isinstance(llm.get("model"), str) or not llm["model"].strip():
+            raise ValueError("agent must include a configured LLM model")
         tools = agent.get("tools")
         if not isinstance(tools, list) or not tools:
             raise ValueError("agent must declare an explicit non-empty tools allowlist")
+        normalized_tools: list[dict[str, Any]] = []
         names: list[str] = []
         for tool in tools:
             if not isinstance(tool, dict) or not isinstance(tool.get("name"), str):
                 raise ValueError("each agent tool must declare a name")
+            if set(tool) - {"name", "params"}:
+                raise ValueError("agent tool configuration contains unsupported fields")
+            params = tool.get("params", {})
+            if not isinstance(params, dict) or params:
+                raise PermissionError("BARI adapter permits only default, empty tool parameters")
             names.append(tool["name"])
+            normalized_tools.append({"name": tool["name"], "params": {}})
         if len(names) != len(set(names)) or not set(names) <= _TOOL_ALLOWLIST:
             raise PermissionError("agent tool configuration exceeds the BARI OpenHands allowlist")
+        safe_agent = {"kind": "Agent", "llm": llm, "tools": normalized_tools}
         payload = {
-            "agent": agent,
-            "workspace": {"working_dir": working_dir},
+            "agent": safe_agent,
+            "workspace": {"kind": "LocalWorkspace", "working_dir": working_dir},
             "initial_message": {
                 "role": "user",
                 "content": [{"type": "text", "text": objective}],
+                "run": True,
             },
             "max_iterations": self.config.max_iterations,
             "tags": {"bari_task_id": task_id},
         }
         result = self._request("POST", "/api/conversations", payload)
-        if not isinstance(result.get("id"), str) or not result["id"]:
+        if not isinstance(result.get("id"), str):
             raise OpenHandsTransportError("OpenHands create-conversation response omitted its ID")
+        try:
+            UUID(result["id"])
+        except (ValueError, AttributeError) as exc:
+            raise OpenHandsTransportError("OpenHands create-conversation response contained an invalid ID") from exc
         return result
 
     def get_conversation(self, conversation_id: str) -> dict[str, Any]:
-        if not isinstance(conversation_id, str) or not re.fullmatch(r"[A-Fa-f0-9-]{8,64}", conversation_id):
-            raise ValueError("conversation_id is invalid")
+        try:
+            conversation_id = str(UUID(conversation_id))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("conversation_id must be a valid UUID") from exc
         return self._request("GET", f"/api/conversations/{conversation_id}")
 
     def get_events(self, conversation_id: str) -> dict[str, Any]:
-        if not isinstance(conversation_id, str) or not re.fullmatch(r"[A-Fa-f0-9-]{8,64}", conversation_id):
-            raise ValueError("conversation_id is invalid")
+        try:
+            conversation_id = str(UUID(conversation_id))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("conversation_id must be a valid UUID") from exc
         return self._request("GET", f"/api/conversations/{conversation_id}/events/search?limit=100")
 
     def send_message(self, conversation_id: str, message: str, *, approval_id: str | None) -> dict[str, Any]:
         if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
             raise PermissionError("BARI human approval is required before sending a remote execution message")
-        if not isinstance(conversation_id, str) or not re.fullmatch(r"[A-Fa-f0-9-]{8,64}", conversation_id):
-            raise ValueError("conversation_id is invalid")
+        try:
+            conversation_id = str(UUID(conversation_id))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("conversation_id must be a valid UUID") from exc
         if not isinstance(message, str) or not message.strip() or len(message) > 4_000:
             raise ValueError("message must contain 1-4000 characters")
         payload = {
@@ -225,6 +248,8 @@ class OpenHandsAgentServerClient:
         """Explicitly trigger an already-prepared conversation after BARI approval."""
         if not isinstance(approval_id, str) or not _APPROVAL.fullmatch(approval_id):
             raise PermissionError("BARI human approval is required before triggering remote execution")
-        if not isinstance(conversation_id, str) or not re.fullmatch(r"[A-Fa-f0-9-]{8,64}", conversation_id):
-            raise ValueError("conversation_id is invalid")
+        try:
+            conversation_id = str(UUID(conversation_id))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("conversation_id must be a valid UUID") from exc
         return self._request("POST", f"/api/conversations/{conversation_id}/run")
