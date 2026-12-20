@@ -35,8 +35,12 @@ class FakeTransport:
         return status, json.dumps(body).encode()
 
 
+def allow_approval(approval_id, action, scope):
+    return approval_id.startswith("APPROVAL-") and bool(action) and bool(scope)
+
+
 def make_client(transport):
-    return A2AHttpJsonClient("https://agent.example.com", lambda: "a" * 32, transport=transport)
+    return A2AHttpJsonClient("https://agent.example.com", lambda: "a" * 32, transport=transport, approval_verifier=allow_approval)
 
 
 def test_discovery_uses_well_known_agent_card_and_version_header():
@@ -179,3 +183,12 @@ def test_agent_card_accepts_protocol_openid_connect_security_scheme():
     }
     client = make_client(FakeTransport([(200, oidc_card)]))
     assert client.discover()["name"] == "Example Agent"
+
+
+def test_a2a_denies_when_approval_verifier_is_missing():
+    transport = FakeTransport([(200, card())])
+    client = A2AHttpJsonClient("https://agent.example.com", lambda: "a" * 32, transport=transport)
+    client.discover()
+    with pytest.raises(PermissionError, match="verifier is not configured"):
+        client.send_message("Delegate without trusted approval", bari_task_id="bari-999", approval_id="APPROVAL-123")
+    assert len(transport.requests) == 1
