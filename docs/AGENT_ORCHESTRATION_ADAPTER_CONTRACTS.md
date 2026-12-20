@@ -113,3 +113,26 @@ The local suite now covers:
 - Agent task/result identity, safe workspace-relative paths, symlink rejection, output count/size limits and SHA-256 evidence.
 - Webhook strict schema, 16 KiB cap, authenticated tenant scoping, server-side capability authorization, derived risk and same-ID/different-payload fingerprint conflicts.
 - All eight A2A 1.0 task states, including the non-authorizing local hold for `TASK_STATE_AUTH_REQUIRED`.
+
+
+## 7. Dependency isolation and deployment decision
+
+The current upstream OpenHands SDK release line is not a drop-in dependency for this lab's optional MCP adapter environment:
+
+- The current `openhands-sdk` package metadata requires Python 3.12+ and brings a newer FastMCP/MCP dependency line.
+- This lab's standalone MCP fixture is intentionally pinned to the MCP Python SDK 1.x API (`mcp>=1.12,<2`).
+- Installing both dependency sets into one Python environment can create an incompatible MCP major-version resolution.
+
+**Decision:** run OpenHands Agent Server as a separate process/container with its own locked dependency set. Keep the BARI control plane on its current dependency set and communicate over an authenticated internal HTTP boundary. Do not add the OpenHands SDK to the core lab environment or combine the two MCP extras. Pin the Agent Server, SDK, tools and workspace packages from a compatible upstream release set; record image digest/package lock and API version in the adapter deployment manifest.
+
+The OpenHands Agent Server documentation distinguishes its self-hosted Agent Server API from the OpenHands Cloud app API. The Cloud V1 app-conversation API has a different endpoint/authentication model; do not assume a Cloud API key can be used as a self-hosted session API key.
+
+### OpenHands deployment preflight
+
+- Bind to loopback for same-host use, or a private interface behind TLS/reverse proxy and firewall allowlists for remote use.
+- Configure `OH_SESSION_API_KEYS_0` and `OH_SECRET_KEY`; rotate indexed session keys under a controlled change process.
+- Send `X-Session-API-Key` on Agent Server API calls.
+- Restrict workspace mount to a disposable task-specific directory; do not mount the BARI source tree or host home directory by default.
+- Disable unnecessary tools and browser access; constrain network egress, CPU, memory, process count and execution time at the container/VM layer.
+- Treat returned files and event streams as untrusted; run BARI result validation, static analysis, tests and human approval before staging or promotion.
+- Ensure logs and traces exclude API keys, LLM credentials, prompts and sensitive workspace content.
