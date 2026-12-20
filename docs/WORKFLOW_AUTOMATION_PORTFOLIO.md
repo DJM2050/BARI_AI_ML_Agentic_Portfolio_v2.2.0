@@ -49,7 +49,7 @@ flowchart LR
 | Integration | Implemented locally | Not yet established |
 |---|---|---|
 | OpenHands Agent Server | Standard-library HTTP client, session-key header, HTTPS/loopback boundary, caller-persisted conversation UUID, workspace-root scoping, tool allowlist, explicit create-then-run sequence and scoped approval verification, mocked transport tests | Real pinned Agent Server deployment, container isolation, server-side OpenAPI compatibility and end-to-end execution |
-| n8n | Strict webhook parser, server-derived tenant/capability/risk, request fingerprinting and a version-controlled intake workflow template | HTTP gateway listener, persistent idempotency store, live n8n instance, credentials and execution-history verification |
+| n8n | Strict webhook parser, inactive intake workflow template, SQLite idempotency ledger, local intake service and authenticated WSGI gateway with injected tenant/capability resolver | Live n8n instance, deployed TLS/reverse proxy, production identity resolver, shared multi-host persistence, credentials and execution-history verification |
 | UiPath Orchestrator | HTTPS bearer-token adapter for approved queue-item submission and read-only queue status polling, folder scoping, bounded primitive payloads, redirect refusal and mocked transport tests | Real tenant OAuth, folder permissions, queue configuration, Robot execution and business-process UAT |
 | A2A 1.0 | public Agent Card discovery, HTTP+JSON task submission/polling, A2A-Version header, Bearer/OAuth2/OIDC scheme checks, same-origin enforcement, stable message IDs, delegation through an injected fail-closed BARI approval verifier and mocked tests | Real peer agent, signed Agent Card verification, streaming/push callback, external auth integration and conformance testing |
 
@@ -69,11 +69,11 @@ flowchart LR
 ## Suggested delivery sequence
 
 1. Complete OpenHands Agent Server compatibility tests against a pinned isolated server release.
-2. Expose the local workflow intake service through a private authenticated HTTP gateway, replace local SQLite with managed shared persistence for multi-host use, then import and test the n8n workflow.
+2. Deploy the WSGI intake gateway behind a private TLS reverse proxy with a production identity/token resolver, replace local SQLite with managed shared persistence for multi-host use, then import and test the n8n workflow.
 3. Validate UiPath queue submission in a non-production tenant, including OAuth, unique-reference behavior, folder scoping and Robot exception handling.
 4. Validate A2A 1.0 against a local reference peer, then add Agent Card signature verification, streaming and authenticated push callbacks.
 5. Implement WF-01, WF-03, WF-04 and WF-08 as first reusable workflow packs; select production pilots only after system owners and approval routes are identified.
 
 ## Evidence and integrity
 
-Local mock tests establish request construction, input validation, approval gating, sanitized error handling, durable single-host SQLite idempotency and concurrency-safe intake decisions. They do not establish live vendor interoperability, a production HTTP gateway, production multi-host persistence, production security, business-process performance, operational savings or customer deployment. Maintain a separate validation report for every real tenant integration.
+Local mock tests establish request construction, input validation, approval gating, sanitized error handling, durable single-host SQLite idempotency and concurrency-safe intake decisions. They do not establish live vendor interoperability, deployed gateway availability, production multi-host persistence, production security, business-process performance, operational savings or customer deployment. Maintain a separate validation report for every real tenant integration.
