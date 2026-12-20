@@ -12,12 +12,14 @@ Version-controlled workflow assets and implementation contracts for BARI Technol
 - [WF-04 telecom anomaly triage source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/telecom_anomaly.py)
 - [WF-05 cybersecurity alert triage source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/security_alert_triage.py)
 - [WF-06 digital-health data-quality source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/health_data_quality.py)
+- [WF-07 FinOps review source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/finops_review.py)
+- [WF-08 SDLC assurance source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/sdlc_assurance.py)
 
 ## Status
 
 The n8n workflow is a configurable template, not a live integration. Its target route is implemented by the local WSGI app at `/v1/workflows/intake`; deploy it behind a private TLS reverse proxy and inject a production token-to-principal resolver before connecting n8n. Configure n8n credentials in the target instance. Do not activate the template until shared persistence, tenant policy and the end-to-end approval lifecycle have passed integration tests.
 
-WF-01 through WF-06 have deterministic local implementations and automated tests. UiPath and A2A adapters have local mocked contract tests. No external tenant or peer agent is connected.
+WF-01 through WF-08 have deterministic local implementations and automated tests. WF-07 is a read-only budget/forecast variance review; WF-08 is a release-evidence preflight that never authorizes deployment. UiPath and A2A adapters have local mocked contract tests. No external tenant or peer agent is connected.
 
 ## Workflow design rules
 
