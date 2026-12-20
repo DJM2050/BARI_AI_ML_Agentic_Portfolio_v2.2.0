@@ -4,6 +4,7 @@ Version-controlled workflow assets and implementation contracts for BARI Technol
 
 - [Workflow Automation Portfolio](../docs/WORKFLOW_AUTOMATION_PORTFOLIO.md)
 - [n8n governed task intake template](n8n/bari-governed-task-intake.json)
+- [Authenticated WSGI intake gateway](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/adapters/workflow_gateway.py)
 - [Agent orchestration adapter contracts](../docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md)
 - [WF-01 incident triage source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/incident_triage.py)
 - [WF-02 change governance source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/change_governance.py)
