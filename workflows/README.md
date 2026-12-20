@@ -14,7 +14,7 @@ Version-controlled workflow assets and implementation contracts for BARI Technol
 
 ## Status
 
-The n8n workflow is a configurable template, not a live integration. It expects a separately deployed BARI intake gateway at `BARI_CONTROL_PLANE_URL`, plus n8n credentials configured in the target instance. Do not activate it until the gateway endpoint, authentication, persistent idempotency, tenant policy and approval lifecycle have passed integration tests.
+The n8n workflow is a configurable template, not a live integration. Its target route is implemented by the local WSGI app at `/v1/workflows/intake`; deploy it behind a private TLS reverse proxy and inject a production token-to-principal resolver before connecting n8n. Configure n8n credentials in the target instance. Do not activate the template until shared persistence, tenant policy and the end-to-end approval lifecycle have passed integration tests.
 
 WF-01 through WF-06 have deterministic local implementations and automated tests. UiPath and A2A adapters have local mocked contract tests. No external tenant or peer agent is connected.
 
