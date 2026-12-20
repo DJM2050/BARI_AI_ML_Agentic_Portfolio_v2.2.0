@@ -6,6 +6,7 @@ Version-controlled workflow assets and implementation contracts for BARI Technol
 - [n8n governed task intake template](n8n/bari-governed-task-intake.json)
 - [Agent orchestration adapter contracts](../docs/AGENT_ORCHESTRATION_ADAPTER_CONTRACTS.md)
 - [WF-01 incident triage source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/incident_triage.py)
+- [WF-02 change governance source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/change_governance.py)
 - [WF-03 site readiness source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/site_readiness.py)
 - [WF-04 telecom anomaly triage source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/telecom_anomaly.py)
 
@@ -13,7 +14,7 @@ Version-controlled workflow assets and implementation contracts for BARI Technol
 
 The n8n workflow is a configurable template, not a live integration. It expects a separately deployed BARI intake gateway at `BARI_CONTROL_PLANE_URL`, plus n8n credentials configured in the target instance. Do not activate it until the gateway endpoint, authentication, persistent idempotency, tenant policy and approval lifecycle have passed integration tests.
 
-WF-01, WF-03 and WF-04 have deterministic local implementations and automated tests. UiPath and A2A adapters have local mocked contract tests. No external tenant or peer agent is connected.
+WF-01 through WF-04 have deterministic local implementations and automated tests. UiPath and A2A adapters have local mocked contract tests. No external tenant or peer agent is connected.
 
 ## Workflow design rules
 
