@@ -10,6 +10,7 @@
 | Changelog | CHANGELOG_BRAND.md | Markdown | Brand changes | v1.0 |
 | Corporate solution map | assets/brand/bari-solution-portfolio-map.svg | SVG | Master-brand domain taxonomy | v1.0 |
 | Enterprise AI architecture | assets/brand/bari-enterprise-ai-reference-architecture.svg | SVG | Conceptual reference architecture | v1.0 |
+| Cybersecurity reference architecture | assets/brand/bari-cybersecurity-reference-architecture.svg | SVG | Cybersecurity domain reference architecture | v1.0 |
 | Engineering lifecycle | assets/brand/bari-engineering-lifecycle.svg | SVG | Discover-to-improve delivery model | v1.0 |
 
 
