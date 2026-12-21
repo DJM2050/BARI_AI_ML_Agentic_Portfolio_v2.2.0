@@ -1,7 +1,7 @@
 """Minimal A2A 1.0 HTTP+JSON client with BARI approval gating.
 
-Uses the standard Agent Card well-known URI, HTTP+JSON message:send and task
-lookup. It deliberately does not retry mutating task submissions.
+Uses the standard Agent Card well-known URI, HTTP+JSON message:send, SSE
+message:stream and task lookup. It deliberately does not retry mutating submissions.
 """
 from __future__ import annotations
 
