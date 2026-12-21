@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -16,6 +16,7 @@ from uuid import uuid4
 from .a2a import map_a2a_state
 from .approval import ApprovalVerifier, require_bari_approval
 from .a2a_correlations import TaskCorrelationStore
+from .a2a_stream import A2AStreamError, A2AStreamEvent, iter_sse_data, parse_sse_json_data, parse_stream_response
 
 
 class A2AError(RuntimeError):
@@ -41,6 +42,13 @@ class Transport(Protocol):
         ...
 
 
+class StreamTransport(Protocol):
+    def __call__(
+        self, request: Request, timeout: float
+    ) -> tuple[int, Mapping[str, str], Iterable[bytes | str]]:
+        ...
+
+
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -54,6 +62,18 @@ def _stdlib_transport(request: Request, timeout: float) -> tuple[int, bytes]:
         return exc.code, exc.read(1_000_001)
     except (URLError, TimeoutError, OSError) as exc:
         raise A2ATransportError("A2A transport failed") from exc
+
+
+def _stdlib_stream_transport(
+    request: Request, timeout: float
+) -> tuple[int, Mapping[str, str], Iterable[bytes]]:
+    try:
+        response = build_opener(_NoRedirect()).open(request, timeout=timeout)
+        return response.status, response.headers, response
+    except HTTPError as exc:
+        return exc.code, exc.headers, exc
+    except (URLError, TimeoutError, OSError) as exc:
+        raise A2ATransportError("A2A streaming transport failed") from exc
 
 
 _TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -81,6 +101,7 @@ class A2AHttpJsonClient:
         *,
         timeout_seconds: float = 10.0,
         transport: Transport | None = None,
+        stream_transport: StreamTransport | None = None,
         approval_verifier: ApprovalVerifier | None = None,
         task_correlation_store: TaskCorrelationStore | None = None,
         agent_card_signature_verifier: Callable[[str, dict[str, Any]], bool] | None = None,
@@ -98,6 +119,7 @@ class A2AHttpJsonClient:
         self._token_provider = token_provider
         self.timeout_seconds = timeout_seconds
         self._transport = transport or _stdlib_transport
+        self._stream_transport = stream_transport or _stdlib_stream_transport
         self._approval_verifier = approval_verifier
         if type(require_signed_agent_card) is not bool:
             raise ValueError("require_signed_agent_card must be a boolean")
@@ -295,6 +317,118 @@ class A2AHttpJsonClient:
         if isinstance(direct, dict):
             return {"kind": "message", "message": direct}
         raise A2ATransportError("A2A response contained neither task nor message")
+
+    def stream_message(
+        self,
+        objective: str,
+        *,
+        bari_task_id: str,
+        approval_id: str | None,
+        message_id: str | None = None,
+    ) -> Iterator[A2AStreamEvent]:
+        """Submit an approval-gated task and consume ordered A2A 1.0 SSE events."""
+        if self._agent_card is None or self._interface_url is None:
+            raise RuntimeError("discover and validate the A2A Agent Card before streaming")
+        capabilities = self._agent_card.get("capabilities")
+        if not isinstance(capabilities, dict) or capabilities.get("streaming") is not True:
+            raise A2ATransportError("A2A Agent Card does not advertise streaming capability")
+        if not isinstance(objective, str) or not objective.strip() or len(objective) > 4_000:
+            raise ValueError("objective must contain 1-4000 characters")
+        if not isinstance(bari_task_id, str) or not _TASK_ID.fullmatch(bari_task_id):
+            raise ValueError("bari_task_id is invalid")
+        require_bari_approval(
+            self._approval_verifier,
+            approval_id,
+            action="a2a.send_message",
+            scope=f"{self.origin}:{bari_task_id}",
+        )
+        stable_message_id = str(uuid4()) if message_id is None else message_id
+        if not isinstance(stable_message_id, str) or not _MESSAGE_ID.fullmatch(stable_message_id):
+            raise ValueError("message_id is invalid")
+        message = {
+            "messageId": stable_message_id,
+            "role": "ROLE_USER",
+            "parts": [{"text": objective}],
+            "metadata": {"bari/taskId": bari_task_id},
+        }
+        request = Request(
+            self._interface_url + "/message:stream",
+            data=json.dumps({"message": message}, separators=(",", ":")).encode("utf-8"),
+            headers={
+                "Accept": "text/event-stream",
+                "Content-Type": "application/a2a+json",
+                "A2A-Version": "1.0",
+                "Authorization": f"Bearer {self._token_provider()}",
+            },
+            method="POST",
+        )
+        try:
+            status, headers, lines = self._stream_transport(request, self.timeout_seconds)
+        except A2AError:
+            raise
+        except Exception as exc:
+            raise A2ATransportError("A2A streaming transport failed") from exc
+        close = getattr(lines, "close", None)
+        try:
+            if status in (401, 403):
+                raise A2AAuthenticationError("A2A agent rejected streaming authentication or authorization")
+            if status != 200:
+                raise A2AHTTPError(status)
+            content_type = ""
+            if hasattr(headers, "items"):
+                content_type = next(
+                    (str(value) for key, value in headers.items() if str(key).lower() == "content-type"),
+                    "",
+                )
+            if not content_type.lower().startswith("text/event-stream"):
+                raise A2ATransportError("A2A stream response did not use text/event-stream")
+            remote_task_id: str | None = None
+            first_event = True
+            message_response = False
+            terminal_or_interrupted = False
+            event_count = 0
+            for data in iter_sse_data(lines):
+                event_count += 1
+                payload = parse_sse_json_data(data)
+                event = parse_stream_response(
+                    payload,
+                    bari_task_id=bari_task_id,
+                    expected_remote_task_id=remote_task_id,
+                )
+                if first_event:
+                    if event.kind not in {"task", "message"}:
+                        raise A2AStreamError("A2A stream must begin with a task or message")
+                    first_event = False
+                    if event.kind == "message":
+                        message_response = True
+                    else:
+                        remote_task_id = event.remote_task_id
+                        if remote_task_id is None:
+                            raise A2AStreamError("A2A initial task event omitted its task ID")
+                        if self._task_correlation_store is not None:
+                            try:
+                                self._task_correlation_store.bind(remote_task_id, bari_task_id, self.origin)
+                            except Exception as exc:
+                                raise A2ATransportError("A2A stream task correlation could not be durably recorded") from exc
+                        self._task_correlations[remote_task_id] = bari_task_id
+                else:
+                    if message_response:
+                        raise A2AStreamError("A2A message-only stream cannot contain later task events")
+                    if event.kind not in {"statusUpdate", "artifactUpdate"}:
+                        raise A2AStreamError("A2A stream task events must follow the initial task")
+                yield event
+                if event.terminal or event.requires_local_authorization or event.bari_status == "needs_input":
+                    terminal_or_interrupted = True
+                    break
+            if first_event:
+                raise A2ATransportError("A2A stream ended without an initial task or message")
+            if remote_task_id is not None and not terminal_or_interrupted:
+                raise A2ATransportError("A2A stream closed before a terminal/interrupted state; resume with task polling")
+        except A2AStreamError as exc:
+            raise A2ATransportError("A2A stream event validation failed") from exc
+        finally:
+            if callable(close):
+                close()
 
     def get_task(self, task_id: str, *, expected_bari_task_id: str | None = None) -> dict[str, Any]:
         if self._interface_url is None:
