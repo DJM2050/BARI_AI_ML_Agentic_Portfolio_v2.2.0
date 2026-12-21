@@ -164,9 +164,15 @@ def parse_stream_response(
             mapped = map_a2a_state(status["state"])
         except ValueError as exc:
             raise A2AStreamError("A2A statusUpdate contains an unsupported task state") from exc
+        final = value.get("final", False)
+        if type(final) is not bool:
+            raise A2AStreamError("A2A statusUpdate final flag must be a boolean")
+        interrupted = mapped.requires_local_authorization or mapped.bari_status == "needs_input"
+        if final and not mapped.terminal and not interrupted:
+            raise A2AStreamError("A2A final statusUpdate must be terminal or interrupted")
         return A2AStreamEvent(
             kind, remote_id, bari_task_id, mapped.bari_status,
-            mapped.terminal, mapped.requires_local_authorization, value,
+            mapped.terminal or final, mapped.requires_local_authorization, value,
         )
     artifact = value.get("artifact")
     if not isinstance(artifact, dict):
