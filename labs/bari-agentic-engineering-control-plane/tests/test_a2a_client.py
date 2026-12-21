@@ -409,3 +409,15 @@ def test_agent_card_verifier_requires_literal_true_not_truthy_value():
     )
     with pytest.raises(A2ATransportError, match="not trusted"):
         client.discover()
+
+
+def test_agent_card_rejects_explicit_null_signatures_field():
+    value = card()
+    value["signatures"] = None
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=FakeTransport([(200, value)]),
+        agent_card_signature_verifier=lambda _origin, _card: True,
+    )
+    with pytest.raises(A2ATransportError, match="invalid JWS shape"):
+        client.discover()
