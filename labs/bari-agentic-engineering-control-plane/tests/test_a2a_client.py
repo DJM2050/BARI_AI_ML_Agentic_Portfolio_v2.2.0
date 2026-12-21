@@ -328,8 +328,8 @@ def signed_card():
 def test_signed_agent_card_requires_and_uses_trusted_verifier():
     transport = FakeTransport([(200, signed_card())])
     verified_cards = []
-    def verify_card(value):
-        verified_cards.append(value)
+    def verify_card(origin, value):
+        verified_cards.append((origin, value))
         return True
     client = A2AHttpJsonClient(
         "https://agent.example.com", lambda: "a" * 32,
@@ -338,7 +338,8 @@ def test_signed_agent_card_requires_and_uses_trusted_verifier():
     )
     client.discover()
     assert client.agent_card_signature_status == "verified"
-    assert verified_cards[0]["name"] == "Example Agent"
+    assert verified_cards[0][0] == "https://agent.example.com"
+    assert verified_cards[0][1]["name"] == "Example Agent"
 
 
 def test_signed_agent_card_fails_closed_without_verifier():
@@ -352,14 +353,14 @@ def test_signed_agent_card_fails_closed_when_verifier_rejects_signature():
     client = A2AHttpJsonClient(
         "https://agent.example.com", lambda: "a" * 32,
         transport=FakeTransport([(200, signed_card())]),
-        agent_card_signature_verifier=lambda _card: False,
+        agent_card_signature_verifier=lambda _origin, _card: False,
     )
     with pytest.raises(A2ATransportError, match="not trusted"):
         client.discover()
 
 
 def test_signed_agent_card_verifier_exception_fails_closed():
-    def broken(_card):
+    def broken(_origin, _card):
         raise RuntimeError("private key resolver detail")
     client = A2AHttpJsonClient(
         "https://agent.example.com", lambda: "a" * 32,
@@ -386,7 +387,7 @@ def test_agent_card_rejects_malformed_signature_shape():
     client = A2AHttpJsonClient(
         "https://agent.example.com", lambda: "a" * 32,
         transport=FakeTransport([(200, value)]),
-        agent_card_signature_verifier=lambda _card: True,
+        agent_card_signature_verifier=lambda _origin, _card: True,
     )
     with pytest.raises(A2ATransportError, match="invalid JWS shape"):
         client.discover()
@@ -404,7 +405,7 @@ def test_agent_card_verifier_requires_literal_true_not_truthy_value():
     client = A2AHttpJsonClient(
         "https://agent.example.com", lambda: "a" * 32,
         transport=FakeTransport([(200, signed_card())]),
-        agent_card_signature_verifier=lambda _card: 1,
+        agent_card_signature_verifier=lambda _origin, _card: 1,
     )
     with pytest.raises(A2ATransportError, match="not trusted"):
         client.discover()
