@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+from typing import Any, Callable
 from urllib.parse import urlsplit
 
 
@@ -101,4 +102,67 @@ def assess_a2a_delegation(request: A2ADelegationRequest) -> A2ADelegationAssessm
         data_owner_review_required=request.data_classification == "internal",
         human_review_required=True,
         delegation_authorized=False,
+    )
+
+
+@dataclass(frozen=True)
+class A2ADelegationExecution:
+    assessment: A2ADelegationAssessment
+    remote_task_id: str
+    remote_state: str
+    bari_task_id: str
+
+
+DataOwnerReviewVerifier = Callable[[str, str, str], bool]
+
+
+def execute_approved_a2a_delegation(
+    client: Any,
+    request: A2ADelegationRequest,
+    *,
+    approval_id: str,
+    data_owner_review_verifier: DataOwnerReviewVerifier | None = None,
+) -> A2ADelegationExecution:
+    """Run preflight and then call the separately approval-gated A2A client.
+
+    The client remains responsible for BARI approval verification. Internal
+    data additionally requires an external data-owner review verifier.
+    """
+    assessment = assess_a2a_delegation(request)
+    if assessment.status != "eligible_for_approval_review":
+        raise PermissionError("A2A delegation is blocked by the data-sharing policy")
+    if getattr(client, "origin", None) != assessment.agent_origin:
+        raise PermissionError("A2A client origin does not match the assessed peer origin")
+    if assessment.data_owner_review_required:
+        if data_owner_review_verifier is None:
+            raise PermissionError("internal data requires verified data-owner review")
+        try:
+            approved = data_owner_review_verifier(
+                request.request_id, request.task_id, assessment.agent_origin
+            )
+        except Exception as exc:
+            raise PermissionError("data-owner review verification failed; delegation denied") from exc
+        if approved is not True:
+            raise PermissionError("data-owner review is absent or not scoped to this delegation")
+    send = getattr(client, "send_message", None)
+    if not callable(send):
+        raise ValueError("client must expose send_message")
+    result = send(
+        request.objective,
+        bari_task_id=request.task_id,
+        approval_id=approval_id,
+    )
+    if not isinstance(result, dict) or result.get("bari_task_id") != request.task_id:
+        raise RuntimeError("A2A client response did not preserve the BARI task correlation")
+    task = result.get("task")
+    if not isinstance(task, dict) or not isinstance(task.get("id"), str):
+        raise RuntimeError("A2A client response omitted the remote task identity")
+    status = task.get("status")
+    if not isinstance(status, dict) or not isinstance(status.get("state"), str):
+        raise RuntimeError("A2A client response omitted the remote task state")
+    return A2ADelegationExecution(
+        assessment=assessment,
+        remote_task_id=task["id"],
+        remote_state=status["state"],
+        bari_task_id=request.task_id,
     )
