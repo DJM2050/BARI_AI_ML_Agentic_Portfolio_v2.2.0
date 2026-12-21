@@ -22,6 +22,15 @@ _CAPABILITY_RISK = {
 }
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 @dataclass(frozen=True)
 class WebhookTask:
     request_id: str
@@ -52,9 +61,9 @@ def parse_webhook_request(
     if not isinstance(raw, bytes) or len(raw) > 16_384:
         raise ValueError("webhook body must be bytes/text and no larger than 16 KiB")
     try:
-        data = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("webhook body must be valid UTF-8 JSON") from exc
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("webhook body must be valid strict UTF-8 JSON without duplicate keys") from exc
     expected = {"schema_version", "request_id", "task_id", "objective", "constraints", "requested_capabilities"}
     if not isinstance(data, dict) or set(data) != expected:
         raise ValueError("webhook payload has missing or unsupported fields")
