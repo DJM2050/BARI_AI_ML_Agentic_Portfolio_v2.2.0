@@ -4,6 +4,7 @@ from bari_agentic_lab.workflows.a2a_delegation import (
     A2ADelegationRequest,
     assess_a2a_delegation,
     execute_approved_a2a_delegation,
+    stream_approved_a2a_delegation,
 )
 
 
@@ -249,4 +250,67 @@ def test_wf13_data_policy_verifier_false_or_outage_fails_closed():
             client, request(), approval_id="APPROVAL-123",
             data_policy_verifier=broken,
         )
+    assert client.calls == []
+
+
+class FakeStreamingA2AClient(FakeA2AClient):
+    def stream_message(self, message, *, bari_task_id, approval_id):
+        self.calls.append(("stream", message, bari_task_id, approval_id))
+        from bari_agentic_lab.adapters.a2a_stream import A2AStreamEvent
+        return iter([
+            A2AStreamEvent(
+                "task", "remote-stream-001", bari_task_id,
+                "running", False, False,
+                {"id": "remote-stream-001"},
+            )
+        ])
+
+
+def test_wf13_stream_dispatch_requires_policy_and_bari_approval():
+    client = FakeStreamingA2AClient()
+    events = list(stream_approved_a2a_delegation(
+        client, request(), approval_id="APPROVAL-123",
+        data_policy_verifier=lambda *_args: True,
+    ))
+    assert len(events) == 1
+    assert events[0].remote_task_id == "remote-stream-001"
+    assert client.calls == [(
+        "stream",
+        "Review a bounded infrastructure evidence package",
+        "TASK-001",
+        "APPROVAL-123",
+    )]
+
+
+def test_wf13_stream_dispatch_blocks_sensitive_data_before_peer_call():
+    client = FakeStreamingA2AClient()
+    with pytest.raises(PermissionError, match="data-sharing policy"):
+        list(stream_approved_a2a_delegation(
+            client, request(data_classification="restricted"),
+            approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: True,
+        ))
+    assert client.calls == []
+
+
+def test_wf13_stream_dispatch_requires_data_owner_review_for_internal_data():
+    client = FakeStreamingA2AClient()
+    with pytest.raises(PermissionError, match="data-owner review"):
+        list(stream_approved_a2a_delegation(
+            client, request(data_classification="internal"),
+            approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: True,
+        ))
+    assert client.calls == []
+
+
+def test_wf13_stream_dispatch_denies_data_policy_verifier_outage():
+    client = FakeStreamingA2AClient()
+    def broken(*_args):
+        raise RuntimeError("sensitive DLP service error")
+    with pytest.raises(PermissionError, match="verification failed"):
+        list(stream_approved_a2a_delegation(
+            client, request(), approval_id="APPROVAL-123",
+            data_policy_verifier=broken,
+        ))
     assert client.calls == []
