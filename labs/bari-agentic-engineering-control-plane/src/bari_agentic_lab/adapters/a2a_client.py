@@ -60,6 +60,19 @@ _TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _MESSAGE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
+def _reject_nonfinite_json_number(value: str) -> None:
+    raise ValueError(f"non-finite JSON number is not permitted: {value}")
+
+
 class A2AHttpJsonClient:
     def __init__(
         self,
@@ -135,9 +148,13 @@ class A2AHttpJsonClient:
         if status < 200 or status >= 300:
             raise A2AHTTPError(status)
         try:
-            data = json.loads(raw.decode("utf-8")) if raw else {}
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise A2ATransportError("A2A agent returned invalid JSON") from exc
+            data = json.loads(
+                raw.decode("utf-8"),
+                object_pairs_hook=_reject_duplicate_json_keys,
+                parse_constant=_reject_nonfinite_json_number,
+            ) if raw else {}
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise A2ATransportError("A2A agent returned invalid strict JSON") from exc
         if not isinstance(data, dict):
             raise A2ATransportError("A2A agent returned an unexpected response shape")
         return data
