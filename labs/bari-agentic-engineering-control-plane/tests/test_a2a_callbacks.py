@@ -1,7 +1,7 @@
 import json
 import pytest
 from bari_agentic_lab.adapters.a2a_callbacks import (
-    CallbackVerificationError, callback_signature, verify_bari_a2a_callback,
+    CallbackVerificationError, SQLiteCallbackReplayStore, callback_signature, verify_bari_a2a_callback,
 )
 
 SECRET = b"s" * 32
@@ -83,3 +83,19 @@ def test_callback_auth_required_never_grants_local_authorization():
     result = verify(envelope(state="TASK_STATE_AUTH_REQUIRED"))
     assert result.requires_local_authorization is True
     assert result.bari_status == "blocked_pending_approval"
+
+def test_sqlite_replay_store_persists_claims_across_instances(tmp_path):
+    database = str(tmp_path / "callback-replays.sqlite3")
+    first = SQLiteCallbackReplayStore(database)
+    second = SQLiteCallbackReplayStore(database)
+    assert first.claim("evt-persistent", NOW + 300) is True
+    assert second.claim("evt-persistent", NOW + 300) is False
+
+def test_sqlite_replay_store_rejects_memory_database():
+    with pytest.raises(ValueError, match="persistent"):
+        SQLiteCallbackReplayStore(":memory:")
+
+def test_sqlite_replay_store_rejects_invalid_event_id(tmp_path):
+    store = SQLiteCallbackReplayStore(str(tmp_path / "callback-replays.sqlite3"))
+    with pytest.raises(ValueError, match="event_id"):
+        store.claim("bad event id", NOW + 300)
