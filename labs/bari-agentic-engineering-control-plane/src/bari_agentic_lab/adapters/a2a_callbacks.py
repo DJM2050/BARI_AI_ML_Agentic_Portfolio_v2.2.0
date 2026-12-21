@@ -110,7 +110,7 @@ def verify_bari_a2a_callback(
     try:
         payload: Any = json.loads(raw_body.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys)
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-        raise CallbackVerificationError("callback body is not valid UTF-8 JSON") from exc
+        raise CallbackVerificationError("callback body is not valid strict UTF-8 JSON") from exc
     if not isinstance(payload, dict):
         raise CallbackVerificationError("callback envelope must be an object")
     required = {"schema_version", "event_id", "task_id", "bari_task_id", "state"}
