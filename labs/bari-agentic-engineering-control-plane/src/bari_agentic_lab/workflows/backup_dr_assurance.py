@@ -56,7 +56,7 @@ def assess_backup_dr(record: BackupDRRecord) -> BackupDRAssessment:
         "restore_test_max_age_days", "observed_restore_duration_hours", "rto_target_hours",
     ):
         _bounded_number(name, getattr(record, name), allow_zero=name not in {"rpo_target_hours", "rto_target_hours"})
-    if record.backup_integrity not in _INTEGRITY_STATES:
+    if not isinstance(record.backup_integrity, str) or record.backup_integrity not in _INTEGRITY_STATES:
         raise ValueError("backup_integrity must be verified, failed or unknown")
     for name in ("encryption_enabled", "immutable_copy_enabled", "offsite_copy_enabled"):
         if type(getattr(record, name)) is not bool:
