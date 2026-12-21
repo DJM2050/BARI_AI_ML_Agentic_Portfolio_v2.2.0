@@ -114,3 +114,18 @@ def test_push_authorization_required_state_remains_local_hold(tmp_path):
     result = verify(body, store=str(tmp_path / "replay.sqlite3"))
     assert result.event.requires_local_authorization is True
     assert result.event.bari_status == "blocked_pending_approval"
+
+
+def test_push_rejects_non_ascii_authorization_header(tmp_path):
+    with pytest.raises(A2APushVerificationError, match="missing or malformed"):
+        verify(store=str(tmp_path / "replay.sqlite3"), authorization="Bearer " + "é" * 40)
+
+
+def test_push_rejects_non_ascii_configured_bearer_secret(tmp_path):
+    with pytest.raises(A2APushVerificationError, match="securely"):
+        verify_a2a_push_notification(
+            task_event(), authorization_header="Bearer " + TOKEN,
+            content_type="application/a2a+json", expected_bearer_token="é" * 40,
+            replay_store=SQLiteCallbackReplayStore(str(tmp_path / "replay.sqlite3")),
+            expected_remote_task_id="remote-001", expected_bari_task_id="bari-001",
+        )
