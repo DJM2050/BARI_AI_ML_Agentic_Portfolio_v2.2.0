@@ -31,6 +31,7 @@ _WORKFLOWS = (
     WorkflowDefinition("WF-10", "UiPath queue lifecycle assessment", "enterprise_automation", "bari_agentic_lab.workflows.uipath_lifecycle", "Classify queue item state after remote identity/reference checks.", "Read-only polling; no retry, Robot mutation or output exposure."),
     WorkflowDefinition("WF-11", "Backup and DR assurance", "infrastructure", "bari_agentic_lab.workflows.backup_dr_assurance", "Compare backup and restore evidence with RPO/RTO and resilience controls.", "Metadata-only; never initiates backup, restore or failover."),
     WorkflowDefinition("WF-12", "Identity and access request governance", "identity_access", "bari_agentic_lab.workflows.access_request_governance", "Check access role policy and independent approval-evidence completeness.", "Ticket-readiness only; identity verification and IAM provisioning remain external."),
+    WorkflowDefinition("WF-13", "A2A specialist-agent delegation preflight", "agent_interoperability", "bari_agentic_lab.workflows.a2a_delegation", "Check remote data-sharing classification, task capability scope and evidence requirements.", "Preflight only; no peer discovery, task transmission or delegation authorization."),
 )
 
 
