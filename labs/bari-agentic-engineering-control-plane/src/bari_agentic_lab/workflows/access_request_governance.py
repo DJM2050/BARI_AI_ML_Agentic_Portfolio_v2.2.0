@@ -1,6 +1,6 @@
 """WF-12: identity and access request governance preflight.
 
-This workflow evaluates request metadata and approval evidence only. It does
+This workflow evaluates request metadata and approval-evidence shape only. It does
 not provision, modify or revoke identities, credentials, groups or privileges.
 """
 from __future__ import annotations
@@ -45,6 +45,7 @@ class AccessRequestAssessment:
     rejection_roles: tuple[str, ...]
     human_review_required: bool
     provisioning_authorized: bool = False
+    enterprise_identity_verification_required: bool = True
 
 
 def assess_access_request(request: AccessRequest) -> AccessRequestAssessment:
@@ -112,4 +113,5 @@ def assess_access_request(request: AccessRequest) -> AccessRequestAssessment:
         rejection_roles=tuple(sorted(rejected)),
         human_review_required=True,
         provisioning_authorized=False,
+        enterprise_identity_verification_required=True,
     )
