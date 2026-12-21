@@ -114,6 +114,8 @@ The local suite now covers:
 - Webhook strict schema, 16 KiB cap, authenticated tenant scoping, server-side capability authorization, derived risk and same-ID/different-payload fingerprint conflicts.
 - All eight A2A 1.0 task states, including the non-authorizing local hold for `TASK_STATE_AUTH_REQUIRED`.
 - Cross-adapter approval conformance: OpenHands, UiPath and A2A must request distinct action/resource-scoped BARI approvals, must not forward approval references to vendors, and must fail closed before external mutation when the verifier is absent.
+- Cross-platform acceptance matrix: durable workflow-intake replay, write-request approval hold across restart, all eight A2A task states, authenticated A2A callback replay rejection, and read-only UiPath queue lifecycle classification.
+- Approval expiry/revocation and approval-verifier outage are tested as deny-before-mutation conditions across OpenHands, UiPath and A2A.
 
 
 ## 7. Dependency isolation and deployment decision
