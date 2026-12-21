@@ -139,3 +139,44 @@ def test_push_replay_identity_ignores_json_whitespace_and_key_order(tmp_path):
     verify(first, store=database)
     with pytest.raises(A2APushVerificationError, match="already processed"):
         verify(reordered, store=database)
+
+
+def test_push_accepts_message_only_when_task_id_is_explicit(tmp_path):
+    body = json.dumps({
+        "message": {"messageId": "msg-1", "taskId": "remote-001", "role": "agent", "parts": []}
+    }).encode()
+    result = verify(body, store=str(tmp_path / "replay.sqlite3"))
+    assert result.event.kind == "message"
+    assert result.event.remote_task_id == "remote-001"
+
+
+def test_push_accepts_correlated_status_update(tmp_path):
+    body = json.dumps({
+        "statusUpdate": {
+            "taskId": "remote-001",
+            "status": {"state": "TASK_STATE_COMPLETED"},
+            "final": True,
+        }
+    }).encode()
+    result = verify(body, store=str(tmp_path / "replay.sqlite3"))
+    assert result.event.kind == "statusUpdate"
+    assert result.event.terminal is True
+    assert result.event.bari_status == "completed"
+
+
+def test_push_accepts_correlated_artifact_update(tmp_path):
+    body = json.dumps({
+        "artifactUpdate": {
+            "taskId": "remote-001",
+            "artifact": {"artifactId": "artifact-1", "parts": []},
+        }
+    }).encode()
+    result = verify(body, store=str(tmp_path / "replay.sqlite3"))
+    assert result.event.kind == "artifactUpdate"
+    assert result.event.remote_task_id == "remote-001"
+
+
+def test_push_rejects_message_without_explicit_task_binding(tmp_path):
+    body = json.dumps({"message": {"messageId": "msg-1", "role": "agent", "parts": []}}).encode()
+    with pytest.raises(A2APushVerificationError, match="message cannot be bound"):
+        verify(body, store=str(tmp_path / "replay.sqlite3"))
