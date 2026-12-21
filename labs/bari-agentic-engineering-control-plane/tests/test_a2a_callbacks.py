@@ -99,3 +99,9 @@ def test_sqlite_replay_store_rejects_invalid_event_id(tmp_path):
     store = SQLiteCallbackReplayStore(str(tmp_path / "callback-replays.sqlite3"))
     with pytest.raises(ValueError, match="event_id"):
         store.claim("bad event id", NOW + 300)
+
+def test_callback_rejects_duplicate_json_keys():
+    body = (b'{"schema_version":"1.0","event_id":"evt-001","event_id":"evt-evil",'
+            b'"task_id":"remote-001","bari_task_id":"bari-001","state":"TASK_STATE_WORKING"}')
+    with pytest.raises(CallbackVerificationError, match="strict"):
+        verify(body)
