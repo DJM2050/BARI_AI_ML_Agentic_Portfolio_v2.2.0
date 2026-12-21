@@ -87,3 +87,24 @@ def test_idempotency_survives_service_recreation(tmp_path):
     assert first.idempotency.disposition == "created"
     assert replay.idempotency.disposition == "replay"
     assert replay.idempotency.response == first.idempotency.response
+
+def test_same_request_id_isolated_between_authenticated_tenants(tmp_path):
+    service = WorkflowIntakeService(tmp_path / "tenant-isolation.sqlite")
+    body = request_payload(["read_workspace"])
+    first = service.accept(body, authenticated_tenant="tenant-a", authorized_capabilities={"read_workspace"})
+    second = service.accept(body, authenticated_tenant="tenant-b", authorized_capabilities={"read_workspace"})
+    replay = service.accept(body, authenticated_tenant="tenant-a", authorized_capabilities={"read_workspace"})
+    assert first.idempotency.disposition == "created"
+    assert second.idempotency.disposition == "created"
+    assert replay.idempotency.disposition == "replay"
+
+
+def test_workflow_intake_rejects_duplicate_json_keys(tmp_path):
+    service = WorkflowIntakeService(tmp_path / "strict-json.sqlite")
+    body = (
+        b'{"schema_version":"1.0","request_id":"safe-id","request_id":"attacker-id",'
+        b'"task_id":"task-1","objective":"Review safely","constraints":[],'
+        b'"requested_capabilities":["read_workspace"]}'
+    )
+    with pytest.raises(ValueError, match="duplicate keys"):
+        service.accept(body, authenticated_tenant="tenant-a", authorized_capabilities={"read_workspace"})
