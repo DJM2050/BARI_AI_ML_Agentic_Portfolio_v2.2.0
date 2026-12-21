@@ -129,3 +129,13 @@ def test_push_rejects_non_ascii_configured_bearer_secret(tmp_path):
             replay_store=SQLiteCallbackReplayStore(str(tmp_path / "replay.sqlite3")),
             expected_remote_task_id="remote-001", expected_bari_task_id="bari-001",
         )
+
+
+def test_push_replay_identity_ignores_json_whitespace_and_key_order(tmp_path):
+    database = str(tmp_path / "replay.sqlite3")
+    first = task_event()
+    reordered = (b'{ "task" : { "metadata" : { "bari/taskId" : "bari-001" }, '
+                 b'"status" : { "state" : "TASK_STATE_WORKING" }, "id" : "remote-001" } }')
+    verify(first, store=database)
+    with pytest.raises(A2APushVerificationError, match="already processed"):
+        verify(reordered, store=database)
