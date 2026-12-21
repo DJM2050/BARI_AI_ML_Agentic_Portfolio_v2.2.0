@@ -9,7 +9,7 @@ from bari_agentic_lab.adapters.a2a_client import (
     A2AHttpJsonClient,
     A2ATransportError,
 )
-from bari_agentic_lab.adapters.a2a_correlations import SQLiteTaskCorrelationStore, TaskCorrelationConflict
+from bari_agentic_lab.adapters.a2a_correlations import SQLiteTaskCorrelationStore
 
 
 def card(url="https://agent.example.com/a2a"):
