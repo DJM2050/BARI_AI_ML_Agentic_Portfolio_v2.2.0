@@ -101,6 +101,8 @@ def test_wf13_governed_dispatch_runs_preflight_then_approval_gated_client():
     )
     assert result.remote_task_id == "remote-task-001"
     assert result.remote_state == "TASK_STATE_SUBMITTED"
+    assert result.bari_status == "submitted"
+    assert result.terminal is False
     assert result.bari_task_id == "TASK-001"
     assert result.assessment.delegation_authorized is False
     assert client.calls == [(
@@ -172,4 +174,25 @@ def test_wf13_rejects_remote_response_with_wrong_bari_correlation():
     with pytest.raises(RuntimeError, match="correlation"):
         execute_approved_a2a_delegation(
             MismatchedClient(), request(), approval_id="APPROVAL-123",
+        )
+
+
+@pytest.mark.parametrize(
+    "task_id,state",
+    [
+        ("bad task id", "TASK_STATE_SUBMITTED"),
+        ("remote-task-002", "TASK_STATE_UNKNOWN"),
+    ],
+)
+def test_wf13_rejects_invalid_remote_task_identity_or_state(task_id, state):
+    class InvalidRemoteClient(FakeA2AClient):
+        def send_message(self, message, *, bari_task_id, approval_id):
+            return {
+                "kind": "task",
+                "bari_task_id": bari_task_id,
+                "task": {"id": task_id, "status": {"state": state}},
+            }
+    with pytest.raises(RuntimeError):
+        execute_approved_a2a_delegation(
+            InvalidRemoteClient(), request(), approval_id="APPROVAL-123",
         )
