@@ -76,7 +76,7 @@
         "respondWith": "json",
         "responseBody": "={{$json}}",
         "options": {
-          "responseCode": 202
+          "responseCode": "={{$json.idempotency_disposition === 'replay' ? 200 : 202}}"
         }
       },
       "id": "bari-response-001",
