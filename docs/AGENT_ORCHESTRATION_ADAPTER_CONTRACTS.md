@@ -113,6 +113,7 @@ The local suite now covers:
 - Agent task/result identity, safe workspace-relative paths, symlink rejection, output count/size limits and SHA-256 evidence.
 - Webhook strict schema, 16 KiB cap, authenticated tenant scoping, server-side capability authorization, derived risk and same-ID/different-payload fingerprint conflicts.
 - All eight A2A 1.0 task states, including the non-authorizing local hold for `TASK_STATE_AUTH_REQUIRED`.
+- Cross-adapter approval conformance: OpenHands, UiPath and A2A must request distinct action/resource-scoped BARI approvals, must not forward approval references to vendors, and must fail closed before external mutation when the verifier is absent.
 
 
 ## 7. Dependency isolation and deployment decision
