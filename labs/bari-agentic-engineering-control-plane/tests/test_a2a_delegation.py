@@ -3,6 +3,7 @@ import pytest
 from bari_agentic_lab.workflows.a2a_delegation import (
     A2ADelegationRequest,
     assess_a2a_delegation,
+    execute_approved_a2a_delegation,
 )
 
 
@@ -74,3 +75,101 @@ def test_wf13_write_capability_requires_bari_approval_and_is_not_authorized():
 def test_wf13_rejects_unsafe_or_ambiguous_delegation_requests(changes):
     with pytest.raises(ValueError):
         assess_a2a_delegation(request(**changes))
+
+
+class FakeA2AClient:
+    def __init__(self, origin="https://specialist.example.com"):
+        self.origin = origin
+        self.calls = []
+
+    def send_message(self, message, *, bari_task_id, approval_id):
+        self.calls.append((message, bari_task_id, approval_id))
+        return {
+            "kind": "task",
+            "bari_task_id": bari_task_id,
+            "task": {
+                "id": "remote-task-001",
+                "status": {"state": "TASK_STATE_SUBMITTED"},
+            },
+        }
+
+
+def test_wf13_governed_dispatch_runs_preflight_then_approval_gated_client():
+    client = FakeA2AClient()
+    result = execute_approved_a2a_delegation(
+        client, request(), approval_id="APPROVAL-123",
+    )
+    assert result.remote_task_id == "remote-task-001"
+    assert result.remote_state == "TASK_STATE_SUBMITTED"
+    assert result.bari_task_id == "TASK-001"
+    assert result.assessment.delegation_authorized is False
+    assert client.calls == [(
+        "Review a bounded infrastructure evidence package",
+        "TASK-001",
+        "APPROVAL-123",
+    )]
+
+
+def test_wf13_blocked_data_never_reaches_a2a_client():
+    client = FakeA2AClient()
+    with pytest.raises(PermissionError, match="data-sharing policy"):
+        execute_approved_a2a_delegation(
+            client, request(data_classification="confidential"),
+            approval_id="APPROVAL-123",
+        )
+    assert client.calls == []
+
+
+def test_wf13_internal_data_requires_verified_data_owner_review():
+    client = FakeA2AClient()
+    with pytest.raises(PermissionError, match="data-owner review"):
+        execute_approved_a2a_delegation(
+            client, request(data_classification="internal"),
+            approval_id="APPROVAL-123",
+        )
+    assert client.calls == []
+
+
+def test_wf13_internal_data_owner_review_must_be_exact_and_true():
+    client = FakeA2AClient()
+    calls = []
+    def verifier(request_id, task_id, origin):
+        calls.append((request_id, task_id, origin))
+        return True
+    result = execute_approved_a2a_delegation(
+        client, request(data_classification="internal"),
+        approval_id="APPROVAL-123",
+        data_owner_review_verifier=verifier,
+    )
+    assert result.bari_task_id == "TASK-001"
+    assert calls == [("DELEG-001", "TASK-001", "https://specialist.example.com")]
+
+
+def test_wf13_data_owner_review_outage_fails_closed():
+    client = FakeA2AClient()
+    def broken(*_args):
+        raise RuntimeError("private reviewer service detail")
+    with pytest.raises(PermissionError, match="verification failed"):
+        execute_approved_a2a_delegation(
+            client, request(data_classification="internal"),
+            approval_id="APPROVAL-123",
+            data_owner_review_verifier=broken,
+        )
+    assert client.calls == []
+
+
+def test_wf13_client_origin_must_match_preflight_peer():
+    client = FakeA2AClient("https://untrusted.example.com")
+    with pytest.raises(PermissionError, match="origin"):
+        execute_approved_a2a_delegation(client, request(), approval_id="APPROVAL-123")
+    assert client.calls == []
+
+
+def test_wf13_rejects_remote_response_with_wrong_bari_correlation():
+    class MismatchedClient(FakeA2AClient):
+        def send_message(self, message, *, bari_task_id, approval_id):
+            return {"bari_task_id": "another-task", "task": {"id": "remote-1", "status": {"state": "TASK_STATE_SUBMITTED"}}}
+    with pytest.raises(RuntimeError, match="correlation"):
+        execute_approved_a2a_delegation(
+            MismatchedClient(), request(), approval_id="APPROVAL-123",
+        )
