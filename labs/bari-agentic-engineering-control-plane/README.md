@@ -219,7 +219,7 @@ See [Agent Orchestration Adapter Contracts](../../docs/AGENT_ORCHESTRATION_ADAPT
 | OpenHands | HTTP client and mocked tests | No live Agent Server, sandbox or external execution |
 | n8n | Strict parser, inactive workflow template, SQLite idempotency ledger, local intake service and WSGI gateway | No deployed TLS gateway, production identity resolver, shared multi-host database or live n8n instance |
 | UiPath | Approved queue submission, read-only status client, WF-10 lifecycle assessment and mocked tests | No tenant OAuth, queue or Robot execution; no automatic retries or remote output exposure |
-| A2A 1.0 | HTTP+JSON client, injected Agent Card JWS verifier contract, WF-13 data-sharing preflight and guarded dispatch, durable SQLite task correlation, BARI-specific HMAC callback verifier/replay ledger and mocked tests | No live peer or trusted DLP/identity verifier, no production JWS verifier/key store, no streaming or protocol conformance claim; SQLite is single-host only |
+| A2A 1.0 | HTTP+JSON client, injected Agent Card JWS verifier contract, WF-13 data-sharing preflight and guarded dispatch, bounded A2A 1.0 SSE task streaming, durable SQLite task correlation, BARI-specific HMAC callback verifier/replay ledger and mocked tests | No live peer or trusted DLP/identity verifier, no production JWS verifier/key store, no live peer or protocol conformance claim; SQLite is single-host only |
 | MCP | Optional read-only local fixture server | No external client interoperability claim |
 
 
