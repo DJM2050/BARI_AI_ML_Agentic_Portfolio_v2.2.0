@@ -67,6 +67,15 @@ class VerifiedA2ACallback:
     terminal: bool
     requires_local_authorization: bool
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 def callback_signature(secret: bytes, timestamp: str, raw_body: bytes) -> str:
     """BARI extension signature: HMAC-SHA256(secret, timestamp + '.' + raw body)."""
     if not isinstance(secret, bytes) or len(secret) < 32:
@@ -99,8 +108,8 @@ def verify_bari_a2a_callback(
     if not hmac.compare_digest(expected_signature, signature_header):
         raise CallbackVerificationError("callback signature verification failed")
     try:
-        payload: Any = json.loads(raw_body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        payload: Any = json.loads(raw_body.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise CallbackVerificationError("callback body is not valid UTF-8 JSON") from exc
     if not isinstance(payload, dict):
         raise CallbackVerificationError("callback envelope must be an object")
