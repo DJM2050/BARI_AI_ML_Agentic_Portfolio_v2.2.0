@@ -151,3 +151,114 @@ def test_all_external_mutation_adapters_fail_closed_without_verifier():
 
     assert denied_calls == []
     assert len(a2a_transport.requests) == 1
+
+
+def test_expired_or_revoked_approval_denies_all_three_adapters_before_mutation():
+    def expired_verifier(_approval_id, _action, _scope):
+        return False
+
+    denied_calls = []
+    def unused_transport(request, timeout):
+        denied_calls.append(request)
+        raise AssertionError("expired approval must block before transport")
+
+    conversation_id = "12345678-abcd-4abc-8def-1234567890ab"
+    openhands = OpenHandsAgentServerClient(
+        OpenHandsConfig("http://127.0.0.1:8000", "s" * 32, "/srv/bari/workspaces"),
+        unused_transport,
+        approval_verifier=expired_verifier,
+    )
+    try:
+        openhands.start_conversation(
+            task_id="task-expired", conversation_id=conversation_id,
+            objective="Bounded objective", workspace_relative="task-expired",
+            agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
+            approval_id="APPROVAL-EXPIRED",
+        )
+        raise AssertionError("expired OpenHands approval must be denied")
+    except PermissionError:
+        pass
+
+    uipath = UiPathOrchestratorClient(
+        UiPathConfig("https://tenant.example.com", "12345"),
+        lambda: "u" * 32, unused_transport,
+        approval_verifier=expired_verifier,
+    )
+    try:
+        uipath.add_queue_item(
+            queue_name="FinanceQueue", reference="expired-ref",
+            specific_content={}, approval_id="APPROVAL-EXPIRED",
+        )
+        raise AssertionError("expired UiPath approval must be denied")
+    except PermissionError:
+        pass
+
+    a2a_transport = FakeTransport([(200, a2a_card())])
+    a2a = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=a2a_transport, approval_verifier=expired_verifier,
+    )
+    a2a.discover()
+    try:
+        a2a.send_message("Bounded objective", bari_task_id="bari-expired", approval_id="APPROVAL-EXPIRED")
+        raise AssertionError("expired A2A approval must be denied")
+    except PermissionError:
+        pass
+
+    assert denied_calls == []
+    assert len(a2a_transport.requests) == 1
+
+
+def test_approval_verifier_outage_fails_closed_for_all_three_adapters():
+    def broken_verifier(_approval_id, _action, _scope):
+        raise RuntimeError("identity provider details must not escape")
+
+    transport_calls = []
+    def unused_transport(request, timeout):
+        transport_calls.append(request)
+        raise AssertionError("approval verifier outage must block transport")
+
+    conversation_id = "12345678-abcd-4abc-8def-1234567890ab"
+    openhands = OpenHandsAgentServerClient(
+        OpenHandsConfig("http://127.0.0.1:8000", "s" * 32, "/srv/bari/workspaces"),
+        unused_transport, approval_verifier=broken_verifier,
+    )
+    try:
+        openhands.start_conversation(
+            task_id="task-outage", conversation_id=conversation_id,
+            objective="Bounded objective", workspace_relative="task-outage",
+            agent={"kind": "Agent", "llm": {"model": "mock/model"}, "tools": [{"name": "file_editor"}]},
+            approval_id="APPROVAL-OUTAGE",
+        )
+        raise AssertionError("verifier outage must deny OpenHands")
+    except PermissionError:
+        pass
+
+    uipath = UiPathOrchestratorClient(
+        UiPathConfig("https://tenant.example.com", "12345"),
+        lambda: "u" * 32, unused_transport,
+        approval_verifier=broken_verifier,
+    )
+    try:
+        uipath.add_queue_item(
+            queue_name="FinanceQueue", reference="outage-ref",
+            specific_content={}, approval_id="APPROVAL-OUTAGE",
+        )
+        raise AssertionError("verifier outage must deny UiPath")
+    except PermissionError:
+        pass
+
+    a2a_transport = FakeTransport([(200, a2a_card())])
+    a2a = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=a2a_transport, approval_verifier=broken_verifier,
+    )
+    a2a.discover()
+    try:
+        a2a.send_message("Bounded objective", bari_task_id="bari-outage", approval_id="APPROVAL-OUTAGE")
+        raise AssertionError("verifier outage must deny A2A")
+    except PermissionError:
+        pass
+
+    assert transport_calls == []
+    assert len(a2a_transport.requests) == 1
