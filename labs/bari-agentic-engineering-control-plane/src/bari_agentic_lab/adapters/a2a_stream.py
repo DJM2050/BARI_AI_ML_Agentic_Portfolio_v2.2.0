@@ -47,54 +47,57 @@ def iter_sse_data(
     max_event_bytes: int = 1_000_000,
     max_events: int = 10_000,
 ) -> Iterator[str]:
-    """Yield SSE data payloads with bounded memory and strict UTF-8 framing."""
+    """Yield SSE data payloads from line-oriented or chunk-oriented transports."""
     total = 0
     count = 0
     data_lines: list[str] = []
     event_size = 0
     first_line = True
-    for raw_line in lines:
-        if isinstance(raw_line, bytes):
+    for raw_chunk in lines:
+        if isinstance(raw_chunk, bytes):
             try:
-                line = raw_line.decode("utf-8", errors="strict")
+                chunk = raw_chunk.decode("utf-8", errors="strict")
             except UnicodeDecodeError as exc:
                 raise A2AStreamError("SSE stream contains invalid UTF-8") from exc
-            line_size = len(raw_line)
-        elif isinstance(raw_line, str):
-            line = raw_line
-            line_size = len(raw_line.encode("utf-8"))
+            chunk_size = len(raw_chunk)
+        elif isinstance(raw_chunk, str):
+            chunk = raw_chunk
+            chunk_size = len(raw_chunk.encode("utf-8"))
         else:
-            raise A2AStreamError("SSE transport yielded a non-text line")
-        total += line_size
+            raise A2AStreamError("SSE transport yielded a non-text chunk")
+        total += chunk_size
         if total > max_total_bytes:
             raise A2AStreamError("SSE stream exceeded the total size limit")
-        if line_size > 65_536:
-            raise A2AStreamError("SSE line exceeded the 64 KiB limit")
-        if first_line:
-            line = line.removeprefix("\ufeff")
-            first_line = False
-        line = line.rstrip("\r\n")
-        if line == "":
-            if data_lines:
-                count += 1
-                if count > max_events:
-                    raise A2AStreamError("SSE stream exceeded the event count limit")
-                yield "\n".join(data_lines)
-            data_lines = []
-            event_size = 0
-            continue
-        if line.startswith(":"):
-            continue
-        field, separator, value = line.partition(":")
-        if not separator:
-            value = ""
-        elif value.startswith(" "):
-            value = value[1:]
-        if field == "data":
-            event_size += len(value.encode("utf-8"))
-            if event_size > max_event_bytes:
-                raise A2AStreamError("SSE event exceeded the 1 MB limit")
-            data_lines.append(value)
+        for raw_line in chunk.splitlines(keepends=True):
+            line_size = len(raw_line.encode("utf-8"))
+            if line_size > 65_536:
+                raise A2AStreamError("SSE line exceeded the 64 KiB limit")
+            line = raw_line
+            if first_line:
+                line = line.removeprefix("\ufeff")
+                first_line = False
+            line = line.rstrip("\r\n")
+            if line == "":
+                if data_lines:
+                    count += 1
+                    if count > max_events:
+                        raise A2AStreamError("SSE stream exceeded the event count limit")
+                    yield "\n".join(data_lines)
+                data_lines = []
+                event_size = 0
+                continue
+            if line.startswith(":"):
+                continue
+            field, separator, value = line.partition(":")
+            if not separator:
+                value = ""
+            elif value.startswith(" "):
+                value = value[1:]
+            if field == "data":
+                event_size += len(value.encode("utf-8"))
+                if event_size > max_event_bytes:
+                    raise A2AStreamError("SSE event exceeded the 1 MB limit")
+                data_lines.append(value)
     if data_lines:
         count += 1
         if count > max_events:
