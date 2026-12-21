@@ -117,6 +117,7 @@ class A2ADelegationExecution:
     terminal: bool
 
 
+DataPolicyVerifier = Callable[[str, str, str, str, bool], bool]
 DataOwnerReviewVerifier = Callable[[str, str, str], bool]
 
 
@@ -125,6 +126,7 @@ def execute_approved_a2a_delegation(
     request: A2ADelegationRequest,
     *,
     approval_id: str,
+    data_policy_verifier: DataPolicyVerifier | None = None,
     data_owner_review_verifier: DataOwnerReviewVerifier | None = None,
 ) -> A2ADelegationExecution:
     """Run preflight and then call the separately approval-gated A2A client.
@@ -137,6 +139,17 @@ def execute_approved_a2a_delegation(
         raise PermissionError("A2A delegation is blocked by the data-sharing policy")
     if getattr(client, "origin", None) != assessment.agent_origin:
         raise PermissionError("A2A client origin does not match the assessed peer origin")
+    if data_policy_verifier is None:
+        raise PermissionError("trusted data-policy verification is required before remote delegation")
+    try:
+        data_policy_ok = data_policy_verifier(
+            request.request_id, request.task_id, assessment.agent_origin,
+            request.data_classification, request.includes_personal_data,
+        )
+    except Exception as exc:
+        raise PermissionError("data-policy verification failed; delegation denied") from exc
+    if data_policy_ok is not True:
+        raise PermissionError("data-policy verification is absent or denied")
     if assessment.data_owner_review_required:
         if data_owner_review_verifier is None:
             raise PermissionError("internal data requires verified data-owner review")
