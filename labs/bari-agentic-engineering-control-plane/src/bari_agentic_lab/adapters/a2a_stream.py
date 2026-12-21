@@ -133,7 +133,10 @@ def parse_stream_response(
             raise A2AStreamError("A2A stream task metadata is malformed")
         if isinstance(metadata, dict) and "bari/taskId" in metadata and metadata["bari/taskId"] != bari_task_id:
             raise A2AStreamError("A2A stream task BARI correlation mismatch")
-        mapped = map_a2a_state(status["state"])
+        try:
+            mapped = map_a2a_state(status["state"])
+        except ValueError as exc:
+            raise A2AStreamError("A2A stream task contains an unsupported task state") from exc
         return A2AStreamEvent(
             kind, remote_id, bari_task_id, mapped.bari_status,
             mapped.terminal, mapped.requires_local_authorization, value,
@@ -154,7 +157,10 @@ def parse_stream_response(
         status = value.get("status")
         if not isinstance(status, dict) or not isinstance(status.get("state"), str):
             raise A2AStreamError("A2A statusUpdate omitted a valid task status")
-        mapped = map_a2a_state(status["state"])
+        try:
+            mapped = map_a2a_state(status["state"])
+        except ValueError as exc:
+            raise A2AStreamError("A2A statusUpdate contains an unsupported task state") from exc
         return A2AStreamEvent(
             kind, remote_id, bari_task_id, mapped.bari_status,
             mapped.terminal, mapped.requires_local_authorization, value,
