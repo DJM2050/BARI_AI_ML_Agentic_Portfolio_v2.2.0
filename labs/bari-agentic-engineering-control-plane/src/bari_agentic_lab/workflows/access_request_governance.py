@@ -53,8 +53,8 @@ def assess_access_request(request: AccessRequest) -> AccessRequestAssessment:
         value = getattr(request, name)
         if not isinstance(value, str) or not _ID.fullmatch(value):
             raise ValueError(f"{name} is invalid")
-    if not isinstance(request.requested_roles, tuple) or not request.requested_roles:
-        raise ValueError("requested_roles must be a non-empty tuple")
+    if not isinstance(request.requested_roles, tuple) or not request.requested_roles or not all(isinstance(role, str) for role in request.requested_roles):
+        raise ValueError("requested_roles must be a non-empty tuple of role strings")
     if len(set(request.requested_roles)) != len(request.requested_roles):
         raise ValueError("requested_roles contains duplicates")
     if not set(request.requested_roles) <= _ALLOWED_ROLES:
@@ -81,7 +81,7 @@ def assess_access_request(request: AccessRequest) -> AccessRequestAssessment:
             raise ValueError("each approval must be an AccessApproval")
         if approval.request_id != request.request_id or approval.resource_id != request.resource_id:
             raise ValueError("approval is not bound to this request and resource")
-        if approval.approver_role not in required:
+        if not isinstance(approval.approver_role, str) or approval.approver_role not in required:
             raise ValueError("approval role is not required or permitted for this request")
         if not isinstance(approval.approver_id, str) or not _ID.fullmatch(approval.approver_id):
             raise ValueError("approver_id is invalid")
@@ -89,7 +89,7 @@ def assess_access_request(request: AccessRequest) -> AccessRequestAssessment:
             raise ValueError("requester or access subject cannot approve the request")
         if approval.approver_role in seen_roles or approval.approver_id in seen_approvers:
             raise ValueError("approval roles and approver identities must be unique")
-        if approval.decision not in {"approved", "rejected"}:
+        if not isinstance(approval.decision, str) or approval.decision not in {"approved", "rejected"}:
             raise ValueError("approval decision must be approved or rejected")
         seen_roles.add(approval.approver_role)
         seen_approvers.add(approval.approver_id)
