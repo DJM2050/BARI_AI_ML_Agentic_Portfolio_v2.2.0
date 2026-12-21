@@ -50,6 +50,7 @@ def test_discovery_uses_well_known_agent_card_and_version_header():
     client = make_client(transport)
     result = client.discover()
     assert result["name"] == "Example Agent"
+    assert client.agent_card_signature_status == "unsigned"
     request, _ = transport.requests[0]
     assert request.full_url == "https://agent.example.com/.well-known/agent-card.json"
     assert request.get_header("A2a-version") == "1.0"
@@ -327,10 +328,13 @@ def signed_card():
 def test_signed_agent_card_requires_and_uses_trusted_verifier():
     transport = FakeTransport([(200, signed_card())])
     verified_cards = []
+    def verify_card(value):
+        verified_cards.append(value)
+        return True
     client = A2AHttpJsonClient(
         "https://agent.example.com", lambda: "a" * 32,
         transport=transport,
-        agent_card_signature_verifier=lambda value: verified_cards.append(value) is None or True,
+        agent_card_signature_verifier=verify_card,
     )
     client.discover()
     assert client.agent_card_signature_status == "verified"
