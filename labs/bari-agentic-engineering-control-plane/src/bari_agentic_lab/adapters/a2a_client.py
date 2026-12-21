@@ -151,7 +151,7 @@ class A2AHttpJsonClient:
         # declared authentication scheme before sending authenticated requests.
         card = self._request("GET", card_url, authenticated=False)
         signatures = card.get("signatures")
-        if signatures is None:
+        if "signatures" not in card:
             if self.require_signed_agent_card:
                 raise A2ATransportError("A2A Agent Card signature is required by local trust policy")
             signature_status = "unsigned"
