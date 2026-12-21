@@ -359,7 +359,7 @@ class A2AHttpJsonClient:
             data=json.dumps({"message": message}, separators=(",", ":")).encode("utf-8"),
             headers={
                 "Accept": "text/event-stream",
-                "Content-Type": "application/a2a+json",
+                "Content-Type": "application/json",
                 "A2A-Version": "1.0",
                 "Authorization": f"Bearer {token}",
             },
