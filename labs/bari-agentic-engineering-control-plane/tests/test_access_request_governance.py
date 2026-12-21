@@ -43,6 +43,7 @@ def test_wf12_standard_request_becomes_iam_ticket_ready_not_provisioned():
     assert result.risk == "standard"
     assert result.missing_approvals == ()
     assert result.provisioning_authorized is False
+    assert result.enterprise_identity_verification_required is True
     assert result.human_review_required is True
 
 
