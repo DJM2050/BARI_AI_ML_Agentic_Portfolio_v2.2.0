@@ -56,7 +56,6 @@ def verify_callback(body, store, now=1_800_000_000):
 
 
 def test_a2a_auth_required_callback_never_becomes_local_approval():
-    store = SQLiteCallbackReplayStore(":memory:") if False else None
     # Use the acceptance suite's persistent ledger to exercise the real durable path.
     import tempfile
     from pathlib import Path
