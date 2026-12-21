@@ -203,3 +203,63 @@ def test_a2a_agent_origin_rejects_path_prefix():
 def test_a2a_transport_refuses_automatic_redirects():
     handler = _NoRedirect()
     assert handler.redirect_request(None, None, 302, "Found", {}, "https://other.example.net/") is None
+
+
+def test_send_message_binds_remote_task_to_bari_task_id():
+    task = {
+        "id": "remote-task-010",
+        "status": {"state": "TASK_STATE_SUBMITTED"},
+        "metadata": {"bari/taskId": "bari-010"},
+    }
+    polled = {
+        "id": "remote-task-010",
+        "status": {"state": "TASK_STATE_WORKING"},
+    }
+    client = make_client(FakeTransport([(200, card()), (200, {"task": task}), (200, {"task": polled})]))
+    client.discover()
+    submitted = client.send_message(
+        "Run bounded work",
+        bari_task_id="bari-010",
+        approval_id="APPROVAL-123",
+        message_id="message-010",
+    )
+    assert submitted["bari_task_id"] == "bari-010"
+    observed = client.get_task("remote-task-010")
+    assert observed["bari_task_id"] == "bari-010"
+    assert observed["bari_status"] == "running"
+    assert observed["terminal"] is False
+
+
+def test_task_polling_rejects_cross_task_correlation():
+    remote = {
+        "id": "remote-task-011",
+        "status": {"state": "TASK_STATE_COMPLETED"},
+        "metadata": {"bari/taskId": "bari-other"},
+    }
+    client = make_client(FakeTransport([(200, card()), (200, {"task": remote})]))
+    client.discover()
+    with pytest.raises(PermissionError, match="correlation"):
+        client.get_task("remote-task-011", expected_bari_task_id="bari-011")
+
+
+def test_task_polling_rejects_remote_task_id_mismatch():
+    remote = {"id": "somebody-elses-task", "status": {"state": "TASK_STATE_WORKING"}}
+    client = make_client(FakeTransport([(200, card()), (200, {"task": remote})]))
+    client.discover()
+    with pytest.raises(A2ATransportError, match="identity"):
+        client.get_task("remote-task-012", expected_bari_task_id="bari-012")
+
+
+def test_task_polling_rejects_malformed_status_shape():
+    remote = {"id": "remote-task-013", "status": "TASK_STATE_WORKING"}
+    client = make_client(FakeTransport([(200, card()), (200, {"task": remote})]))
+    client.discover()
+    with pytest.raises(A2ATransportError, match="malformed"):
+        client.get_task("remote-task-013", expected_bari_task_id="bari-013")
+
+
+def test_task_polling_validates_persisted_correlation_argument():
+    client = make_client(FakeTransport([(200, card())]))
+    client.discover()
+    with pytest.raises(ValueError, match="expected_bari_task_id"):
+        client.get_task("remote-task-014", expected_bari_task_id="bad id")
