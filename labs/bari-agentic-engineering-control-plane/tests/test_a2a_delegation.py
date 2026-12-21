@@ -98,6 +98,7 @@ def test_wf13_governed_dispatch_runs_preflight_then_approval_gated_client():
     client = FakeA2AClient()
     result = execute_approved_a2a_delegation(
         client, request(), approval_id="APPROVAL-123",
+        data_policy_verifier=lambda *_args: True,
     )
     assert result.remote_task_id == "remote-task-001"
     assert result.remote_state == "TASK_STATE_SUBMITTED"
@@ -128,6 +129,7 @@ def test_wf13_internal_data_requires_verified_data_owner_review():
         execute_approved_a2a_delegation(
             client, request(data_classification="internal"),
             approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: True,
         )
     assert client.calls == []
 
@@ -141,6 +143,7 @@ def test_wf13_internal_data_owner_review_must_be_exact_and_true():
     result = execute_approved_a2a_delegation(
         client, request(data_classification="internal"),
         approval_id="APPROVAL-123",
+        data_policy_verifier=lambda *_args: True,
         data_owner_review_verifier=verifier,
     )
     assert result.bari_task_id == "TASK-001"
@@ -155,6 +158,7 @@ def test_wf13_data_owner_review_outage_fails_closed():
         execute_approved_a2a_delegation(
             client, request(data_classification="internal"),
             approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: True,
             data_owner_review_verifier=broken,
         )
     assert client.calls == []
@@ -174,6 +178,7 @@ def test_wf13_rejects_remote_response_with_wrong_bari_correlation():
     with pytest.raises(RuntimeError, match="correlation"):
         execute_approved_a2a_delegation(
             MismatchedClient(), request(), approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: True,
         )
 
 
@@ -195,6 +200,7 @@ def test_wf13_rejects_invalid_remote_task_identity_or_state(task_id, state):
     with pytest.raises(RuntimeError):
         execute_approved_a2a_delegation(
             InvalidRemoteClient(), request(), approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: True,
         )
 
 
@@ -214,6 +220,33 @@ def test_wf13_false_data_owner_review_denies_internal_delegation():
         execute_approved_a2a_delegation(
             client, request(data_classification="internal"),
             approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: True,
             data_owner_review_verifier=lambda *_args: False,
+        )
+    assert client.calls == []
+
+
+def test_wf13_trusted_data_policy_verifier_is_mandatory():
+    client = FakeA2AClient()
+    with pytest.raises(PermissionError, match="trusted data-policy"):
+        execute_approved_a2a_delegation(
+            client, request(), approval_id="APPROVAL-123",
+        )
+    assert client.calls == []
+
+
+def test_wf13_data_policy_verifier_false_or_outage_fails_closed():
+    client = FakeA2AClient()
+    with pytest.raises(PermissionError, match="absent or denied"):
+        execute_approved_a2a_delegation(
+            client, request(), approval_id="APPROVAL-123",
+            data_policy_verifier=lambda *_args: False,
+        )
+    def broken(*_args):
+        raise RuntimeError("DLP service secret")
+    with pytest.raises(PermissionError, match="verification failed"):
+        execute_approved_a2a_delegation(
+            client, request(), approval_id="APPROVAL-123",
+            data_policy_verifier=broken,
         )
     assert client.calls == []
