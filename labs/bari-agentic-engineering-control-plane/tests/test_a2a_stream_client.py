@@ -3,7 +3,7 @@ from urllib.request import Request
 
 import pytest
 
-from bari_agentic_lab.adapters.a2a_client import A2AHttpJsonClient, A2ATransportError
+from bari_agentic_lab.adapters.a2a_client import A2AAuthenticationError, A2AHttpJsonClient, A2ATransportError
 from bari_agentic_lab.adapters.a2a_correlations import SQLiteTaskCorrelationStore
 
 
@@ -195,7 +195,7 @@ def test_stream_message_requires_valid_bearer_token():
         approval_verifier=lambda *_args: True,
     )
     agent.discover()
-    with pytest.raises(Exception, match="token provider"):
+    with pytest.raises(A2AAuthenticationError, match="token provider"):
         list(agent.stream_message(
             "Do bounded work", bari_task_id="bari-001", approval_id="APPROVAL-123"
         ))
