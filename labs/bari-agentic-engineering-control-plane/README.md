@@ -101,6 +101,28 @@ flowchart TD
     O --> F
 ```
 
+### External workflow execution boundary
+
+```mermaid
+flowchart TD
+    A[Business Event / n8n] --> B[Authenticated BARI Intake]
+    B --> C[Strict Schema + Tenant Capability Check]
+    C --> D[Durable Idempotency]
+    D --> E{Risk Classification}
+    E -->|Read-only| F[Bounded Read-only Assessment]
+    E -->|Write / privileged| G[BARI Approval Verification]
+    G -->|Denied / expired / unavailable| H[Hold + Audit]
+    G -->|Approved exact scope| I[OpenHands / UiPath / A2A Adapter]
+    I --> J[Task Correlation + Status Validation]
+    J --> K[Evidence + Audit Record]
+    F --> K
+    K --> L[Human Review / Downstream System]
+    J -. BARI-specific signed callback .-> M[Timestamp + HMAC + Replay Check]
+    M --> K
+```
+
+**Invariant:** vendor status, remote agent authorization and successful transport never constitute BARI approval. The gateway and approval verifier remain the authority; external adapters are bounded execution clients.
+
 ## Project integration map
 
 | Existing BARI project | Role in the vertical slice |
