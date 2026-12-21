@@ -421,3 +421,23 @@ def test_agent_card_rejects_explicit_null_signatures_field():
     )
     with pytest.raises(A2ATransportError, match="invalid JWS shape"):
         client.discover()
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"name":"Trusted Agent","name":"Attacker Agent"}',
+        b'{"name":"Agent","numeric_claim":NaN}',
+        b'{"name":"Agent","numeric_claim":Infinity}',
+    ],
+)
+def test_a2a_client_rejects_ambiguous_or_nonfinite_json(raw):
+    class RawTransport:
+        def __call__(self, request, timeout):
+            return 200, raw
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=RawTransport(),
+    )
+    with pytest.raises(A2ATransportError, match="strict JSON"):
+        client.discover()
