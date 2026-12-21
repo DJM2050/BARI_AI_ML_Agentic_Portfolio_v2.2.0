@@ -10,6 +10,8 @@ import re
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
+from bari_agentic_lab.adapters.a2a import map_a2a_state
+
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ALLOWED_CAPABILITIES = {"read_workspace", "propose_changes", "run_tests"}
@@ -111,6 +113,8 @@ class A2ADelegationExecution:
     remote_task_id: str
     remote_state: str
     bari_task_id: str
+    bari_status: str
+    terminal: bool
 
 
 DataOwnerReviewVerifier = Callable[[str, str, str], bool]
@@ -155,14 +159,23 @@ def execute_approved_a2a_delegation(
     if not isinstance(result, dict) or result.get("bari_task_id") != request.task_id:
         raise RuntimeError("A2A client response did not preserve the BARI task correlation")
     task = result.get("task")
-    if not isinstance(task, dict) or not isinstance(task.get("id"), str):
-        raise RuntimeError("A2A client response omitted the remote task identity")
+    if result.get("kind") != "task" or not isinstance(task, dict):
+        raise RuntimeError("A2A client response is not a task delegation result")
+    remote_task_id = task.get("id")
+    if not isinstance(remote_task_id, str) or not _ID.fullmatch(remote_task_id):
+        raise RuntimeError("A2A client response omitted a valid remote task identity")
     status = task.get("status")
     if not isinstance(status, dict) or not isinstance(status.get("state"), str):
         raise RuntimeError("A2A client response omitted the remote task state")
+    try:
+        mapped = map_a2a_state(status["state"])
+    except ValueError as exc:
+        raise RuntimeError("A2A client response contained an unsupported task state") from exc
     return A2ADelegationExecution(
         assessment=assessment,
-        remote_task_id=task["id"],
+        remote_task_id=remote_task_id,
         remote_state=status["state"],
         bari_task_id=request.task_id,
+        bari_status=mapped.bari_status,
+        terminal=mapped.terminal,
     )
