@@ -79,6 +79,7 @@ def test_wf11_missing_evidence_blocks_even_when_controls_pass():
         ("restore_test_age_days", float("nan")),
         ("rto_target_hours", float("inf")),
         ("backup_integrity", "maybe"),
+        ("backup_integrity", []),
         ("encryption_enabled", "yes"),
         ("immutable_copy_enabled", 1),
         ("evidence_refs", ("same", "same")),
