@@ -12,7 +12,7 @@ from bari_agentic_lab.workflows.workflow_catalog import (
 def test_catalog_contains_twelve_unique_stable_workflow_ids():
     items = list_workflows()
     assert len(items) == 13
-    assert len({item.workflow_id for item in items}) == 12
+    assert len({item.workflow_id for item in items}) == 13
     assert [item.workflow_id for item in items] == [f"WF-{number:02d}" for number in range(1, 14)]
 
 
