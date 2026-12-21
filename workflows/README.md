@@ -14,7 +14,8 @@ Version-controlled workflow assets and implementation contracts for BARI Technol
 - [WF-06 digital-health data-quality source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/health_data_quality.py)
 - [WF-07 FinOps review source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/finops_review.py)
 - [WF-08 SDLC assurance source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/sdlc_assurance.py)
-- [WF-09 document intake preflight source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/document_intake.py)\n- [WF-10 UiPath queue lifecycle assessment](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/uipath_lifecycle.py)
+- [WF-09 document intake preflight source](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/document_intake.py)
+- [WF-10 UiPath queue lifecycle assessment](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/uipath_lifecycle.py)
 - [WF-11 backup and disaster-recovery assurance](../labs/bari-agentic-engineering-control-plane/src/bari_agentic_lab/workflows/backup_dr_assurance.py)
 
 ## Status
