@@ -9,6 +9,7 @@ from bari_agentic_lab.adapters.a2a_client import (
     A2AHttpJsonClient,
     A2ATransportError,
 )
+from bari_agentic_lab.adapters.a2a_correlations import SQLiteTaskCorrelationStore, TaskCorrelationConflict
 
 
 def card(url="https://agent.example.com/a2a"):
@@ -263,3 +264,52 @@ def test_task_polling_validates_persisted_correlation_argument():
     client.discover()
     with pytest.raises(ValueError, match="expected_bari_task_id"):
         client.get_task("remote-task-014", expected_bari_task_id="bad id")
+
+def test_client_persists_remote_task_correlation_for_restart_polling(tmp_path):
+    database = str(tmp_path / "correlations.sqlite3")
+    store = SQLiteTaskCorrelationStore(database)
+    store.bind("remote-persisted", "bari-persisted", "https://agent.example.com")
+    transport = FakeTransport([
+        (200, card()),
+        (200, {"task": {"id": "remote-persisted", "status": {"state": "TASK_STATE_COMPLETED"}}}),
+    ])
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=transport, approval_verifier=allow_approval,
+        task_correlation_store=SQLiteTaskCorrelationStore(database),
+    )
+    client.discover()
+    result = client.get_task("remote-persisted")
+    assert result["bari_task_id"] == "bari-persisted"
+    assert result["bari_status"] == "completed"
+
+
+def test_client_durably_binds_task_after_submission(tmp_path):
+    database = str(tmp_path / "correlations.sqlite3")
+    store = SQLiteTaskCorrelationStore(database)
+    task = {"id": "remote-new", "status": {"state": "TASK_STATE_SUBMITTED"}}
+    transport = FakeTransport([(200, card()), (200, {"task": task})])
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=transport, approval_verifier=allow_approval,
+        task_correlation_store=store,
+    )
+    client.discover()
+    client.send_message("bounded task", bari_task_id="bari-new", approval_id="APPROVAL-123")
+    assert SQLiteTaskCorrelationStore(database).resolve("remote-new", "https://agent.example.com") == "bari-new"
+
+
+def test_client_denies_poll_when_durable_correlation_disagrees(tmp_path):
+    database = str(tmp_path / "correlations.sqlite3")
+    store = SQLiteTaskCorrelationStore(database)
+    store.bind("remote-persisted", "bari-owner", "https://agent.example.com")
+    transport = FakeTransport([(200, card())])
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=transport, approval_verifier=allow_approval,
+        task_correlation_store=store,
+    )
+    client.discover()
+    with pytest.raises(PermissionError, match="expected BARI task"):
+        client.get_task("remote-persisted", expected_bari_task_id="bari-other")
+    assert len(transport.requests) == 1
