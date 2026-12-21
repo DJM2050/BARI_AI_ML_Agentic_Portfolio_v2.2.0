@@ -70,6 +70,8 @@ class A2AHttpJsonClient:
         transport: Transport | None = None,
         approval_verifier: ApprovalVerifier | None = None,
         task_correlation_store: TaskCorrelationStore | None = None,
+        agent_card_signature_verifier: Callable[[dict[str, Any]], bool] | None = None,
+        require_signed_agent_card: bool = False,
     ):
         parts = urlsplit(agent_origin)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
@@ -84,7 +86,12 @@ class A2AHttpJsonClient:
         self.timeout_seconds = timeout_seconds
         self._transport = transport or _stdlib_transport
         self._approval_verifier = approval_verifier
+        if type(require_signed_agent_card) is not bool:
+            raise ValueError("require_signed_agent_card must be a boolean")
         self._task_correlation_store = task_correlation_store
+        self._agent_card_signature_verifier = agent_card_signature_verifier
+        self.require_signed_agent_card = require_signed_agent_card
+        self._agent_card_signature_status = "not_discovered"
         self._agent_card: dict[str, Any] | None = None
         self._interface_url: str | None = None
         # In-process correlation is a convenience; durable callers must persist
@@ -140,6 +147,31 @@ class A2AHttpJsonClient:
         # Fetch the standard public Agent Card without credentials; validate its
         # declared authentication scheme before sending authenticated requests.
         card = self._request("GET", card_url, authenticated=False)
+        signatures = card.get("signatures")
+        if signatures is None:
+            if self.require_signed_agent_card:
+                raise A2ATransportError("A2A Agent Card signature is required by local trust policy")
+            self._agent_card_signature_status = "unsigned"
+        else:
+            if not isinstance(signatures, list) or not signatures or any(
+                not isinstance(item, dict)
+                or not isinstance(item.get("protected"), str)
+                or not item.get("protected")
+                or not isinstance(item.get("signature"), str)
+                or not item.get("signature")
+                or ("header" in item and not isinstance(item["header"], dict))
+                for item in signatures
+            ):
+                raise A2ATransportError("A2A Agent Card signatures have an invalid JWS shape")
+            if self._agent_card_signature_verifier is None:
+                raise A2ATransportError("A2A Agent Card is signed but no trusted JWS verifier is configured")
+            try:
+                verified = self._agent_card_signature_verifier(card)
+            except Exception as exc:
+                raise A2ATransportError("A2A Agent Card signature verification failed") from exc
+            if verified is not True:
+                raise A2ATransportError("A2A Agent Card signature is not trusted")
+            self._agent_card_signature_status = "verified"
         if not isinstance(card.get("name"), str) or not card["name"].strip():
             raise A2ATransportError("A2A Agent Card omitted its name")
         if not isinstance(card.get("version"), str) or not card["version"].strip():
@@ -176,6 +208,11 @@ class A2AHttpJsonClient:
         self._agent_card = card
         self._interface_url = interface_url.rstrip("/")
         return card
+
+    @property
+    def agent_card_signature_status(self) -> str:
+        """Return not_discovered, unsigned or verified for the current Agent Card."""
+        return self._agent_card_signature_status
 
     def send_message(
         self,
