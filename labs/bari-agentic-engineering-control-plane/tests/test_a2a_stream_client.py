@@ -89,7 +89,7 @@ def test_stream_message_consumes_ordered_task_artifact_and_terminal_events(tmp_p
     request = stream.requests[0]
     assert request.full_url == "https://agent.example.com/a2a/message:stream"
     assert request.get_header("Accept") == "text/event-stream"
-    assert request.get_header("Content-type") == "application/a2a+json"
+    assert request.get_header("Content-type") == "application/json"
     assert request.get_header("A2a-version") == "1.0"
     assert stream.lines.closed is True
 
