@@ -398,3 +398,13 @@ def test_require_signed_agent_card_flag_must_be_boolean():
             "https://agent.example.com", lambda: "a" * 32,
             require_signed_agent_card="yes",
         )
+
+
+def test_agent_card_verifier_requires_literal_true_not_truthy_value():
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=FakeTransport([(200, signed_card())]),
+        agent_card_signature_verifier=lambda _card: 1,
+    )
+    with pytest.raises(A2ATransportError, match="not trusted"):
+        client.discover()
