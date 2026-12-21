@@ -200,3 +200,52 @@ def test_stream_message_requires_valid_bearer_token():
             "Do bounded work", bari_task_id="bari-001", approval_id="APPROVAL-123"
         ))
     assert stream.requests == []
+
+
+def test_stream_message_accepts_single_message_response():
+    stream = StreamTransport([
+        event({"message": {"messageId": "response-message-001", "role": "ROLE_AGENT", "parts": [{"text": "Summary"}]}})
+    ])
+    agent = client(stream)
+    agent.discover()
+    events = list(agent.stream_message(
+        "Return a short summary", bari_task_id="bari-message-001", approval_id="APPROVAL-123"
+    ))
+    assert len(events) == 1
+    assert events[0].kind == "message"
+    assert events[0].remote_task_id is None
+    assert events[0].terminal is True
+
+
+def test_stream_message_accepts_terminal_initial_task_event():
+    stream = StreamTransport([
+        event({"task": {"id": "remote-complete-001", "status": {"state": "TASK_STATE_COMPLETED"}}})
+    ])
+    agent = client(stream)
+    agent.discover()
+    events = list(agent.stream_message(
+        "Run a bounded read-only task", bari_task_id="bari-complete-001", approval_id="APPROVAL-123"
+    ))
+    assert len(events) == 1
+    assert events[0].bari_status == "completed"
+    assert events[0].terminal is True
+
+
+def test_stream_message_stops_on_final_input_required_status_update():
+    stream = StreamTransport([
+        event({"task": {"id": "remote-input-001", "status": {"state": "TASK_STATE_WORKING"}}}),
+        event({"statusUpdate": {
+            "taskId": "remote-input-001",
+            "status": {"state": "TASK_STATE_INPUT_REQUIRED"},
+            "final": True,
+        }}),
+        event({"statusUpdate": {"taskId": "remote-input-001", "status": {"state": "TASK_STATE_COMPLETED"}}}),
+    ])
+    agent = client(stream)
+    agent.discover()
+    events = list(agent.stream_message(
+        "Review the proposal", bari_task_id="bari-input-001", approval_id="APPROVAL-123"
+    ))
+    assert len(events) == 2
+    assert events[-1].bari_status == "needs_input"
+    assert events[-1].terminal is True
