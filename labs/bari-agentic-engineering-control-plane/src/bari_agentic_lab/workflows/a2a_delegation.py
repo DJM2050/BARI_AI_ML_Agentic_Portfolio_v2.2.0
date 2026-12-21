@@ -11,6 +11,7 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from bari_agentic_lab.adapters.a2a import map_a2a_state
+from bari_agentic_lab.adapters.a2a_stream import A2AStreamEvent
 
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -121,19 +122,13 @@ DataPolicyVerifier = Callable[[str, str, str, str, bool], bool]
 DataOwnerReviewVerifier = Callable[[str, str, str], bool]
 
 
-def execute_approved_a2a_delegation(
+def _verify_delegation_policy(
     client: Any,
     request: A2ADelegationRequest,
     *,
-    approval_id: str,
-    data_policy_verifier: DataPolicyVerifier | None = None,
-    data_owner_review_verifier: DataOwnerReviewVerifier | None = None,
-) -> A2ADelegationExecution:
-    """Run preflight and then call the separately approval-gated A2A client.
-
-    The client remains responsible for BARI approval verification. Internal
-    data additionally requires an external data-owner review verifier.
-    """
+    data_policy_verifier: DataPolicyVerifier | None,
+    data_owner_review_verifier: DataOwnerReviewVerifier | None,
+) -> A2ADelegationAssessment:
     assessment = assess_a2a_delegation(request)
     if assessment.status != "eligible_for_approval_review":
         raise PermissionError("A2A delegation is blocked by the data-sharing policy")
@@ -161,6 +156,23 @@ def execute_approved_a2a_delegation(
             raise PermissionError("data-owner review verification failed; delegation denied") from exc
         if approved is not True:
             raise PermissionError("data-owner review is absent or not scoped to this delegation")
+    return assessment
+
+
+def execute_approved_a2a_delegation(
+    client: Any,
+    request: A2ADelegationRequest,
+    *,
+    approval_id: str,
+    data_policy_verifier: DataPolicyVerifier | None = None,
+    data_owner_review_verifier: DataOwnerReviewVerifier | None = None,
+) -> A2ADelegationExecution:
+    """Run data-policy preflight, then invoke the BARI-approval-gated A2A client."""
+    assessment = _verify_delegation_policy(
+        client, request,
+        data_policy_verifier=data_policy_verifier,
+        data_owner_review_verifier=data_owner_review_verifier,
+    )
     send = getattr(client, "send_message", None)
     if not callable(send):
         raise ValueError("client must expose send_message")
@@ -191,4 +203,28 @@ def execute_approved_a2a_delegation(
         bari_task_id=request.task_id,
         bari_status=mapped.bari_status,
         terminal=mapped.terminal,
+    )
+
+
+def stream_approved_a2a_delegation(
+    client: Any,
+    request: A2ADelegationRequest,
+    *,
+    approval_id: str,
+    data_policy_verifier: DataPolicyVerifier | None = None,
+    data_owner_review_verifier: DataOwnerReviewVerifier | None = None,
+) -> Iterator[A2AStreamEvent]:
+    """Run WF-13 policy gates, then consume the A2A client's separately approved SSE stream."""
+    _verify_delegation_policy(
+        client, request,
+        data_policy_verifier=data_policy_verifier,
+        data_owner_review_verifier=data_owner_review_verifier,
+    )
+    stream = getattr(client, "stream_message", None)
+    if not callable(stream):
+        raise ValueError("client must expose stream_message")
+    yield from stream(
+        request.objective,
+        bari_task_id=request.task_id,
+        approval_id=approval_id,
     )
