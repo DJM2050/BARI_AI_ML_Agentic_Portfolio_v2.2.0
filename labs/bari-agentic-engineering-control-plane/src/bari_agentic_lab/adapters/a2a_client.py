@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from .a2a import map_a2a_state
 from .approval import ApprovalVerifier, require_bari_approval
+from .a2a_correlations import TaskCorrelationStore
 
 
 class A2AError(RuntimeError):
@@ -68,6 +69,7 @@ class A2AHttpJsonClient:
         timeout_seconds: float = 10.0,
         transport: Transport | None = None,
         approval_verifier: ApprovalVerifier | None = None,
+        task_correlation_store: TaskCorrelationStore | None = None,
     ):
         parts = urlsplit(agent_origin)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
@@ -82,6 +84,7 @@ class A2AHttpJsonClient:
         self.timeout_seconds = timeout_seconds
         self._transport = transport or _stdlib_transport
         self._approval_verifier = approval_verifier
+        self._task_correlation_store = task_correlation_store
         self._agent_card: dict[str, Any] | None = None
         self._interface_url: str | None = None
         # In-process correlation is a convenience; durable callers must persist
@@ -223,6 +226,11 @@ class A2AHttpJsonClient:
                 remote_correlation = metadata.get("bari/taskId")
                 if remote_correlation is not None and remote_correlation != bari_task_id:
                     raise A2ATransportError("A2A task correlation does not match the BARI task")
+            if self._task_correlation_store is not None:
+                try:
+                    self._task_correlation_store.bind(task["id"], bari_task_id, self.origin)
+                except Exception as exc:
+                    raise A2ATransportError("A2A task correlation could not be durably recorded") from exc
             self._task_correlations[task["id"]] = bari_task_id
             return {"kind": "task", "task": task, "bari_task_id": bari_task_id}
         direct = response.get("message")
@@ -236,6 +244,11 @@ class A2AHttpJsonClient:
         if not isinstance(task_id, str) or not _TASK_ID.fullmatch(task_id):
             raise ValueError("A2A task ID is invalid")
         known_correlation = self._task_correlations.get(task_id)
+        if known_correlation is None and self._task_correlation_store is not None:
+            try:
+                known_correlation = self._task_correlation_store.resolve(task_id, self.origin)
+            except Exception as exc:
+                raise A2ATransportError("A2A task correlation store is unavailable") from exc
         if expected_bari_task_id is not None and (
             not isinstance(expected_bari_task_id, str) or not _TASK_ID.fullmatch(expected_bari_task_id)
         ):
@@ -260,6 +273,11 @@ class A2AHttpJsonClient:
             raise PermissionError("A2A task correlation does not match the expected BARI task")
         if expected is not None and remote_correlation is None:
             remote_correlation = expected
+        if remote_correlation is not None and self._task_correlation_store is not None:
+            try:
+                self._task_correlation_store.bind(task_id, remote_correlation, self.origin)
+            except Exception as exc:
+                raise A2ATransportError("A2A task correlation could not be durably recorded") from exc
         mapped = map_a2a_state(status["state"])
         return {
             "task": task,
