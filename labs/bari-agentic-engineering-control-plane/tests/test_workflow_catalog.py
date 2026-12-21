@@ -30,7 +30,7 @@ def test_catalog_domains_filter_without_mutating_registry():
 
 def test_get_workflow_returns_stable_definition():
     assert get_workflow("WF-12").name == "Identity and access request governance"
-    assert get_workflow("WF-13").execution_boundary.startswith("Preflight only")
+    assert get_workflow("WF-13").execution_boundary.startswith("Preflight plus approval-gated A2A dispatch")
     assert get_workflow("WF-10").execution_boundary.startswith("Read-only polling")
 
 
