@@ -196,3 +196,24 @@ def test_wf13_rejects_invalid_remote_task_identity_or_state(task_id, state):
         execute_approved_a2a_delegation(
             InvalidRemoteClient(), request(), approval_id="APPROVAL-123",
         )
+
+
+def test_wf13_personal_data_never_reaches_remote_peer():
+    client = FakeA2AClient()
+    with pytest.raises(PermissionError, match="data-sharing policy"):
+        execute_approved_a2a_delegation(
+            client, request(includes_personal_data=True),
+            approval_id="APPROVAL-123",
+        )
+    assert client.calls == []
+
+
+def test_wf13_false_data_owner_review_denies_internal_delegation():
+    client = FakeA2AClient()
+    with pytest.raises(PermissionError, match="absent or not scoped"):
+        execute_approved_a2a_delegation(
+            client, request(data_classification="internal"),
+            approval_id="APPROVAL-123",
+            data_owner_review_verifier=lambda *_args: False,
+        )
+    assert client.calls == []
