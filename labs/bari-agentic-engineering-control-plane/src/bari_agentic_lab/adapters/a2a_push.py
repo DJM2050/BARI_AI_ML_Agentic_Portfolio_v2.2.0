@@ -10,7 +10,7 @@ import hashlib
 import hmac
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from .a2a_callbacks import ReplayStore
 from .a2a_stream import A2AStreamError, A2AStreamEvent, parse_sse_json_data, parse_stream_response
 
@@ -74,9 +74,14 @@ def verify_a2a_push_notification(
     except (UnicodeDecodeError, A2AStreamError) as exc:
         raise A2APushVerificationError("push payload is not a valid correlated A2A StreamResponse") from exc
 
-    # A standalone Message has no required taskId in A2A 1.0. Without a
-    # protocol-level task binding, accepting it would weaken task correlation.
-    if event.kind == "message" or event.remote_task_id != expected_remote_task_id:
+    # A2A Message.taskId is optional. Accept a Message notification only
+    # when the sender supplies that explicit task binding.
+    if event.kind == "message":
+        message_task_id = payload["message"].get("taskId")
+        if message_task_id != expected_remote_task_id:
+            raise A2APushVerificationError("push message cannot be bound to the expected remote task")
+        event = replace(event, remote_task_id=message_task_id)
+    elif event.remote_task_id != expected_remote_task_id:
         raise A2APushVerificationError("push event cannot be bound to the expected remote task")
 
     current = int(time.time()) if now is None else now
