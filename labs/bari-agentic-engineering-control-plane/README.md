@@ -57,6 +57,15 @@ bari-agentic-lab --objective "Prepare an infrastructure documentation change" --
 
 The approval value is a local demonstration token. Do not use it as an enterprise identity or approval mechanism.
 
+### Discover the workflow catalogue
+
+```bash
+bari-agentic-lab --list-workflows
+bari-agentic-lab --workflow-domain infrastructure
+```
+
+These commands print the WF-01–WF-13 catalogue as JSON, including domain, module entrypoint, purpose and execution boundary. They do not start an agent run or execute a workflow.
+
 ## Optional adapters
 
 ### LangGraph
