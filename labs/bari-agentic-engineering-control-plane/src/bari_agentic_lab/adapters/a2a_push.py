@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import time
 from dataclasses import dataclass
 from .a2a_callbacks import ReplayStore
@@ -81,8 +82,11 @@ def verify_a2a_push_notification(
     current = int(time.time()) if now is None else now
     if type(current) is not int:
         raise ValueError("now must be an integer timestamp")
+    canonical_payload = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
     event_id = "push-" + hashlib.sha256(
-        expected_remote_task_id.encode("utf-8") + b"." + raw_body
+        expected_remote_task_id.encode("utf-8") + b"." + canonical_payload
     ).hexdigest()
     try:
         claimed = replay_store.claim(event_id, current + replay_ttl_seconds)
