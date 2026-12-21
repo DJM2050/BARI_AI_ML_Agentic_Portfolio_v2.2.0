@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import re
+import sqlite3
 import time
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -23,6 +24,38 @@ class ReplayStore(Protocol):
     def claim(self, event_id: str, expires_at: int) -> bool:
         """Atomically claim an event ID; False means already claimed."""
         ...
+
+
+class SQLiteCallbackReplayStore:
+    """Single-host durable replay ledger; use shared transactional storage for multi-host."""
+
+    def __init__(self, database_path: str):
+        if not isinstance(database_path, str) or not database_path.strip() or database_path == ":memory:":
+            raise ValueError("database_path must be a persistent SQLite file path")
+        self.database_path = database_path
+        with sqlite3.connect(self.database_path, timeout=5) as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS a2a_callback_replays "
+                "(event_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)"
+            )
+
+    def claim(self, event_id: str, expires_at: int) -> bool:
+        """Atomically claim a globally unique event ID until its freshness window expires."""
+        if not isinstance(event_id, str) or not _ID.fullmatch(event_id):
+            raise ValueError("event_id is invalid")
+        if not isinstance(expires_at, int):
+            raise ValueError("expires_at must be an integer timestamp")
+        now = int(time.time())
+        with sqlite3.connect(self.database_path, timeout=5) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("DELETE FROM a2a_callback_replays WHERE expires_at < ?", (now,))
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO a2a_callback_replays(event_id, expires_at) VALUES (?, ?)",
+                (event_id, expires_at),
+            )
+            return cursor.rowcount == 1
+
 
 @dataclass(frozen=True)
 class VerifiedA2ACallback:
