@@ -9,7 +9,7 @@ from bari_agentic_lab.workflows.workflow_catalog import (
 )
 
 
-def test_catalog_contains_twelve_unique_stable_workflow_ids():
+def test_catalog_contains_thirteen_unique_stable_workflow_ids():
     items = list_workflows()
     assert len(items) == 13
     assert len({item.workflow_id for item in items}) == 13
