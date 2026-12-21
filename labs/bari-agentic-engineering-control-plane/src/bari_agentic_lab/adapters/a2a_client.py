@@ -84,6 +84,9 @@ class A2AHttpJsonClient:
         self._approval_verifier = approval_verifier
         self._agent_card: dict[str, Any] | None = None
         self._interface_url: str | None = None
+        # In-process correlation is a convenience; durable callers must persist
+        # the returned remote task ID and pass expected_bari_task_id after restart.
+        self._task_correlations: dict[str, str] = {}
 
     def _request(
         self,
@@ -207,23 +210,61 @@ class A2AHttpJsonClient:
         )
         task = response.get("task")
         if task is not None:
-            if not isinstance(task, dict) or not isinstance(task.get("id"), str) or not isinstance((task.get("status") or {}).get("state"), str):
+            if not isinstance(task, dict) or not isinstance(task.get("id"), str) or not _TASK_ID.fullmatch(task["id"]):
                 raise A2ATransportError("A2A task response is malformed")
-            map_a2a_state(task["status"]["state"])
-            return {"kind": "task", "task": task}
+            status = task.get("status")
+            if not isinstance(status, dict) or not isinstance(status.get("state"), str):
+                raise A2ATransportError("A2A task response is malformed")
+            map_a2a_state(status["state"])
+            metadata = task.get("metadata")
+            if metadata is not None and not isinstance(metadata, dict):
+                raise A2ATransportError("A2A task metadata is malformed")
+            if isinstance(metadata, dict):
+                remote_correlation = metadata.get("bari/taskId")
+                if remote_correlation is not None and remote_correlation != bari_task_id:
+                    raise A2ATransportError("A2A task correlation does not match the BARI task")
+            self._task_correlations[task["id"]] = bari_task_id
+            return {"kind": "task", "task": task, "bari_task_id": bari_task_id}
         direct = response.get("message")
         if isinstance(direct, dict):
             return {"kind": "message", "message": direct}
         raise A2ATransportError("A2A response contained neither task nor message")
 
-    def get_task(self, task_id: str) -> dict[str, Any]:
+    def get_task(self, task_id: str, *, expected_bari_task_id: str | None = None) -> dict[str, Any]:
         if self._interface_url is None:
             raise RuntimeError("discover and validate the A2A Agent Card before retrieving tasks")
         if not isinstance(task_id, str) or not _TASK_ID.fullmatch(task_id):
             raise ValueError("A2A task ID is invalid")
+        known_correlation = self._task_correlations.get(task_id)
+        if expected_bari_task_id is not None and (
+            not isinstance(expected_bari_task_id, str) or not _TASK_ID.fullmatch(expected_bari_task_id)
+        ):
+            raise ValueError("expected_bari_task_id is invalid")
+        if known_correlation is not None and expected_bari_task_id is not None and known_correlation != expected_bari_task_id:
+            raise PermissionError("A2A task does not belong to the expected BARI task")
+        expected = expected_bari_task_id or known_correlation
         result = self._request("GET", self._interface_url + "/tasks/" + task_id)
         task = result.get("task", result)
-        if not isinstance(task, dict) or not isinstance((task.get("status") or {}).get("state"), str):
+        if not isinstance(task, dict) or task.get("id") != task_id:
+            raise A2ATransportError("A2A task response identity is malformed")
+        status = task.get("status")
+        if not isinstance(status, dict) or not isinstance(status.get("state"), str):
             raise A2ATransportError("A2A task response is malformed")
-        mapped = map_a2a_state(task["status"]["state"])
-        return {"task": task, "bari_status": mapped.bari_status, "requires_local_authorization": mapped.requires_local_authorization}
+        metadata = task.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise A2ATransportError("A2A task metadata is malformed")
+        remote_correlation = metadata.get("bari/taskId") if isinstance(metadata, dict) else None
+        if remote_correlation is not None and (not isinstance(remote_correlation, str) or not _TASK_ID.fullmatch(remote_correlation)):
+            raise A2ATransportError("A2A task correlation metadata is malformed")
+        if expected is not None and remote_correlation is not None and remote_correlation != expected:
+            raise PermissionError("A2A task correlation does not match the expected BARI task")
+        if expected is not None and remote_correlation is None:
+            remote_correlation = expected
+        mapped = map_a2a_state(status["state"])
+        return {
+            "task": task,
+            "bari_task_id": remote_correlation,
+            "bari_status": mapped.bari_status,
+            "terminal": mapped.terminal,
+            "requires_local_authorization": mapped.requires_local_authorization,
+        }
