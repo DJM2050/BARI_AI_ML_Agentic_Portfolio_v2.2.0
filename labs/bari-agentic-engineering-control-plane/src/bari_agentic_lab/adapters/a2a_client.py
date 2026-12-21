@@ -351,6 +351,9 @@ class A2AHttpJsonClient:
             "parts": [{"text": objective}],
             "metadata": {"bari/taskId": bari_task_id},
         }
+        token = self._token_provider()
+        if not isinstance(token, str) or len(token.strip()) < 16:
+            raise A2AAuthenticationError("A2A token provider returned no usable bearer token")
         request = Request(
             self._interface_url + "/message:stream",
             data=json.dumps({"message": message}, separators=(",", ":")).encode("utf-8"),
@@ -358,7 +361,7 @@ class A2AHttpJsonClient:
                 "Accept": "text/event-stream",
                 "Content-Type": "application/a2a+json",
                 "A2A-Version": "1.0",
-                "Authorization": f"Bearer {self._token_provider()}",
+                "Authorization": f"Bearer {token}",
             },
             method="POST",
         )
@@ -386,9 +389,7 @@ class A2AHttpJsonClient:
             first_event = True
             message_response = False
             terminal_or_interrupted = False
-            event_count = 0
             for data in iter_sse_data(lines):
-                event_count += 1
                 payload = parse_sse_json_data(data)
                 event = parse_stream_response(
                     payload,
