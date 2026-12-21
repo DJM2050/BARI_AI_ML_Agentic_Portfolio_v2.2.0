@@ -91,3 +91,34 @@ def test_parse_stream_response_requires_task_binding_for_updates():
             {"artifactUpdate": {"taskId": "remote-2", "artifact": {}}},
             bari_task_id="bari-1", expected_remote_task_id="remote-1",
         )
+
+
+def test_parse_status_update_final_flag_is_validated_and_respected():
+    final_input = parse_stream_response(
+        {"statusUpdate": {
+            "taskId": "remote-1",
+            "status": {"state": "TASK_STATE_INPUT_REQUIRED"},
+            "final": True,
+        }},
+        bari_task_id="bari-1", expected_remote_task_id="remote-1",
+    )
+    assert final_input.terminal is True
+    assert final_input.bari_status == "needs_input"
+    with pytest.raises(A2AStreamError, match="final flag"):
+        parse_stream_response(
+            {"statusUpdate": {
+                "taskId": "remote-1",
+                "status": {"state": "TASK_STATE_WORKING"},
+                "final": "true",
+            }},
+            bari_task_id="bari-1", expected_remote_task_id="remote-1",
+        )
+    with pytest.raises(A2AStreamError, match="terminal or interrupted"):
+        parse_stream_response(
+            {"statusUpdate": {
+                "taskId": "remote-1",
+                "status": {"state": "TASK_STATE_WORKING"},
+                "final": True,
+            }},
+            bari_task_id="bari-1", expected_remote_task_id="remote-1",
+        )
