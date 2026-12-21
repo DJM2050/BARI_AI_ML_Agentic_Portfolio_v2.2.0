@@ -70,7 +70,7 @@ class A2AHttpJsonClient:
         transport: Transport | None = None,
         approval_verifier: ApprovalVerifier | None = None,
         task_correlation_store: TaskCorrelationStore | None = None,
-        agent_card_signature_verifier: Callable[[dict[str, Any]], bool] | None = None,
+        agent_card_signature_verifier: Callable[[str, dict[str, Any]], bool] | None = None,
         require_signed_agent_card: bool = False,
     ):
         parts = urlsplit(agent_origin)
@@ -169,7 +169,7 @@ class A2AHttpJsonClient:
             if self._agent_card_signature_verifier is None:
                 raise A2ATransportError("A2A Agent Card is signed but no trusted JWS verifier is configured")
             try:
-                verified = self._agent_card_signature_verifier(card)
+                verified = self._agent_card_signature_verifier(self.origin, card)
             except Exception as exc:
                 raise A2ATransportError("A2A Agent Card signature verification failed") from exc
             if verified is not True:
