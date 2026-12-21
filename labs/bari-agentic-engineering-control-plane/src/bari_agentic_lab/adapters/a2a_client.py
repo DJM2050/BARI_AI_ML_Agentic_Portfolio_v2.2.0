@@ -143,6 +143,9 @@ class A2AHttpJsonClient:
         return data
 
     def discover(self) -> dict[str, Any]:
+        self._agent_card = None
+        self._interface_url = None
+        self._agent_card_signature_status = "not_discovered"
         card_url = urljoin(self._discovery_base.rstrip("/") + "/", ".well-known/agent-card.json")
         # Fetch the standard public Agent Card without credentials; validate its
         # declared authentication scheme before sending authenticated requests.
@@ -151,7 +154,7 @@ class A2AHttpJsonClient:
         if signatures is None:
             if self.require_signed_agent_card:
                 raise A2ATransportError("A2A Agent Card signature is required by local trust policy")
-            self._agent_card_signature_status = "unsigned"
+            signature_status = "unsigned"
         else:
             if not isinstance(signatures, list) or not signatures or any(
                 not isinstance(item, dict)
@@ -171,7 +174,7 @@ class A2AHttpJsonClient:
                 raise A2ATransportError("A2A Agent Card signature verification failed") from exc
             if verified is not True:
                 raise A2ATransportError("A2A Agent Card signature is not trusted")
-            self._agent_card_signature_status = "verified"
+            signature_status = "verified"
         if not isinstance(card.get("name"), str) or not card["name"].strip():
             raise A2ATransportError("A2A Agent Card omitted its name")
         if not isinstance(card.get("version"), str) or not card["version"].strip():
@@ -207,6 +210,7 @@ class A2AHttpJsonClient:
             raise A2ATransportError("A2A Agent Card does not declare a supported Bearer, OAuth2 or OpenID Connect scheme")
         self._agent_card = card
         self._interface_url = interface_url.rstrip("/")
+        self._agent_card_signature_status = signature_status
         return card
 
     @property
