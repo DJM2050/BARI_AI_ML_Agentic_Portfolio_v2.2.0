@@ -313,3 +313,84 @@ def test_client_denies_poll_when_durable_correlation_disagrees(tmp_path):
     with pytest.raises(PermissionError, match="expected BARI task"):
         client.get_task("remote-persisted", expected_bari_task_id="bari-other")
     assert len(transport.requests) == 1
+
+
+def signed_card():
+    value = card()
+    value["signatures"] = [{
+        "protected": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpPU0UiLCJraWQiOiJ0ZXN0LWtleSJ9",
+        "signature": "c2lnbmF0dXJl",
+    }]
+    return value
+
+
+def test_signed_agent_card_requires_and_uses_trusted_verifier():
+    transport = FakeTransport([(200, signed_card())])
+    verified_cards = []
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=transport,
+        agent_card_signature_verifier=lambda value: verified_cards.append(value) is None or True,
+    )
+    client.discover()
+    assert client.agent_card_signature_status == "verified"
+    assert verified_cards[0]["name"] == "Example Agent"
+
+
+def test_signed_agent_card_fails_closed_without_verifier():
+    client = make_client(FakeTransport([(200, signed_card())]))
+    with pytest.raises(A2ATransportError, match="no trusted JWS verifier"):
+        client.discover()
+    assert client.agent_card_signature_status == "not_discovered"
+
+
+def test_signed_agent_card_fails_closed_when_verifier_rejects_signature():
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=FakeTransport([(200, signed_card())]),
+        agent_card_signature_verifier=lambda _card: False,
+    )
+    with pytest.raises(A2ATransportError, match="not trusted"):
+        client.discover()
+
+
+def test_signed_agent_card_verifier_exception_fails_closed():
+    def broken(_card):
+        raise RuntimeError("private key resolver detail")
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=FakeTransport([(200, signed_card())]),
+        agent_card_signature_verifier=broken,
+    )
+    with pytest.raises(A2ATransportError, match="verification failed"):
+        client.discover()
+
+
+def test_local_policy_can_require_signed_agent_cards():
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=FakeTransport([(200, card())]),
+        require_signed_agent_card=True,
+    )
+    with pytest.raises(A2ATransportError, match="signature is required"):
+        client.discover()
+
+
+def test_agent_card_rejects_malformed_signature_shape():
+    value = card()
+    value["signatures"] = [{"protected": "header-without-signature"}]
+    client = A2AHttpJsonClient(
+        "https://agent.example.com", lambda: "a" * 32,
+        transport=FakeTransport([(200, value)]),
+        agent_card_signature_verifier=lambda _card: True,
+    )
+    with pytest.raises(A2ATransportError, match="invalid JWS shape"):
+        client.discover()
+
+
+def test_require_signed_agent_card_flag_must_be_boolean():
+    with pytest.raises(ValueError, match="boolean"):
+        A2AHttpJsonClient(
+            "https://agent.example.com", lambda: "a" * 32,
+            require_signed_agent_card="yes",
+        )
