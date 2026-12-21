@@ -95,3 +95,43 @@ def assess_document(submission: DocumentSubmission, *, max_size_bytes: int = 25_
             "Robot execution require separate BARI approval and downstream controls."
         ),
     )
+
+
+def enqueue_approved_document(
+    assessment: DocumentAssessment,
+    submission: DocumentSubmission,
+    *,
+    uipath_client,
+    queue_name: str,
+    approval_id: str | None,
+):
+    """Submit metadata to a UiPath queue after eligibility and BARI approval.
+
+    The UiPath client independently verifies approval for the exact
+    queue/reference scope before making its network request. No document
+    bytes or extracted content are included in SpecificContent.
+    """
+    if not isinstance(assessment, DocumentAssessment) or not isinstance(submission, DocumentSubmission):
+        raise ValueError("assessment and submission must be validated document records")
+    if assessment.document_id != submission.document_id or assessment.document_sha256 != submission.sha256:
+        raise ValueError("assessment does not match the submitted document")
+    if assessment.status != "ready_for_approval" or not assessment.uipath_queue_candidate:
+        raise PermissionError("document is not eligible for UiPath queue submission")
+    if not approval_id:
+        raise PermissionError("BARI approval is required before UiPath queue submission")
+
+    return uipath_client.add_queue_item(
+        queue_name=queue_name,
+        reference=submission.document_id,
+        specific_content={
+            "documentId": submission.document_id,
+            "filename": submission.filename,
+            "mediaType": submission.media_type,
+            "sizeBytes": submission.size_bytes,
+            "sha256": submission.sha256,
+            "sourceSystem": submission.source_system,
+            "requestedOperation": submission.requested_operation,
+        },
+        approval_id=approval_id,
+        priority="Normal",
+    )
