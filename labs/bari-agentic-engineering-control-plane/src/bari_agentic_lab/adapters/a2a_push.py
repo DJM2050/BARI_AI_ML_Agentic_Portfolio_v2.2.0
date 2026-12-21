@@ -10,8 +10,6 @@ import hashlib
 import hmac
 import time
 from dataclasses import dataclass
-from typing import Any, Mapping
-
 from .a2a_callbacks import ReplayStore
 from .a2a_stream import A2AStreamError, A2AStreamEvent, parse_sse_json_data, parse_stream_response
 
@@ -47,10 +45,10 @@ def verify_a2a_push_notification(
     """
     if not isinstance(raw_body, bytes) or not raw_body or len(raw_body) > 1_000_000:
         raise A2APushVerificationError("push body must contain 1-1000000 bytes")
-    if not isinstance(expected_bearer_token, str) or len(expected_bearer_token) < 32:
+    if not isinstance(expected_bearer_token, str) or not expected_bearer_token.isascii() or len(expected_bearer_token) < 32:
         raise A2APushVerificationError("push bearer credential is not configured securely")
-    if not isinstance(authorization_header, str):
-        raise A2APushVerificationError("push authorization header is missing")
+    if not isinstance(authorization_header, str) or not authorization_header.isascii():
+        raise A2APushVerificationError("push authorization header is missing or malformed")
     scheme, separator, credential = authorization_header.partition(" ")
     if not separator or scheme.lower() != "bearer" or not credential:
         raise A2APushVerificationError("push authorization must use Bearer credentials")
