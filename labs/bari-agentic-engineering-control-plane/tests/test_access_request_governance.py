@@ -103,6 +103,7 @@ def test_wf12_standard_duration_is_limited_to_90_days():
     [
         {"requested_roles": ("unknown_role",)},
         {"requested_roles": ("read_only", "read_only")},
+        {"requested_roles": (["read_only"],)},
         {"duration_days": True},
         {"business_justification": "short"},
         {"approvals": (approval("manager", "manager-001"), approval("manager", "manager-002"))},
