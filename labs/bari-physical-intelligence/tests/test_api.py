@@ -786,8 +786,8 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
 
         date_filtered = self.client.get(
             "/v1/ros2/fleet/summary"
-            f"?created_after={(datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()}"
-            f"&created_before={(datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()}",
+            f"?created_after={(datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat().replace('+00:00', 'Z')}"
+            f"&created_before={(datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat().replace('+00:00', 'Z')}",
             headers=self.headers,
         )
         self.assertEqual(date_filtered.status_code, 200, date_filtered.text)
