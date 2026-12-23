@@ -13,16 +13,17 @@ import os
 import uuid
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AuditRow, ExecutionRow, ObservationRow, RobotMissionRow, build_database
+from .db import AuditRow, ExecutionRow, InspectionRunRow, ObservationRow, RobotMissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
+from .vision import BoundingBox, Detection, InspectionFrame, evaluate_inspection
 
 
 class ObservationIn(BaseModel):
@@ -181,6 +182,76 @@ class RobotNavigationOut(BaseModel):
     battery_start_percent: float
     battery_remaining_estimate_percent: float
     reason: str
+    created_at: datetime
+
+
+class BoundingBoxIn(BaseModel):
+    x_min: float = Field(ge=0.0, le=1.0)
+    y_min: float = Field(ge=0.0, le=1.0)
+    x_max: float = Field(ge=0.0, le=1.0)
+    y_max: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def min_coordinates_precede_max(self):
+        if self.x_min >= self.x_max or self.y_min >= self.y_max:
+            raise ValueError("bounding box minima must be less than maxima")
+        return self
+
+
+class DetectionIn(BaseModel):
+    label: str = Field(min_length=1, max_length=96)
+    confidence: float = Field(ge=0.0, le=1.0)
+    bounding_box: BoundingBoxIn
+
+
+class InspectionIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    frame_id: str = Field(min_length=1, max_length=128)
+    domain: Domain
+    source_id: str = Field(min_length=1, max_length=128)
+    captured_at: datetime
+    image_width: int = Field(ge=1, le=20000)
+    image_height: int = Field(ge=1, le=20000)
+    model_id: str = Field(min_length=1, max_length=128)
+    model_version: str = Field(min_length=1, max_length=64)
+    detections: list[DetectionIn] = Field(default_factory=list, max_length=500)
+    minimum_confidence: float = Field(default=0.40, ge=0.0, le=1.0)
+
+    @field_validator("captured_at")
+    @classmethod
+    def captured_timestamp_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("captured_at must include a timezone offset")
+        return value
+
+    @field_validator("minimum_confidence")
+    @classmethod
+    def minimum_confidence_must_be_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("minimum_confidence must be finite")
+        return value
+
+
+class InspectionFindingOut(BaseModel):
+    label: str
+    confidence: float
+    severity: str
+    recommendation: str
+    bounding_box: BoundingBoxIn
+
+
+class InspectionOut(BaseModel):
+    inspection_id: str
+    frame_id: str
+    domain: str
+    source_id: str
+    model_id: str
+    model_version: str
+    risk: str
+    findings: list[InspectionFindingOut]
+    explanation: str
+    evaluated_at: datetime
     created_at: datetime
 
 
@@ -501,6 +572,124 @@ def create_app(
                 battery_start_percent=row.battery_start_percent,
                 battery_remaining_estimate_percent=row.battery_remaining_estimate_percent,
                 reason=row.reason,
+                created_at=datetime.fromisoformat(row.created_at),
+            )
+            for row in rows
+        ]
+
+    @app.post(
+        "/v1/inspections/evaluate",
+        response_model=InspectionOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def evaluate_inspection_frame(
+        payload: InspectionIn,
+        session: Session = Depends(session_dependency),
+    ):
+        detections = tuple(
+            Detection(
+                label=item.label,
+                confidence=item.confidence,
+                bounding_box=BoundingBox(
+                    x_min=item.bounding_box.x_min,
+                    y_min=item.bounding_box.y_min,
+                    x_max=item.bounding_box.x_max,
+                    y_max=item.bounding_box.y_max,
+                ),
+            )
+            for item in payload.detections
+        )
+        frame = InspectionFrame(
+            frame_id=payload.frame_id,
+            domain=payload.domain,
+            source_id=payload.source_id,
+            captured_at=payload.captured_at,
+            image_width=payload.image_width,
+            image_height=payload.image_height,
+            model_id=payload.model_id,
+            model_version=payload.model_version,
+            detections=detections,
+        )
+        try:
+            result = evaluate_inspection(frame, minimum_confidence=payload.minimum_confidence)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        inspection_id = str(uuid.uuid4())
+        created_at = _utc_now()
+        findings_data = [
+            {
+                "label": item.label,
+                "confidence": item.confidence,
+                "severity": item.severity.value,
+                "recommendation": item.recommendation,
+                "bounding_box": {
+                    "x_min": item.bounding_box.x_min,
+                    "y_min": item.bounding_box.y_min,
+                    "x_max": item.bounding_box.x_max,
+                    "y_max": item.bounding_box.y_max,
+                },
+            }
+            for item in result.findings
+        ]
+        session.add(InspectionRunRow(
+            inspection_id=inspection_id,
+            frame_id=result.frame_id,
+            domain=result.domain,
+            source_id=result.source_id,
+            model_id=result.model_id,
+            model_version=result.model_version,
+            risk=result.risk.value,
+            findings_json=json.dumps(findings_data, separators=(",", ":")),
+            explanation=result.explanation,
+            evaluated_at=result.evaluated_at.isoformat(),
+            created_at=created_at.isoformat(),
+        ))
+        session.commit()
+        return InspectionOut(
+            inspection_id=inspection_id,
+            frame_id=result.frame_id,
+            domain=result.domain,
+            source_id=result.source_id,
+            model_id=result.model_id,
+            model_version=result.model_version,
+            risk=result.risk.value,
+            findings=findings_data,
+            explanation=result.explanation,
+            evaluated_at=result.evaluated_at,
+            created_at=created_at,
+        )
+
+    @app.get(
+        "/v1/inspections",
+        response_model=list[InspectionOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_inspections(
+        domain: Domain | None = None,
+        source_id: str | None = Query(default=None, min_length=1, max_length=128),
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        statement = select(InspectionRunRow).order_by(InspectionRunRow.created_at.desc()).limit(limit)
+        if domain is not None:
+            statement = statement.where(InspectionRunRow.domain == domain.value)
+        if source_id is not None:
+            statement = statement.where(InspectionRunRow.source_id == source_id)
+        rows = list(session.scalars(statement))
+        return [
+            InspectionOut(
+                inspection_id=row.inspection_id,
+                frame_id=row.frame_id,
+                domain=row.domain,
+                source_id=row.source_id,
+                model_id=row.model_id,
+                model_version=row.model_version,
+                risk=row.risk,
+                findings=json.loads(row.findings_json),
+                explanation=row.explanation,
+                evaluated_at=datetime.fromisoformat(row.evaluated_at),
                 created_at=datetime.fromisoformat(row.created_at),
             )
             for row in rows
