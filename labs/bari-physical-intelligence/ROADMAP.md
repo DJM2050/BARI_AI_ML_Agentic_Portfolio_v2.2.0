@@ -16,6 +16,7 @@
 - Ordered, idempotent Nav2 telemetry persistence for progress, pose, timing, distance, recovery count and tracking-error feedback.
 - Read-only per-mission analytics endpoint with progress delta, telemetry span, latest pose and aggregate tracking-error metrics.
 - Filtered fleet analytics with per-robot breakdowns and paginated, historical read-only telemetry replay.
+- Bounded, authenticated observation anomaly review using per-asset median/MAD statistics, quality filtering, minimum-baseline safeguards and explainable findings; no control actions.
 - Automated unit/API tests, ROS-independent ROS2 adapter tests, migration checks, Compose validation and CI.
 
 ## Simulation and digital-twin expansion
