@@ -212,7 +212,10 @@ class BARI_PI_Nav2MissionWorker(Node):
 
 def main(args=None) -> None:
     if os.getenv("BARI_PI_SIMULATION_ONLY") != "1":
-        raise SystemExit("Refusing to start: set BARI_PI_SIMULATION_ONLY=1 for the Gazebo simulation profile")
+        raise SystemExit("Refusing to start: explicitly set BARI_PI_SIMULATION_ONLY=1 for the Gazebo simulation profile")
+    ros_domain_id = os.getenv("ROS_DOMAIN_ID", "")
+    if not ros_domain_id.isdigit() or int(ros_domain_id) > 232:
+        raise SystemExit("Refusing to start: set ROS_DOMAIN_ID to a dedicated integer from 0 to 232")
     rclpy.init(args=args)
     node = None
     try:
