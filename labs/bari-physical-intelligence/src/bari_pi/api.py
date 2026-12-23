@@ -40,11 +40,21 @@ class ObservationIn(BaseModel):
             raise ValueError("observed_at must include a timezone offset")
         return value
 
-    @field_validator("value")
+    @field_validator("value", mode="before")
     @classmethod
-    def value_must_be_finite(cls, value: float) -> float:
-        if not math.isfinite(value):
+    def value_must_be_finite(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("value must be numeric, not boolean")
+        numeric = float(value)
+        if not math.isfinite(numeric):
             raise ValueError("value must be finite")
+        return numeric
+
+    @field_validator("quality")
+    @classmethod
+    def quality_must_be_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("quality must be finite")
         return value
 
 
