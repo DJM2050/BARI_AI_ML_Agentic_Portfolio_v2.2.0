@@ -128,6 +128,19 @@ class AssetRegistryApiTests(unittest.TestCase):
         invalid = self.client.get("/v1/assets?limit=501", headers=self.headers)
         self.assertEqual(invalid.status_code, 422)
 
+    def test_asset_metrics_are_aggregated_without_asset_identifiers(self):
+        created = self.create_asset(tag="METRIC-ASSET-01")
+        self.assertEqual(created.status_code, 201, created.text)
+        metrics = self.client.get("/metrics", headers=self.headers)
+        self.assertEqual(metrics.status_code, 200, metrics.text)
+        self.assertIn("bari_pi_assets_total 1", metrics.text)
+        self.assertIn(
+            'bari_pi_assets_by_domain_and_status{domain="facilities",status="active"} 1',
+            metrics.text,
+        )
+        self.assertNotIn("METRIC-ASSET-01", metrics.text)
+        self.assertNotIn(created.json()["asset_id"], metrics.text)
+
     def test_observation_asset_link_requires_active_matching_asset(self):
         registered = self.create_asset(tag="CABINET-17")
         self.assertEqual(registered.status_code, 201, registered.text)
