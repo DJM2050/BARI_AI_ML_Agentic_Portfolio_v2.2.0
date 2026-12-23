@@ -101,7 +101,8 @@ class HttpObservationSinkTests(unittest.TestCase):
         }
 
         class FakeResponse:
-            status = 201
+            def __init__(self, status):
+                self.status = status
 
             def __enter__(self):
                 return self
@@ -109,8 +110,14 @@ class HttpObservationSinkTests(unittest.TestCase):
             def __exit__(self, *_args):
                 return False
 
-        with patch("bari_pi.mqtt_gateway.urlopen", return_value=FakeResponse()) as mocked:
-            event_gateway.ingest("bari/v1/observations/facilities/rack-01", json.dumps(payload))
+        for acknowledged_status in (201, 200):
+            with patch(
+                "bari_pi.mqtt_gateway.urlopen",
+                return_value=FakeResponse(acknowledged_status),
+            ) as mocked:
+                event_gateway.ingest(
+                    "bari/v1/observations/facilities/rack-01", json.dumps(payload)
+                )
 
         request = mocked.call_args.args[0]
         self.assertEqual(request.full_url, "http://127.0.0.1:8000/v1/observations")
