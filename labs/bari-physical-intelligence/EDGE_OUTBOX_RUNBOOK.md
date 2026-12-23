@@ -13,7 +13,7 @@ from bari_pi.mqtt_gateway import HttpObservationSink, MQTTObservationGateway
 from bari_pi.outbox import DurableObservationOutbox
 
 # Use a protected persistent filesystem path with restrictive permissions.
-outbox = DurableObservationOutbox("/var/lib/bari-pi/edge-outbox.sqlite")
+outbox = DurableObservationOutbox("/var/lib/bari-pi/edge-outbox.sqlite", max_events=100_000)
 gateway = MQTTObservationGateway(outbox.enqueue)
 
 # Resolve the credential from a secret manager or protected environment.
@@ -44,12 +44,16 @@ The sample deliberately does not create or connect an MQTT client, start a backg
 ```python
 status = outbox.status()
 dead_letters = outbox.list_dead_letters(limit=100)
+metrics_text = outbox.prometheus_metrics()
 
 # After an operator has resolved the cause, requeue one event:
 outbox.retry_dead_letter("edge-event-id")
+
+# Only after exporting/retaining evidence and explicit operator review:
+outbox.discard_dead_letter("edge-event-id")
 ```
 
-Flush reports include attempted, delivered, retried, dead-lettered, pending and total dead-letter counts. Only the exception class is retained as the last error type; exception messages and telemetry payloads are not written into the dead-letter metadata. Application logging should also redact credentials and payload content.
+Flush reports include attempted, delivered, retried, dead-lettered, pending and total dead-letter counts. The queue has a configurable total-row cap (`max_events`, default 100,000, hard maximum 1,000,000); it rejects new events when full instead of growing without bound. Queue status exposes the configured capacity and whether it has been reached. A manual dead-letter discard is available only for an explicitly reviewed and externally archived record. Only the exception class is retained as the last error type; exception messages and telemetry payloads are not written into the dead-letter metadata. Application logging should also redact credentials and payload content.
 
 ## API delivery contract
 
@@ -65,11 +69,11 @@ Flush reports include attempted, delivered, retried, dead-lettered, pending and 
 - Keep the SQLite file on durable local storage. WAL mode may create companion `-wal` and `-shm` files; protect the entire directory.
 - Apply host disk encryption where required by the data classification. Back up the outbox using a SQLite-consistent backup method and test restoration.
 - Monitor pending count, oldest pending age and dead-letter count from the library's `status()` and `list_dead_letters()` interfaces. Export these to the gateway's own monitoring system.
-- Bound disk use operationally. The prototype has per-flush bounds but no automatic TTL, maximum total rows, retention cleanup or disk-quota manager.
+- Bound disk use operationally. The prototype enforces a configurable maximum total row count but has no automatic TTL, retention cleanup or byte-level disk quota manager. Monitor actual file/WAL size as well as row count.
 - Use synthetic/reference telemetry in this lab. Do not queue customer or production OT data without an approved data-handling design.
 - Rotate API credentials through the approved secret process. The API key remains a shared prototype credential, not per-device identity.
 - MQTT broker TLS/mTLS, topic ACLs, QoS, retained-message policy, broker reconnects and device identity remain external integration responsibilities.
 
 ## Explicit limitations
 
-The outbox is a durable local queue with at-least-once retries, not exactly-once distributed delivery. It has no built-in scheduler, MQTT subscriber, broker session, tenant routing, batch network flush, queue compaction or automatic dead-letter replay. The HTTP API idempotency protects the event identity at the destination; it does not establish trusted device identity or prove source authenticity.
+The outbox is a durable local queue with at-least-once retries, fixed aggregate Prometheus gauges for queue depth/age/dead letters/capacity, and a fail-closed row capacity; it is not exactly-once distributed delivery. It has no built-in scheduler, MQTT subscriber, broker session, tenant routing, batch network flush, queue compaction or automatic dead-letter replay. The HTTP API idempotency protects the event identity at the destination; it does not establish trusted device identity or prove source authenticity.
