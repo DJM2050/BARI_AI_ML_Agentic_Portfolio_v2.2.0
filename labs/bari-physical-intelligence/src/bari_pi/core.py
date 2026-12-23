@@ -1,0 +1,124 @@
+"""Validated event contracts and fail-closed policy controls."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import StrEnum
+from typing import Any
+import hashlib
+import json
+
+
+class Domain(StrEnum):
+    ROBOTICS = "robotics"
+    TELECOM = "telecom"
+    FACILITIES = "facilities"
+
+
+class ActionClass(StrEnum):
+    OBSERVE = "observe"
+    RECOMMEND = "recommend"
+    CONSEQUENTIAL = "consequential"
+
+
+@dataclass(frozen=True)
+class Observation:
+    event_id: str
+    domain: Domain
+    source_id: str
+    metric: str
+    value: float
+    unit: str
+    observed_at: datetime
+    quality: float = 1.0
+
+    def validate(self) -> None:
+        if not self.event_id.strip() or not self.source_id.strip():
+            raise ValueError("event_id and source_id are required")
+        if not self.metric.strip() or not self.unit.strip():
+            raise ValueError("metric and unit are required")
+        if not isinstance(self.value, (int, float)):
+            raise ValueError("value must be numeric")
+        if not 0.0 <= self.quality <= 1.0:
+            raise ValueError("quality must be between 0 and 1")
+        if self.observed_at.tzinfo is None:
+            raise ValueError("observed_at must be timezone-aware")
+
+
+@dataclass(frozen=True)
+class Approval:
+    approval_id: str
+    action: str
+    target_id: str
+    approved_by: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class Decision:
+    allowed: bool
+    reason: str
+    action: str
+    target_id: str
+    audit_digest: str
+
+
+def _digest(payload: dict[str, Any]) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+class PolicyEngine:
+    """Deterministic policy gate. Never delegates authorization to an AI model."""
+
+    def decide(
+        self,
+        action: str,
+        target_id: str,
+        action_class: ActionClass,
+        approval: Approval | None = None,
+        now: datetime | None = None,
+    ) -> Decision:
+        current = now or datetime.now(timezone.utc)
+        allowed = action_class != ActionClass.CONSEQUENTIAL
+        reason = "non-consequential simulation action"
+
+        if action_class == ActionClass.CONSEQUENTIAL:
+            allowed = bool(
+                approval
+                and approval.approval_id.strip()
+                and approval.approved_by.strip()
+                and approval.action == action
+                and approval.target_id == target_id
+                and approval.expires_at.tzinfo is not None
+                and current < approval.expires_at
+            )
+            reason = "exact-scope approval accepted" if allowed else "approval missing, expired, or scope mismatch"
+
+        payload = {
+            "allowed": allowed,
+            "reason": reason,
+            "action": action,
+            "target_id": target_id,
+            "evaluated_at": current.isoformat(),
+        }
+        return Decision(allowed, reason, action, target_id, _digest(payload))
+
+
+class SimulationExecutor:
+    """In-memory-only executor. Deliberately has no hardware/network adapter."""
+
+    def __init__(self) -> None:
+        self.executed: list[dict[str, str]] = []
+
+    def execute(self, decision: Decision) -> dict[str, str]:
+        if not decision.allowed:
+            raise PermissionError(decision.reason)
+        record = {
+            "action": decision.action,
+            "target_id": decision.target_id,
+            "audit_digest": decision.audit_digest,
+            "execution": "SIMULATED",
+        }
+        self.executed.append(record)
+        return record
