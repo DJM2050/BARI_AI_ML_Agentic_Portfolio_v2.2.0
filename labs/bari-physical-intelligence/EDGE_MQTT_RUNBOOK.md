@@ -1,0 +1,71 @@
+# BARI PI — Live MQTT Edge Gateway
+
+## Scope
+
+The optional Paho MQTT subscriber connects a broker to the local durable SQLite outbox. It uses MQTT 3.1.1, Paho callback API VERSION2, a persistent client session and TLS certificate verification. QoS 1/2 messages are acknowledged only after the validated observation has been committed to SQLite. The service starts only when an operator installs the optional extra and explicitly runs `bari-pi-edge-mqtt`.
+
+Official implementation references: [Eclipse Paho Python client documentation](https://eclipse.dev/paho/clients/python/docs/), [manual acknowledgement and Client API](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html), [Paho callback API versions](https://eclipse.dev/paho/files/paho.mqtt.python/html/types.html).
+
+## Install
+
+```bash
+python -m pip install -e ".[api,edge-mqtt]"
+```
+
+## Configure
+
+Set the following values in a protected service environment or secret manager. Do not commit `.env` files containing credentials.
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `BARI_PI_MQTT_HOST` | Yes | Broker DNS name or IP; hostname only, not a URL |
+| `BARI_PI_MQTT_PORT` | No | TLS listener port; default 8883 |
+| `BARI_PI_MQTT_CLIENT_ID` | Yes | Unique stable client ID for the persistent broker session |
+| `BARI_PI_MQTT_CA_CERTS` | Yes | CA file used to validate the broker certificate |
+| `BARI_PI_MQTT_CLIENT_CERT` | mTLS only | Client certificate path; must be paired with key |
+| `BARI_PI_MQTT_CLIENT_KEY` | mTLS only | Client private-key path; must be paired with certificate |
+| `BARI_PI_MQTT_USERNAME` | No | Broker username; must be paired with password |
+| `BARI_PI_MQTT_PASSWORD` | No | Broker password; must be paired with username |
+| `BARI_PI_MQTT_QOS` | No | Subscription QoS 1 or 2; default 1 |
+| `BARI_PI_MQTT_KEEPALIVE` | No | Keepalive seconds, 10–3600; default 60 |
+| `BARI_PI_API_BASE_URL` | Yes | BARI PI API origin; HTTPS except local loopback development |
+| `BARI_PI_API_KEY` | Yes | BARI API key from secret manager |
+| `BARI_PI_EDGE_OUTBOX_PATH` | Yes | Persistent writable SQLite file path |
+| `BARI_PI_EDGE_OUTBOX_MAX_EVENTS` | No | Total queue row cap; default 100,000 |
+| `BARI_PI_EDGE_FLUSH_INTERVAL_SECONDS` | No | Background flush interval, 0.5–3600 seconds; default 5 |
+| `BARI_PI_EDGE_FLUSH_BATCH_SIZE` | No | Flush size 1–250; default 50 |
+| `BARI_PI_EDGE_FLUSH_MAX_ATTEMPTS` | No | Retry attempts 1–20; default 8 |
+
+## Run
+
+```bash
+bari-pi-edge-mqtt
+```
+
+The process starts one Paho network loop and a separate supervised outbox flusher. Paho resubscribes in `on_connect` after reconnect. Press Ctrl+C for a graceful stop. The runner logs counts and error types only; it does not log raw message payloads, passwords, API keys or private keys.
+
+## Delivery semantics
+
+- The exact subscription is `bari/v1/observations/+/+` and messages are validated by the BARI schema/topic contract.
+- On QoS 1 or 2, `manual_ack=True` is used. The callback validates the observation, commits it to SQLite, then sends the broker acknowledgement.
+- If parsing or local persistence fails, the QoS 1/2 message remains unacknowledged. A persistent broker session may redeliver it after reconnection; investigate poison messages and outbox capacity alarms rather than silently acknowledging invalid data.
+- Exact-content redeliveries already in the outbox are idempotently treated as accepted and can be acknowledged. Reusing an event ID with changed content raises a conflict and withholds acknowledgement.
+- QoS 0 messages may be persisted after receipt but have no protocol acknowledgement or broker redelivery guarantee. Publishers should use QoS 1 or 2 for telemetry that must survive transport interruptions.
+- After local persistence, the separate flusher forwards observations through the authenticated HTTPS API. The API's exact-content idempotency protects ambiguous remote retries. A rejected/conflicting event is retried to the configured limit and then dead-lettered.
+- Delivery is at-least-once, not a distributed exactly-once guarantee.
+
+## Broker and host hardening
+
+- Use a dedicated broker listener protected by TLS. Trust only the intended CA and keep certificate hostname verification enabled; the code does not enable insecure TLS mode.
+- Prefer mTLS or broker-managed per-device identities and least-privilege ACLs. Restrict the subscriber to the BARI topic subtree and its own client ID/session.
+- Configure broker-side persistent-session expiry, queue limits, message-size limits, rate limits, retained-message policy and audit logs. Those are broker responsibilities.
+- Set QoS 1/2 on publishers, not only the subscriber. A subscription QoS cannot upgrade a QoS 0 publish into a broker-confirmed delivery.
+- Protect the SQLite directory and WAL/SHM files, apply host encryption where required, and monitor database/WAL byte size in addition to the row cap. The package does not impose a disk-byte quota or retention expiry.
+- Restrict outbound traffic to the approved broker and BARI API endpoints. Protect API credentials and client private keys through the host secret manager.
+- Run under a dedicated non-root service account. Define restart policy, log rotation, disk monitoring and a documented dead-letter operator process.
+
+## Verification
+
+CI uses a fake Paho client and fake certificates to check TLS setup, manual-ack configuration, persistent sessions, resubscription after reconnect, ack-after-commit ordering, duplicate idempotency, changed-content rejection, withheld acknowledgements on persistence failure and the QoS 0 boundary. Hosted CI does not connect to a real broker.
+
+A local broker acceptance run still requires a customer/site-approved broker, CA/trust material, authorized topic ACLs, client credentials, a defined session expiry and test publishers. Do not use a public broker for operational or sensitive telemetry. The live broker integration is implemented but not runtime-certified by repository CI.
