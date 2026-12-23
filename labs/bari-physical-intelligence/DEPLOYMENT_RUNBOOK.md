@@ -51,11 +51,11 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 
 The optional edge outbox is a separate local SQLite component; it is not part of the API/PostgreSQL Compose service. Install the package on the edge host, create a protected persistent directory for the SQLite database, and run the callback and flusher from a supervised gateway process. Follow [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) and [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md).
 
-The edge host owns MQTT client lifecycle, broker TLS/mTLS, topic ACLs, reconnect behavior, a separate scheduled flush loop and queue monitoring. Restrict the database directory to the gateway service account and protect the database plus WAL/SHM files. Define disk quotas and retention before production use; the current library does not automatically expire old rows or enforce a total database size.
+The edge host owns MQTT client lifecycle, broker TLS/mTLS, topic ACLs, reconnect behavior, a separate scheduled flush loop and queue monitoring. Restrict the database directory to the gateway service account and protect the database plus WAL/SHM files. The outbox enforces a configurable maximum row count (default 100,000; hard maximum 1,000,000) but has no automatic TTL or byte-level quota. Monitor SQLite, WAL and SHM file sizes and define retention/cleanup before production use.
 
 ## ROS 2 simulation worker
 
-The ROS 2/Nav2 worker is not part of the API Compose stack. It must be installed and launched separately on a ROS 2 Lyrical + Gazebo Jetty host, following [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md). Do not attach it to a ROS domain containing physical robots or production Nav2 action servers.
+The ROS 2/Nav2 worker is not part of the API Compose stack. It must be installed and launched separately on a ROS 2 Lyrical + Gazebo Jetty host, following [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md). Before launch, explicitly set `BARI_PI_SIMULATION_ONLY=1`, assign a dedicated `ROS_DOMAIN_ID`, and run `scripts/preflight_bari_pi_nav2_simulation.sh`. The launcher will not set these guards on the operator's behalf. A unique domain ID alone does not provide network isolation; do not attach it to a domain or network containing physical robots or production Nav2 action servers.
 
 ## Known limitations
 
@@ -65,7 +65,7 @@ The ROS 2/Nav2 worker is not part of the API Compose stack. It must be installed
 - Audit rows are not tamper-proof or immutable storage.
 - Single-instance service; high availability, horizontal scaling, distributed event streaming and disaster-recovery targets are not implemented.
 - The sample thresholds in the digital-twin projector are illustrative, not approved operating limits.
-- The ROS 2 package and Nav2/Gazebo launch profile are included, but the full Gazebo runtime has not been executed by the hosted CI. Complete the local runtime acceptance steps in [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) before treating the simulation integration as runtime-verified.
+- The ROS 2 package and Nav2/Gazebo launch profile are included, but the full Gazebo runtime has not been executed by hosted CI or verified on a local simulation host. Complete the local runtime acceptance steps in [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) before treating the simulation integration as runtime-verified.
 - No physical hardware, live MQTT broker, OPC UA or Isaac Sim integration is connected.
 
 Do not promote this stack to production OT or safety-critical use until the architecture, identity, authorization, audit, resilience, migrations, performance, threat model and domain-specific safety case have passed independent review.
