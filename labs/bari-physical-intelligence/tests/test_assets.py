@@ -174,12 +174,53 @@ class AssetRegistryApiTests(unittest.TestCase):
             headers=self.headers,
         )
         self.assertEqual(retired.status_code, 200)
+        identical_retry = self.client.post(
+            "/v1/observations",
+            json=base,
+            headers=self.headers,
+        )
+        self.assertEqual(identical_retry.status_code, 200, identical_retry.text)
         after_retire = self.client.post(
             "/v1/observations",
             json={**base, "event_id": "asset-linked-event-05"},
             headers=self.headers,
         )
         self.assertEqual(after_retire.status_code, 409)
+
+    def test_inspection_can_be_linked_to_registered_asset(self):
+        registered = self.create_asset(tag="CABINET-VISION-01")
+        self.assertEqual(registered.status_code, 201, registered.text)
+        asset_id = registered.json()["asset_id"]
+        payload = {
+            "frame_id": "asset-linked-frame-01",
+            "asset_id": asset_id,
+            "domain": "facilities",
+            "source_id": "CABINET-VISION-01",
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+            "image_width": 640,
+            "image_height": 480,
+            "model_id": "synthetic-detector",
+            "model_version": "synthetic-1",
+            "detections": [{
+                "label": "hot_spot",
+                "confidence": 0.92,
+                "bounding_box": {
+                    "x_min": 0.1, "y_min": 0.1, "x_max": 0.4, "y_max": 0.5
+                },
+            }],
+        }
+        response = self.client.post(
+            "/v1/inspections/evaluate", json=payload, headers=self.headers
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()["asset_id"], asset_id)
+
+        mismatch = self.client.post(
+            "/v1/inspections/evaluate",
+            json={**payload, "frame_id": "asset-linked-frame-02", "source_id": "OTHER"},
+            headers=self.headers,
+        )
+        self.assertEqual(mismatch.status_code, 409, mismatch.text)
 
 
 if __name__ == "__main__":
