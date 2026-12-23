@@ -18,6 +18,7 @@ This implementation is an additive platform lab within the canonical BARI Techno
 | Exact-scope approval gate for consequential simulated actions | Implemented |
 | Audit and simulated execution persistence | Implemented |
 | Rules-based cross-domain digital-twin state projection | Implemented |
+| Persisted baseline/degraded/critical scenario runner | Implemented |
 | Automated unit, digital-twin and API integration tests | Included |
 | Non-root container and private PostgreSQL Compose template | Included |
 | ROS 2, Gazebo, Isaac Sim adapters | Planned; not connected |
@@ -59,6 +60,7 @@ All `/v1` endpoints require the `X-API-Key` header. `/health` is a minimal unaut
 | `POST /v1/observations` | Validate and persist a domain observation |
 | `GET /v1/observations` | Filter observations by domain/source |
 | `GET /v1/twin/state` | Project stored observations into domain-aware risk states |
+| `POST /v1/simulations/scenarios/{scenario_name}` | Run baseline, degraded or critical synthetic events across all three domains and persist them |
 | `POST /v1/actions/evaluate` | Evaluate policy and persist a decision audit |
 | `POST /v1/simulations/actions` | Execute an allowed action in the simulation ledger only |
 | `GET /v1/audit` | Read decision audit records |
