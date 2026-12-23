@@ -26,26 +26,26 @@
 
 ## Simulation and digital-twin expansion
 
-- ROS 2/Nav2 mission adapter prototype using the current mission contract.
-- Gazebo and Isaac Sim integration evaluation.
+- Runtime-verify the current ROS 2 Lyrical/Nav2/Gazebo Jetty pairing on an isolated simulation host; hosted CI only runs ROS-independent tests.
+- Evaluate NVIDIA Isaac Sim integration; it is not currently connected.
 - 3D asset/state model, spatial context, visualization of historical replay and digital-twin state evolution.
-- Scenario library for robot navigation, tower inspection and data-center environmental conditions.
+- Expand validated, reproducible scenario packs for robot navigation, tower inspection and data-center environmental conditions; the current Gazebo waypoint smoke set is simulation-only.
 - Hardware-in-the-loop testing using an isolated test rig only after safety review.
 
 ## Edge and platform integration
 
 - Live MQTT broker client lifecycle, TLS/mTLS, per-device identity, topic ACL, QoS, back-pressure and reconnect policy.
 - OPC UA gateway with authenticated device identity.
-- Durable edge buffering, idempotent delivery, synchronization and dead-letter handling.
+- Integrate live MQTT broker/client lifecycle, supervised flush scheduling, QoS/reconnect, device identity and operational queue management; the local durable outbox, HTTP idempotency and dead-letter mechanisms are already implemented.
 - Enterprise identity, scoped RBAC, signed approval tokens and trusted BARI ApprovalVerifier integration.
 - OpenTelemetry traces, metrics, structured logs and alerting.
 - Tenant isolation, schema evolution, backup/restore, service HA and tested disaster recovery.
 
 ## Intelligence and analytics
 
-- Integrate actual computer-vision detector providers and representative labeled datasets.
-- Calibrate confidence thresholds and evaluate precision/recall by asset class, camera, lighting and environmental conditions.
-- Add time-series anomaly detection and predictive maintenance with model registry and drift controls.
+- Train or source domain-specific detector weights under approved model/data licenses, with representative labeled datasets.
+- Calibrate confidence thresholds and evaluate precision/recall by asset class, camera, lighting and environmental conditions; the optional Ultralytics adapter is not commercially cleared by this repository.
+- Extend the deterministic baseline anomaly review into validated predictive-maintenance models with model registry, offline evaluation, drift controls and human review; current statistics are advisory only.
 - Add thermal image ingestion and calibrated thermal-camera integrations.
 - Add model provenance, signed artifacts and human-reviewed recommendations.
 
