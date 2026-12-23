@@ -1,0 +1,186 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime, timezone
+
+from fastapi.testclient import TestClient
+
+from bari_pi.api import create_app
+
+
+class AssetRegistryApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.tmp.name, "assets.db")
+        self.app = create_app(f"sqlite:///{self.db_path}", "asset-test-secret")
+        self.client = TestClient(self.app)
+        self.client.__enter__()
+        self.headers = {"X-API-Key": "asset-test-secret"}
+
+    def tearDown(self):
+        self.client.__exit__(None, None, None)
+        self.tmp.cleanup()
+
+    def create_asset(self, *, tag="SITE-01-RACK-01", parent=None, domain="facilities", site="site-01", metadata=None):
+        return self.client.post(
+            "/v1/assets",
+            json={
+                "domain": domain,
+                "site_id": site,
+                "asset_tag": tag,
+                "name": tag.replace("-", " "),
+                "asset_type": "rack",
+                "parent_asset_id": parent,
+                "location": {"building": "DC-01", "floor": "2"},
+                "metadata": metadata or {"vendor": "synthetic", "criticality": "medium"},
+            },
+            headers=self.headers,
+        )
+
+    def test_asset_crud_hierarchy_and_soft_retirement(self):
+        root = self.create_asset(tag="SITE-01-ROOM-01")
+        self.assertEqual(root.status_code, 201, root.text)
+        root_data = root.json()
+        self.assertEqual(root_data["status"], "active")
+        self.assertIsNone(root_data["parent_asset_id"])
+
+        child = self.create_asset(tag="SITE-01-RACK-01", parent=root_data["asset_id"])
+        self.assertEqual(child.status_code, 201, child.text)
+        child_id = child.json()["asset_id"]
+
+        children = self.client.get(
+            f"/v1/assets/{root_data['asset_id']}/children", headers=self.headers
+        )
+        self.assertEqual(children.status_code, 200, children.text)
+        self.assertEqual(children.json()["total"], 1)
+        self.assertEqual(children.json()["assets"][0]["asset_id"], child_id)
+
+        changed = self.client.patch(
+            f"/v1/assets/{child_id}",
+            json={"name": "Core rack A", "metadata": {"owner": "Facilities"}},
+            headers=self.headers,
+        )
+        self.assertEqual(changed.status_code, 200, changed.text)
+        self.assertEqual(changed.json()["name"], "Core rack A")
+        self.assertEqual(changed.json()["metadata"]["owner"], "Facilities")
+
+        cycle = self.client.patch(
+            f"/v1/assets/{root_data['asset_id']}",
+            json={"parent_asset_id": child_id},
+            headers=self.headers,
+        )
+        self.assertEqual(cycle.status_code, 409, cycle.text)
+
+        blocked_parent_retire = self.client.post(
+            f"/v1/assets/{root_data['asset_id']}/retire",
+            json={"reason": "decommissioned"},
+            headers=self.headers,
+        )
+        self.assertEqual(blocked_parent_retire.status_code, 409)
+
+        retired_child = self.client.post(
+            f"/v1/assets/{child_id}/retire",
+            json={"reason": "replaced during maintenance"},
+            headers=self.headers,
+        )
+        self.assertEqual(retired_child.status_code, 200, retired_child.text)
+        self.assertEqual(retired_child.json()["status"], "retired")
+        self.assertIsNotNone(retired_child.json()["retired_at"])
+
+        retired_root = self.client.post(
+            f"/v1/assets/{root_data['asset_id']}/retire",
+            json={"reason": "site retired"},
+            headers=self.headers,
+        )
+        self.assertEqual(retired_root.status_code, 200, retired_root.text)
+
+        active_list = self.client.get("/v1/assets", headers=self.headers)
+        self.assertEqual(active_list.json()["total"], 0)
+        all_list = self.client.get("/v1/assets?status=retired", headers=self.headers)
+        self.assertEqual(all_list.json()["total"], 2)
+
+        no_change = self.client.patch(
+            f"/v1/assets/{child_id}", json={"name": "cannot edit"}, headers=self.headers
+        )
+        self.assertEqual(no_change.status_code, 409)
+
+    def test_asset_registry_rejects_duplicate_tags_cross_site_parents_and_bad_metadata(self):
+        first = self.create_asset(tag="DUPLICATE-TAG", site="site-a")
+        self.assertEqual(first.status_code, 201, first.text)
+        duplicate = self.create_asset(tag="DUPLICATE-TAG", site="site-a")
+        self.assertEqual(duplicate.status_code, 409)
+
+        cross_site = self.create_asset(tag="CHILD-X", site="site-b", parent=first.json()["asset_id"])
+        self.assertEqual(cross_site.status_code, 409)
+        cross_domain = self.create_asset(tag="CHILD-Y", site="site-a", parent=first.json()["asset_id"], domain="robotics")
+        self.assertEqual(cross_domain.status_code, 409)
+        unknown_parent = self.create_asset(tag="CHILD-Z", parent="00000000-0000-0000-0000-000000000000")
+        self.assertEqual(unknown_parent.status_code, 404)
+
+        oversized = self.create_asset(tag="BIG-METADATA", metadata={"payload": "x" * 17000})
+        self.assertEqual(oversized.status_code, 422)
+        non_json = self.create_asset(tag="NAN-METADATA", metadata={"value": float("nan")})
+        self.assertEqual(non_json.status_code, 422)
+
+    def test_asset_endpoints_require_api_key_and_validate_pagination(self):
+        self.assertEqual(self.client.get("/v1/assets").status_code, 401)
+        self.assertEqual(self.client.post("/v1/assets", json={}).status_code, 401)
+        invalid = self.client.get("/v1/assets?limit=501", headers=self.headers)
+        self.assertEqual(invalid.status_code, 422)
+
+    def test_observation_asset_link_requires_active_matching_asset(self):
+        registered = self.create_asset(tag="CABINET-17")
+        self.assertEqual(registered.status_code, 201, registered.text)
+        asset_id = registered.json()["asset_id"]
+        now = datetime.now(timezone.utc).isoformat()
+        base = {
+            "event_id": "asset-linked-event-01",
+            "asset_id": asset_id,
+            "domain": "facilities",
+            "source_id": "CABINET-17",
+            "metric": "inlet_temperature",
+            "value": 24.5,
+            "unit": "celsius",
+            "observed_at": now,
+        }
+        linked = self.client.post("/v1/observations", json=base, headers=self.headers)
+        self.assertEqual(linked.status_code, 201, linked.text)
+        self.assertEqual(linked.json()["asset_id"], asset_id)
+
+        wrong_source = self.client.post(
+            "/v1/observations",
+            json={**base, "event_id": "asset-linked-event-02", "source_id": "WRONG-SOURCE"},
+            headers=self.headers,
+        )
+        self.assertEqual(wrong_source.status_code, 409)
+        wrong_domain = self.client.post(
+            "/v1/observations",
+            json={**base, "event_id": "asset-linked-event-03", "domain": "robotics"},
+            headers=self.headers,
+        )
+        self.assertEqual(wrong_domain.status_code, 409)
+
+        batch = self.client.post(
+            "/v1/observations/batch",
+            json={"events": [{**base, "event_id": "asset-linked-event-04"}]},
+            headers=self.headers,
+        )
+        self.assertEqual(batch.status_code, 201, batch.text)
+        self.assertEqual(batch.json()["observations"][0]["asset_id"], asset_id)
+
+        retired = self.client.post(
+            f"/v1/assets/{asset_id}/retire",
+            json={"reason": "asset replaced"},
+            headers=self.headers,
+        )
+        self.assertEqual(retired.status_code, 200)
+        after_retire = self.client.post(
+            "/v1/observations",
+            json={**base, "event_id": "asset-linked-event-05"},
+            headers=self.headers,
+        )
+        self.assertEqual(after_retire.status_code, 409)
+
+
+if __name__ == "__main__":
+    unittest.main()
