@@ -2,7 +2,7 @@
 
 ## Purpose and boundary
 
-The optional `YOLODetectorProvider` connects a locally provisioned Ultralytics YOLO object-detection model to the existing BARI PI `InspectionFrame` and `Detection` contracts. It loads a local `.pt` or `.onnx` file, runs inference on one local image, normalizes pixel boxes to 0–1 coordinates, records a SHA-256-derived model version identifier and returns a validated frame for the existing inspection evaluator.
+The optional `YOLODetectorProvider` connects a locally provisioned Ultralytics YOLO object-detection model to the existing BARI PI `InspectionFrame` and `Detection` contracts. It loads a local `.pt` or `.onnx` file, runs inference on one local image, normalizes pixel boxes to 0–1 coordinates, records the full model-file SHA-256 and can enforce an expected digest pinned through trusted configuration and returns a validated frame for the existing inspection evaluator.
 
 This is an inference adapter, not a trained BARI defect model. No model weights or sample photos are bundled, no remote model/image URLs are accepted, and weights are never downloaded automatically. The detector class names must be mapped to BARI's domain labels (for example `cable_damage` → `damaged_cable`). An unrecognized class remains unclassified by the inspection rules; it must not be assumed safe.
 
