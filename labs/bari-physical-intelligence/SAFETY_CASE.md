@@ -2,7 +2,7 @@
 
 ## Top-level safety claim
 
-The current BARI PI service has no physical actuator or vendor-control interface. Its only execution target is a simulation record. Inspection outputs and robot paths are advisory software results, not safety authorizations.
+The current BARI PI service has no physical actuator or vendor-control interface. The core API's action executor writes simulation records only. A separate ROS 2 worker can submit bounded goals to Nav2's `NavigateToPose` action for the Gazebo TurtleBot simulation. Inspection outputs and robot paths are not safety authorizations.
 
 ## Safety invariants
 
@@ -20,7 +20,7 @@ The current BARI PI service has no physical actuator or vendor-control interface
 - The current API approval envelope contains caller-supplied approver data. It does not authenticate the named person or verify signed approval evidence, so it must not authorize any physical action.
 - The MQTT adapter validates topic and payload consistency but does not authenticate the publisher. Live telemetry requires broker authentication, TLS/mTLS, device identity, topic ACLs and network segmentation.
 - The vision evaluator consumes detector metadata; it does not execute inference. Model confidence may be uncalibrated, and sample severity thresholds are not approved operating limits.
-- The grid-world robot planner uses four-direction movement and synthetic per-cell battery drain. It does not model kinematics, localization uncertainty, dynamics, collision envelopes, sensor latency, braking distance or physical battery behavior.
+- The grid-world robot planner uses four-direction movement and synthetic per-cell battery drain. It does not model kinematics, localization uncertainty, dynamics, collision envelopes, sensor latency, braking distance or physical battery behavior.\n- The ROS 2 worker requires `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true`, but these are configuration guards, not hardware safety interlocks. Because it uses the standard Nav2 action, it could address any compatible action server discoverable in its ROS domain. Keep that domain and network isolated from physical robots and production navigation systems.
 - The digital-twin projector uses illustrative sample thresholds rather than calibrated site alarms.
 
 ## Hazard controls required before physical pilots
