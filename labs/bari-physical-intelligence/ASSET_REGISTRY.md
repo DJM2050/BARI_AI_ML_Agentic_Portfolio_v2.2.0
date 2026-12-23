@@ -46,6 +46,8 @@ On acceptance, `asset_id` is stored on the observation or inspection row. Legacy
 
 Exact-content event retries remain idempotent even after the referenced asset is subsequently retired; only new observations against retired assets are rejected. This preserves delivery guarantees while preventing new telemetry from being associated with retired equipment.
 
+Asset counts are also exposed through fixed-cardinality Prometheus gauges by domain and lifecycle status. Asset tags, names, site IDs and UUIDs are not exported as metric labels.
+
 ## Lifecycle and history
 
 Retirement is a soft lifecycle transition, not deletion. The record, its relationships and historical observation/inspection links remain queryable. A reason and UTC retirement timestamp are stored. Retired assets cannot be edited, re-parented, or used for new linked observations/inspections. Active children must be retired before their parent.
