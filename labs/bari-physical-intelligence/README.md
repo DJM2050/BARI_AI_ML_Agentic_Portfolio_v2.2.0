@@ -71,7 +71,8 @@ bari-pi
 |---|---|
 | `POST /v1/observations` | Validate and persist a domain observation |
 | `GET /v1/observations` | Filter observations by domain/source |
-| `GET /v1/twin/state` | Project stored observations into domain-aware risk states |
+| `GET /v1/twin/state` | Project recent stored observations into domain-aware risk states |
+| `GET /v1/analytics/anomalies` | Identify explainable deviations from per-asset historical baselines using robust statistics; read-only and bounded |
 | `POST /v1/simulations/scenarios/{scenario_name}` | Run and persist baseline, degraded or critical events across three domains |
 | `POST /v1/simulations/robot-navigation` | Plan and persist an A* grid route with battery reserve checks |
 | `GET /v1/simulations/robot-missions` | Retrieve simulated robot mission history |
@@ -92,6 +93,12 @@ bari-pi
 | `POST /v1/simulations/actions` | Write an allowed simulation result only |
 | `GET /v1/audit` | Read decision audit records |
 | `GET /v1/simulations/executions` | Read simulated execution records |
+
+## Time-series analytics and explainable anomaly review
+
+The authenticated `GET /v1/analytics/anomalies` endpoint compares a recent evaluation window with a non-overlapping historical baseline for each domain/source/metric/unit series. It uses the median and median absolute deviation (MAD), with an interquartile-range fallback when needed. Quality filtering, minimum baseline samples, sensitivity threshold and response limit are configurable within bounded ranges. Zero-dispersion baselines produce an explicit review finding without inventing a normalized score. The query is capped at 20,000 recently ingested observations, and the response reports truncation.
+
+These are statistical review signals, not calibrated alarms, diagnoses, predictive-maintenance decisions or safety functions. Results should be interpreted with operating context and reviewed by a qualified domain owner. No action or mission is created by this endpoint.
 
 ## Observability
 
