@@ -85,12 +85,32 @@ bari-pi
 | `GET /v1/ros2/simulated-missions/{mission_id}/summary` | Summarize mission progress, telemetry coverage, recovery count and tracking-error trends |
 | `GET /v1/ros2/fleet/summary` | Filtered fleet-wide and per-robot mission/telemetry aggregates (simulation missions only) |
 | `GET /v1/ros2/simulated-missions/{mission_id}/replay` | Paginated historical feedback replay; read-only and never dispatched to Nav2 |
+| `GET /metrics` | Authenticated Prometheus exposition for bounded simulation fleet and Nav2 telemetry aggregates; no robot/worker labels |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
 | `POST /v1/simulations/actions` | Write an allowed simulation result only |
 | `GET /v1/audit` | Read decision audit records |
 | `GET /v1/simulations/executions` | Read simulated execution records |
+
+## Observability
+
+Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports simulation-only mission totals and fixed status buckets, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits robot IDs, worker IDs and mission identifiers to keep label cardinality bounded and avoid exposing operational identifiers. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
+
+Example scrape configuration (store credentials in the Prometheus secret mechanism for your deployment):
+
+```yaml
+scrape_configs:
+  - job_name: bari-physical-intelligence
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["127.0.0.1:8000"]
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/bari-pi-api-key
+```
+
+The API currently authenticates with `X-API-Key`, not Bearer authorization. Configure a Prometheus scrape proxy that maps the secret to the required header, or use a protected scrape integration; do not expose the endpoint publicly or weaken API authentication to accommodate a scraper.
 
 ## Architecture
 
