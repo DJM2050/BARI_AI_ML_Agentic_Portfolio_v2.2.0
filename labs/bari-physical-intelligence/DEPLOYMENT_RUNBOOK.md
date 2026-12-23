@@ -44,12 +44,12 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 - Back up the PostgreSQL volume using an approved consistent backup process and test restore procedures.
 - Rotate the database credential and API key through a controlled change; restart services after updating secrets.
 - Pin container image versions/digests and scan the application and base images before controlled deployment.
-- Apply database schema migrations before upgrading once a migration framework is introduced.
+- The container entrypoint applies Alembic migrations before starting the API. Review new migration scripts and back up the database before every upgrade.
 - Preserve audit exports in a separately controlled system before relying on them for regulated or contractual evidence.
 
 ## Known limitations
 
-- The API currently uses SQLAlchemy metadata creation at startup; formal Alembic migrations are not yet included.
+- Local development/test mode uses SQLAlchemy metadata creation by default; Compose disables it and relies on the versioned Alembic migration.
 - Shared API-key authentication is not user identity, enterprise RBAC or device identity.
 - Supplied approval envelopes are not cryptographically signed or verified against an enterprise approval authority.
 - Audit rows are not tamper-proof or immutable storage.
