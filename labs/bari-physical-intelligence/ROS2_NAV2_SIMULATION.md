@@ -116,6 +116,23 @@ accepted only while the mission is running. Feedback persistence is
 best-effort observability: a reporting failure is logged but does not alter the
 Nav2 goal or imply that a safety condition has been met.
 
+Retrieve the read-only mission summary:
+
+```bash
+curl --fail-with-body \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  "$BARI_PI_API_BASE_URL/v1/ros2/simulated-missions/$MISSION_ID/summary"
+```
+
+The summary reports sample count and sequence range, observation span, initial
+and latest available distance remaining, signed distance reduction, maximum
+reported recoveries, latest pose, and mean/maximum absolute position and
+heading tracking errors. Positive distance reduction means the reported
+remaining distance decreased; a negative value means it increased between the
+first and latest distance-bearing samples. Empty missions return a zero sample
+count and null telemetry metrics. This is a read-only analytical projection,
+not a navigation-quality guarantee or a safety threshold.
+
 The field mapping follows the [Nav2 Lyrical `NavigateToPose` action contract](https://api.nav2.org/actions/lyrical/navigatetopose.html).
 
 ## 6. Tests
