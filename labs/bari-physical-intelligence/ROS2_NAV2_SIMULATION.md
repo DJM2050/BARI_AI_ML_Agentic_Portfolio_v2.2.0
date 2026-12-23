@@ -72,19 +72,22 @@ The runner waits for the mission record to reach `succeeded`. An aborted, cancel
 Create a simulation mission:
 
 ```bash
+MISSION_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+EXPIRES_AT="$(python3 -c 'from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat())')"
+
 curl --fail-with-body -X POST "$BARI_PI_API_BASE_URL/v1/ros2/simulated-missions" \
   -H "X-API-Key: $BARI_PI_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{
-    "mission_id": "e2bc4d20-93c1-4d50-9df7-0ab130c48df1",
-    "robot_id": "bari-tb3-sim-01",
-    "frame_id": "map",
-    "target_x": 0.5,
-    "target_y": 0.0,
-    "target_yaw": 0.0,
-    "simulation_only": true,
-    "expires_at": "2027-01-01T10:05:00Z"
-  }'
+  -d "{
+    \"mission_id\": \"$MISSION_ID\",
+    \"robot_id\": \"bari-tb3-sim-01\",
+    \"frame_id\": \"map\",
+    \"target_x\": 0.5,
+    \"target_y\": 0.0,
+    \"target_yaw\": 0.0,
+    \"simulation_only\": true,
+    \"expires_at\": \"$EXPIRES_AT\"
+  }"
 ```
 
 The worker polls `GET /v1/ros2/simulated-missions?status=queued&robot_id=...`, atomically claims one mission, sends it to `NavigateToPose`, then updates the state through `POST /v1/ros2/simulated-missions/{mission_id}/status`.
