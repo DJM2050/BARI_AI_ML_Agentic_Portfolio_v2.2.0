@@ -1,5 +1,7 @@
 # BARI PI — Local Vision Inference
 
+> **Preferred proprietary integration:** use the model-neutral [ONNX Runtime vision provider](VISION_ONNX.md) with a separately approved model and dataset license. This guide covers only the experimental Ultralytics provider.
+
 ## Purpose and boundary
 
 The optional `YOLODetectorProvider` connects a locally provisioned Ultralytics YOLO object-detection model to the existing BARI PI `InspectionFrame` and `Detection` contracts. It loads a local `.pt` or `.onnx` file, runs inference on one local image, normalizes pixel boxes to 0–1 coordinates, records a compact 16-hex-character SHA-256 prefix in the inspection model-version field, retains the full model-file digest separately, and can enforce an expected digest pinned through trusted configuration and returns a validated frame for the existing inspection evaluator.
