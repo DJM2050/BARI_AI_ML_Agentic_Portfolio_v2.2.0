@@ -23,6 +23,8 @@ The current BARI PI lab cannot command physical hardware. Its only execution tar
 | Model error | Non-AI safety envelope, human oversight and validated operating domain |
 | Unauthorized command | Mutual authentication, least privilege, replay protection and signed commands |
 
+The current API approval envelope contains caller-supplied approver data and does not authenticate the named person or verify signed approval evidence. It must not be accepted as trusted authorization for a physical action.
+
 ## Release gate
 
 No physical actuator adapter may be enabled until a domain-specific hazard analysis, safety requirements, independent verification, operational procedures, hardware interlocks and customer/site authorization have been reviewed and approved.
