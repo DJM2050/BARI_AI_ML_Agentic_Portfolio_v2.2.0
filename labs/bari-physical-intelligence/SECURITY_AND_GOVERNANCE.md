@@ -10,6 +10,8 @@
 - Consequential simulated actions fail closed unless the supplied approval envelope matches the exact action and target and has not expired.
 - Decision, simulated execution, robot mission and inspection records are persisted for review.
 - The API exposes no physical-device or vendor-control route.
+- ROS 2 missions are explicitly stored as `simulation_only=true`, bounded to the `map` frame, expire quickly and are atomically claimed by one worker.
+- The ROS 2 worker's simulation environment and simulated-time checks are configuration guards, not safety-rated interlocks. Isolate its ROS domain/network so a physical robot or production Nav2 action server cannot be discovered.
 
 These controls protect a reference implementation; they are not a complete enterprise security architecture.
 
