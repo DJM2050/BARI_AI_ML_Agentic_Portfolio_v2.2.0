@@ -1,37 +1,47 @@
 # Roadmap
 
 ## Foundation — implemented
-- Shared typed observation and action contracts.
-- Synthetic simulation for robotics, telecom and facilities.
-- Deterministic policy engine and exact-scope approval envelope checks.
-- API-key-protected FastAPI service.
-- SQLAlchemy persistence for observations, audit decisions and simulated executions.
-- SQLite local mode and optional PostgreSQL driver.
-- Rules-based domain-aware digital-twin telemetry projection.
-- Unit, API and scenario tests plus GitHub Actions CI.
+
+- Shared domain observation and action contracts.
+- FastAPI service with API-key enforcement and SQLAlchemy persistence.
+- Alembic migrations for observations, audits, robot missions and inspection evaluations.
+- Synthetic robotics, telecom and facilities telemetry.
+- Rules-based digital-twin state projection and baseline/degraded/critical scenarios.
+- A* grid-world robot navigation with obstacle and estimated battery-reserve checks.
+- MQTT topic/payload validation and authenticated HTTPS forwarding adapter.
+- Vendor-neutral vision detector-result contract and domain-specific finding evaluator.
+- Docker/Compose local hybrid reference stack, non-root API container and deployment runbook.
+- Automated unit/API tests, migration checks, Compose validation and CI.
 
 ## Simulation and digital-twin expansion
-- ROS 2 and Gazebo adapter prototypes.
-- Isaac Sim integration evaluation.
-- Scenario library for robot navigation, tower inspection and data-center environmental events.
-- 3D asset/state model, spatial context and event replay.
-- Hardware-in-the-loop test harness (simulation and test equipment only until approved).
+
+- ROS 2/Nav2 mission adapter prototype using the current mission contract.
+- Gazebo and Isaac Sim integration evaluation.
+- 3D asset/state model, spatial context, event replay and digital-twin visualization.
+- Scenario library for robot navigation, tower inspection and data-center environmental conditions.
+- Hardware-in-the-loop testing using an isolated test rig only after safety review.
 
 ## Edge and platform integration
-- Live MQTT broker client, per-device identity, mutual TLS, broker ACL and QoS/reconnect policy.\n- OPC UA gateway with authenticated device identity.
-- Durable local buffering and controlled synchronization.
-- OpenTelemetry traces, metrics and structured logs.
-- Tenant isolation, site-level authorization, schema evolution and database migrations.
-- Enterprise identity and trusted approval verification.
+
+- Live MQTT broker client lifecycle, TLS/mTLS, per-device identity, topic ACL, QoS, back-pressure and reconnect policy.
+- OPC UA gateway with authenticated device identity.
+- Durable edge buffering, idempotent delivery, synchronization and dead-letter handling.
+- Enterprise identity, scoped RBAC, signed approval tokens and trusted BARI ApprovalVerifier integration.
+- OpenTelemetry traces, metrics, structured logs and alerting.
+- Tenant isolation, schema evolution, backup/restore, service HA and tested disaster recovery.
 
 ## Intelligence and analytics
-- Integrate actual computer-vision detector providers and labeled, representative datasets.\n- Calibrate confidence thresholds and evaluate precision/recall by asset, camera and operating condition.
-- Time-series anomaly detection and predictive maintenance.
-- Model evaluation, calibration, drift monitoring and human-reviewed recommendations.
+
+- Integrate actual computer-vision detector providers and representative labeled datasets.
+- Calibrate confidence thresholds and evaluate precision/recall by asset class, camera, lighting and environmental conditions.
+- Add time-series anomaly detection and predictive maintenance with model registry and drift controls.
+- Add thermal image ingestion and calibrated thermal-camera integrations.
+- Add model provenance, signed artifacts and human-reviewed recommendations.
 
 ## Controlled pilots
-- Independent cyber-physical threat modeling and safety review.
-- Domain-specific operating limits and work procedures approved by qualified owners.
-- Physical hardware integration only after hazard analysis, safety case approval, hardware interlocks and formal customer/site acceptance.
 
-All phases are subject to validation. No dates or production readiness are implied by this roadmap.
+- Domain-specific hazard analysis, cyber-physical threat modeling and independent safety review.
+- Site-approved thresholds, work procedures and qualified operational ownership.
+- Hardware integration only after hardware interlocks, independent verification, safety-case approval and formal customer/site acceptance.
+
+All phases are subject to validation. The roadmap is not a production-readiness claim or a delivery commitment.
