@@ -128,6 +128,41 @@ class AssetRegistryApiTests(unittest.TestCase):
         invalid = self.client.get("/v1/assets?limit=501", headers=self.headers)
         self.assertEqual(invalid.status_code, 422)
 
+    def test_asset_change_history_is_append_only_and_ordered(self):
+        created = self.create_asset(tag="AUDIT-ASSET-01")
+        self.assertEqual(created.status_code, 201, created.text)
+        asset_id = created.json()["asset_id"]
+
+        updated = self.client.patch(
+            f"/v1/assets/{asset_id}",
+            json={"name": "Updated audit asset", "metadata": {"owner": "Network Ops"}},
+            headers=self.headers,
+        )
+        self.assertEqual(updated.status_code, 200, updated.text)
+
+        retired = self.client.post(
+            f"/v1/assets/{asset_id}/retire",
+            json={"reason": "asset lifecycle audit test"},
+            headers=self.headers,
+        )
+        self.assertEqual(retired.status_code, 200, retired.text)
+
+        history = self.client.get(
+            f"/v1/assets/{asset_id}/history", headers=self.headers
+        )
+        self.assertEqual(history.status_code, 200, history.text)
+        events = history.json()
+        self.assertEqual([event["event_type"] for event in events], ["created", "updated", "retired"])
+        self.assertIn("snapshot", events[0]["changes"])
+        self.assertEqual(events[1]["changes"]["name"]["after"], "Updated audit asset")
+        self.assertEqual(events[2]["changes"]["status"]["after"], "retired")
+
+        bounded = self.client.get(
+            f"/v1/assets/{asset_id}/history?limit=1", headers=self.headers
+        )
+        self.assertEqual(len(bounded.json()), 1)
+        self.assertEqual(bounded.json()[0]["event_type"], "created")
+
     def test_asset_metrics_are_aggregated_without_asset_identifiers(self):
         created = self.create_asset(tag="METRIC-ASSET-01")
         self.assertEqual(created.status_code, 201, created.text)
