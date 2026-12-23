@@ -42,7 +42,7 @@ All routes require `X-API-Key`. Asset identity fields (`domain`, `site_id`, `ass
 2. Its registered domain matches the event/frame domain.
 3. The supplied `source_id` matches its registered `asset_tag`.
 
-On acceptance, `asset_id` is stored on the observation or inspection row. Legacy records without an asset ID remain valid and queryable. This allows phased adoption without inventing asset identity for historical events.
+On acceptance, `asset_id` is stored on the observation or inspection row. Legacy records without an asset ID remain valid and queryable. The asset-scoped observation history endpoint returns linked records in descending observation-time order with bounded pagination and an optional metric filter. This allows phased adoption without inventing asset identity for historical events.
 
 Exact-content event retries remain idempotent even after the referenced asset is subsequently retired; only new observations against retired assets are rejected. This preserves delivery guarantees while preventing new telemetry from being associated with retired equipment.
 
