@@ -18,7 +18,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
-| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement; no site-level RBAC or device identity) |
+| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement and application-level lifecycle history; no site-level RBAC or device identity) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
@@ -82,6 +82,7 @@ bari-pi
 | `GET /v1/assets` | Filter and page canonical assets by domain, site, type, status and parent |
 | `GET /v1/assets/{asset_id}` | Retrieve a canonical asset record |
 | `GET /v1/assets/{asset_id}/children` | List direct child assets |
+| `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
 | `POST /v1/assets/{asset_id}/retire` | Soft-retire an asset while preserving history; active children must be retired first |
 | `POST /v1/observations` | Validate and persist a domain observation with optional canonical `asset_id`; exact-content retries are idempotent (HTTP 200), changed-content event ID reuse conflicts (HTTP 409) |
@@ -150,7 +151,7 @@ flowchart TD
 
 - `src/bari_pi/core.py`: typed observations, action classes, deterministic policy and simulation executor.
 - `src/bari_pi/api.py`: authenticated FastAPI service, inspection, scenario and robot mission endpoints.
-- `src/bari_pi/db.py` and `migrations/`: persisted assets, optional observation/inspection asset links, observations, audits, simulated executions, robot missions and inspection results.
+- `src/bari_pi/db.py` and `migrations/`: persisted assets, append-only asset lifecycle events, optional observation/inspection asset links, observations, audits, simulated executions, robot missions and inspection results.
 - `src/bari_pi/digital_twin.py` and `scenarios.py`: rules-based telemetry projection and repeatable domain scenarios.
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
