@@ -1238,6 +1238,13 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         response = self.client.get("/metrics", headers=self.headers)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("text/plain", response.headers["content-type"])
+        self.assertIn("bari_pi_observations_total 0", response.text)
+        self.assertIn('bari_pi_observations_by_domain{domain="robotics"} 0', response.text)
+        self.assertIn("bari_pi_inspection_runs_total 0", response.text)
+        self.assertIn(
+            'bari_pi_inspection_runs_by_domain_and_risk{domain="telecom",risk="critical"} 0',
+            response.text,
+        )
         self.assertIn("bari_pi_simulated_missions_total 0", response.text)
         self.assertIn('bari_pi_simulated_missions_by_status{status="queued"} 0', response.text)
         self.assertIn("bari_pi_nav2_telemetry_samples_total 0", response.text)
@@ -1245,6 +1252,55 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertNotIn("worker_id", response.text)
         self.assertNotIn("NaN", response.text)
 
+
+    def test_prometheus_metrics_include_cross_domain_observations_and_inspections(self):
+        observation = {
+            "event_id": "metrics-telecom-observation",
+            "domain": "telecom",
+            "source_id": "site-metrics-01",
+            "metric": "cabinet_temperature",
+            "value": 49.0,
+            "unit": "celsius",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        created = self.client.post(
+            "/v1/observations", json=observation, headers=self.headers
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+
+        inspection = {
+            "frame_id": "metrics-inspection-frame",
+            "domain": "telecom",
+            "source_id": "site-metrics-01",
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+            "image_width": 640,
+            "image_height": 480,
+            "model_id": "synthetic-metrics-detector",
+            "model_version": "test-1",
+            "detections": [{
+                "label": "damaged_cable",
+                "confidence": 0.95,
+                "bounding_box": {
+                    "x_min": 0.1, "y_min": 0.1, "x_max": 0.5, "y_max": 0.6
+                },
+            }],
+        }
+        evaluated = self.client.post(
+            "/v1/inspections/evaluate", json=inspection, headers=self.headers
+        )
+        self.assertEqual(evaluated.status_code, 201, evaluated.text)
+
+        response = self.client.get("/metrics", headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("bari_pi_observations_total 1", response.text)
+        self.assertIn('bari_pi_observations_by_domain{domain="telecom"} 1', response.text)
+        self.assertIn("bari_pi_inspection_runs_total 1", response.text)
+        self.assertIn(
+            'bari_pi_inspection_runs_by_domain_and_risk{domain="telecom",risk="critical"} 1',
+            response.text,
+        )
+        self.assertNotIn("site-metrics-01", response.text)
+        self.assertNotIn("metrics-inspection-frame", response.text)
 
     def test_grafana_dashboard_uses_exported_bounded_metrics(self):
         dashboard_path = (
