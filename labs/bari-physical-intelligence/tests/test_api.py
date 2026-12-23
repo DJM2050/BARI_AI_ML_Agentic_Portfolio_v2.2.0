@@ -193,6 +193,87 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         response = self.client.post("/v1/simulations/scenarios/not-a-scenario", headers=self.headers)
         self.assertEqual(response.status_code, 404)
 
+    def test_robot_navigation_api_persists_feasible_mission(self):
+        response = self.client.post(
+            "/v1/simulations/robot-navigation",
+            json={
+                "robot_id": "robot-api-01",
+                "width": 6,
+                "height": 6,
+                "start": {"x": 0, "y": 0},
+                "goal": {"x": 5, "y": 0},
+                "obstacles": [
+                    {"x": 1, "y": 0},
+                    {"x": 1, "y": 1},
+                    {"x": 1, "y": 2},
+                    {"x": 1, "y": 3},
+                ],
+                "battery_percent": 80,
+                "reserve_percent": 15,
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        mission = response.json()
+        self.assertEqual(mission["status"], "planned_simulated")
+        self.assertEqual(mission["path"][0], {"x": 0, "y": 0})
+        self.assertEqual(mission["path"][-1], {"x": 5, "y": 0})
+        self.assertNotIn({"x": 1, "y": 0}, mission["path"])
+
+        history = self.client.get(
+            "/v1/simulations/robot-missions?robot_id=robot-api-01",
+            headers=self.headers,
+        )
+        self.assertEqual(history.status_code, 200, history.text)
+        self.assertEqual(len(history.json()), 1)
+        self.assertEqual(history.json()[0]["mission_id"], mission["mission_id"])
+
+    def test_robot_navigation_api_records_blocked_mission_without_path(self):
+        response = self.client.post(
+            "/v1/simulations/robot-navigation",
+            json={
+                "robot_id": "robot-api-02",
+                "width": 5,
+                "height": 5,
+                "start": {"x": 0, "y": 2},
+                "goal": {"x": 4, "y": 2},
+                "obstacles": [{"x": 1, "y": y} for y in range(5)],
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()["status"], "blocked")
+        self.assertEqual(response.json()["path"], [])
+
+    def test_robot_navigation_api_validates_bounds_and_reserve(self):
+        response = self.client.post(
+            "/v1/simulations/robot-navigation",
+            json={
+                "robot_id": "robot-api-03",
+                "width": 5,
+                "height": 5,
+                "start": {"x": 0, "y": 0},
+                "goal": {"x": 4, "y": 4},
+                "battery_percent": 10,
+                "reserve_percent": 15,
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["status"], "rejected")
+        invalid = self.client.post(
+            "/v1/simulations/robot-navigation",
+            json={
+                "robot_id": "robot-api-03",
+                "width": 5,
+                "height": 5,
+                "start": {"x": 10, "y": 0},
+                "goal": {"x": 4, "y": 4},
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(invalid.status_code, 422)
+
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
             "event_id": "evt-naive",
