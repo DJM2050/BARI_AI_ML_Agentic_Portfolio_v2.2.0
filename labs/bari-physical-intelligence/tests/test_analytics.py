@@ -140,6 +140,20 @@ class RobustObservationAnalyticsTests(unittest.TestCase):
                 [], start=self.now, end=self.now - timedelta(minutes=1)
             )
 
+    def test_analytics_parameters_are_validated_outside_the_api(self):
+        with self.assertRaises(ValueError):
+            detect_observation_anomalies([], now=self.now, threshold=float("nan"))
+        with self.assertRaises(ValueError):
+            detect_observation_anomalies([], now=self.now, min_samples=1)
+        with self.assertRaises(ValueError):
+            aggregate_observation_timeseries(
+                [], start=self.now - timedelta(hours=1), end=self.now, bucket_minutes=0
+            )
+        with self.assertRaises(ValueError):
+            aggregate_observation_timeseries(
+                [], start=self.now - timedelta(hours=1), end=self.now, limit=6000
+            )
+
     def test_result_limit_is_bounded_and_reported(self):
         rows = [
             self.observation(f"base-{index}", 48 + index, value)
