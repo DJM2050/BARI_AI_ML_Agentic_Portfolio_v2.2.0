@@ -43,7 +43,7 @@ Unknown fields, non-finite numbers, naive timestamps, invalid units/identifiers,
 ## Callback integration example
 
 ```python
-from bari_pi.mqtt_gateway import MQTTObservationGateway
+from bari_pi.mqtt_gateway import HttpObservationSink, MQTTObservationGateway
 from bari_pi.outbox import DurableObservationOutbox
 
 outbox = DurableObservationOutbox("/var/lib/bari-pi/edge-outbox.sqlite")
@@ -55,12 +55,11 @@ sink = HttpObservationSink(
 )
 
 def on_message(client, userdata, message):
-    # Strictly validate, then durably store locally before acknowledging upstream.
+    # Strictly validate and durably store the observation before returning from the callback.
     gateway.ingest(message.topic, message.payload)
 
 # A separate supervised scheduler/reconnect loop calls this periodically.
 report = outbox.flush(sink, batch_size=50)
-
 ```
 
 Register `on_message` with the selected MQTT client after its transport and identity controls are configured. Flush from a separate supervised scheduler; do not perform remote HTTP delivery inside the broker callback. This is an integration seam, not a complete subscriber deployment. See [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md).
