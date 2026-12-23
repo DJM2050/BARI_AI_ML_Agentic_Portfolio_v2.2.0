@@ -9,6 +9,8 @@
 - Rules-based digital-twin state projection and baseline/degraded/critical scenarios.
 - A* grid-world robot navigation with obstacle and estimated battery-reserve checks.
 - MQTT topic/payload validation and authenticated HTTPS forwarding adapter.
+- Exact-content idempotent single observation writes and atomic 1–250 event batch ingestion.
+- Durable local SQLite edge outbox with bounded exponential retries and dead-letter recovery; scheduler and broker lifecycle remain external.
 - Vendor-neutral vision detector-result contract and domain-specific finding evaluator.
 - Docker/Compose local hybrid reference stack, non-root API container and deployment runbook.
 - ROS 2 Lyrical/Nav2 `NavigateToPose` mission worker package, Gazebo TurtleBot launch profile and repeatable waypoint scenario runner.
