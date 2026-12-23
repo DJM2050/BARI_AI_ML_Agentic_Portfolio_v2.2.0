@@ -13,7 +13,7 @@ import os
 import uuid
 
 from fastapi.responses import PlainTextResponse
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
@@ -72,6 +72,27 @@ class ObservationOut(ObservationIn):
     received_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ObservationBatchIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    events: list[ObservationIn] = Field(min_length=1, max_length=250)
+
+    @model_validator(mode="after")
+    def event_ids_must_be_unique(self):
+        identifiers = [event.event_id for event in self.events]
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("event_id values must be unique within a batch")
+        return self
+
+
+class ObservationBatchOut(BaseModel):
+    batch_id: str
+    received_count: int
+    created_count: int
+    duplicate_count: int
+    observations: list[ObservationOut]
 
 
 class ApprovalIn(BaseModel):
@@ -579,6 +600,27 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _observation_payload_matches(row: ObservationRow, payload: ObservationIn) -> bool:
+    """Return true only when an existing event ID has identical normalized content."""
+    try:
+        stored_time = datetime.fromisoformat(row.observed_at)
+        incoming_time = payload.observed_at
+        if stored_time.tzinfo is None or stored_time.utcoffset() is None:
+            return False
+        same_time = stored_time.astimezone(timezone.utc) == incoming_time.astimezone(timezone.utc)
+        return bool(
+            row.domain == payload.domain.value
+            and row.source_id == payload.source_id
+            and row.metric == payload.metric
+            and math.isclose(row.value, payload.value, rel_tol=1e-12, abs_tol=1e-12)
+            and row.unit == payload.unit
+            and same_time
+            and math.isclose(row.quality, payload.quality, rel_tol=1e-12, abs_tol=1e-12)
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def create_app(
     database_url: str | None = None,
     api_key: str | None = None,
@@ -590,7 +632,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.8.0",
+        version="0.9.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -678,7 +720,18 @@ def create_app(
         status_code=status.HTTP_201_CREATED,
         dependencies=[Depends(require_api_key)],
     )
-    def ingest_observation(payload: ObservationIn, session: Session = Depends(session_dependency)):
+    def ingest_observation(
+        payload: ObservationIn,
+        response: Response,
+        session: Session = Depends(session_dependency),
+    ):
+        existing = session.get(ObservationRow, payload.event_id)
+        if existing is not None:
+            if _observation_payload_matches(existing, payload):
+                response.status_code = status.HTTP_200_OK
+                return existing
+            raise HTTPException(status_code=409, detail="event_id already exists with different content")
+
         row = ObservationRow(
             event_id=payload.event_id,
             domain=payload.domain.value,
@@ -686,7 +739,7 @@ def create_app(
             metric=payload.metric,
             value=payload.value,
             unit=payload.unit,
-            observed_at=payload.observed_at.isoformat(),
+            observed_at=payload.observed_at.astimezone(timezone.utc).isoformat(),
             quality=payload.quality,
             received_at=_utc_now().isoformat(),
         )
@@ -696,8 +749,79 @@ def create_app(
             session.refresh(row)
         except IntegrityError as exc:
             session.rollback()
-            raise HTTPException(status_code=409, detail="event_id already exists") from exc
+            existing = session.get(ObservationRow, payload.event_id)
+            if existing is not None and _observation_payload_matches(existing, payload):
+                response.status_code = status.HTTP_200_OK
+                return existing
+            raise HTTPException(status_code=409, detail="event_id already exists with different content") from exc
         return row
+
+    @app.post(
+        "/v1/observations/batch",
+        response_model=ObservationBatchOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def ingest_observation_batch(
+        payload: ObservationBatchIn,
+        session: Session = Depends(session_dependency),
+    ):
+        """Atomically accept up to 250 observations with exact-content idempotency."""
+        identifiers = [event.event_id for event in payload.events]
+        existing_rows = list(session.scalars(
+            select(ObservationRow).where(ObservationRow.event_id.in_(identifiers))
+        ))
+        existing_by_id = {row.event_id: row for row in existing_rows}
+        conflicts = [
+            event.event_id
+            for event in payload.events
+            if event.event_id in existing_by_id
+            and not _observation_payload_matches(existing_by_id[event.event_id], event)
+        ]
+        if conflicts:
+            raise HTTPException(
+                status_code=409,
+                detail={"message": "batch contains event IDs with different stored content", "event_ids": conflicts},
+            )
+
+        now = _utc_now().isoformat()
+        new_rows = []
+        for event in payload.events:
+            if event.event_id in existing_by_id:
+                continue
+            new_rows.append(ObservationRow(
+                event_id=event.event_id,
+                domain=event.domain.value,
+                source_id=event.source_id,
+                metric=event.metric,
+                value=event.value,
+                unit=event.unit,
+                observed_at=event.observed_at.astimezone(timezone.utc).isoformat(),
+                quality=event.quality,
+                received_at=now,
+            ))
+        if new_rows:
+            session.add_all(new_rows)
+            try:
+                session.commit()
+            except IntegrityError as exc:
+                session.rollback()
+                raise HTTPException(
+                    status_code=409,
+                    detail="concurrent event conflict; retry the batch with the same event IDs",
+                ) from exc
+            for row in new_rows:
+                session.refresh(row)
+                existing_by_id[row.event_id] = row
+
+        ordered = [existing_by_id[event.event_id] for event in payload.events]
+        return ObservationBatchOut(
+            batch_id=str(uuid.uuid4()),
+            received_count=len(payload.events),
+            created_count=len(new_rows),
+            duplicate_count=len(payload.events) - len(new_rows),
+            observations=ordered,
+        )
 
     @app.get(
         "/v1/observations",
