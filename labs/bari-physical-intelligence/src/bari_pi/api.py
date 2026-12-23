@@ -159,8 +159,10 @@ def create_app(
 
     @app.on_event("startup")
     def startup() -> None:
-        from .db import Base
-        Base.metadata.create_all(bind=app.state.engine)
+        auto_create = os.getenv("BARI_PI_AUTO_CREATE_SCHEMA", "true").lower() in {"1", "true", "yes"}
+        if auto_create:
+            from .db import Base
+            Base.metadata.create_all(bind=app.state.engine)
 
     @app.on_event("shutdown")
     def shutdown() -> None:
