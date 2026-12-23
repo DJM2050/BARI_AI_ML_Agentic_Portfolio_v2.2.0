@@ -2,7 +2,7 @@
 
 ## Scope
 
-This runbook deploys the current BARI PI API and PostgreSQL database as a local/private reference stack. The API exposes observation, twin-state, decision, audit and simulation endpoints only. It is not an OT gateway and cannot control a robot, drone, telecom site or facility controller.
+This runbook deploys the current BARI PI API and PostgreSQL database as a local/private reference stack. The API exposes observation, twin-state, decision, audit and simulation endpoints, including a persistent simulation-only ROS 2 mission queue. The API itself is not an OT gateway. The separate ROS 2 worker can dispatch Nav2 goals, so run it only against the isolated Gazebo simulation described in [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md).
 
 ## Prerequisites
 
@@ -55,6 +55,6 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 - Audit rows are not tamper-proof or immutable storage.
 - Single-instance service; high availability, horizontal scaling, distributed event streaming and disaster-recovery targets are not implemented.
 - The sample thresholds in the digital-twin projector are illustrative, not approved operating limits.
-- No real hardware, ROS 2, Gazebo, Isaac Sim, MQTT or OPC UA integration is connected.
+- The ROS 2 package and Nav2/Gazebo launch profile are included, but the full Gazebo runtime has not been executed by the hosted CI. Complete the local runtime acceptance steps in [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) before treating the simulation integration as runtime-verified.\n- No physical hardware, live MQTT broker, OPC UA or Isaac Sim integration is connected.
 
 Do not promote this stack to production OT or safety-critical use until the architecture, identity, authorization, audit, resilience, migrations, performance, threat model and domain-specific safety case have passed independent review.
