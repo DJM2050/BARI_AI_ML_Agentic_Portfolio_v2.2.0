@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import os
 import socket
+import time
 
 import rclpy
 from action_msgs.msg import GoalStatus
@@ -14,6 +15,7 @@ from rclpy.node import Node
 
 from .api_client import BARIAPIClient, BARIAPIError
 from .mission_protocol import Nav2Mission
+from .telemetry import nav2_feedback_to_payload
 
 
 class BARI_PI_Nav2MissionWorker(Node):
@@ -29,6 +31,7 @@ class BARI_PI_Nav2MissionWorker(Node):
         self.declare_parameter("robot_id", "bari-tb3-sim-01")
         self.declare_parameter("action_name", "navigate_to_pose")
         self.declare_parameter("poll_interval_seconds", 1.0)
+        self.declare_parameter("telemetry_interval_seconds", 2.0)
 
         api_key = os.getenv("BARI_PI_API_KEY", "")
         if not api_key:
@@ -37,8 +40,11 @@ class BARI_PI_Nav2MissionWorker(Node):
         self.robot_id = str(self.get_parameter("robot_id").value)
         self.action_name = str(self.get_parameter("action_name").value)
         poll_interval = float(self.get_parameter("poll_interval_seconds").value)
+        telemetry_interval = float(self.get_parameter("telemetry_interval_seconds").value)
         if not 0.25 <= poll_interval <= 30.0:
             raise ValueError("poll_interval_seconds must be between 0.25 and 30")
+        if not math.isfinite(telemetry_interval) or not 0.5 <= telemetry_interval <= 60.0:
+            raise ValueError("telemetry_interval_seconds must be between 0.5 and 60")
         if not self.robot_id.strip():
             raise ValueError("robot_id is required")
 
@@ -46,6 +52,9 @@ class BARI_PI_Nav2MissionWorker(Node):
         self.api = BARIAPIClient(api_base_url, api_key)
         self.nav_client = ActionClient(self, NavigateToPose, self.action_name)
         self.active_mission_id: str | None = None
+        self.telemetry_interval_seconds = telemetry_interval
+        self.last_telemetry_monotonic = 0.0
+        self.telemetry_sequence = 0
         self.poll_timer = self.create_timer(poll_interval, self._poll_queue)
 
         self.get_logger().info(
@@ -97,6 +106,8 @@ class BARI_PI_Nav2MissionWorker(Node):
         goal.pose.pose.orientation.w = math.cos(mission.target_yaw / 2.0)
 
         self.active_mission_id = mission.mission_id
+        self.telemetry_sequence = 0
+        self.last_telemetry_monotonic = 0.0
         self.get_logger().info(
             f"Dispatching simulation mission {mission.mission_id} to "
             f"x={mission.target_x:.2f}, y={mission.target_y:.2f}, yaw={mission.target_yaw:.2f}"
@@ -108,10 +119,31 @@ class BARI_PI_Nav2MissionWorker(Node):
         future.add_done_callback(lambda result: self._on_goal_response(mission, result))
 
     def _on_feedback(self, feedback_message) -> None:
-        feedback = feedback_message.feedback
-        distance = getattr(feedback, "distance_remaining", None)
-        if distance is not None:
-            self.get_logger().debug(f"Nav2 distance remaining: {distance:.2f} m")
+        mission_id = self.active_mission_id
+        if mission_id is None:
+            return
+        now = time.monotonic()
+        if now - self.last_telemetry_monotonic < self.telemetry_interval_seconds:
+            return
+        self.last_telemetry_monotonic = now
+        self.telemetry_sequence += 1
+        try:
+            payload = nav2_feedback_to_payload(
+                feedback_message.feedback,
+                worker_id=self.worker_id,
+                sequence=self.telemetry_sequence,
+            )
+            self.api.record_telemetry(mission_id, payload)
+            distance = payload.get("distance_remaining_m")
+            if distance is not None:
+                self.get_logger().debug(
+                    f"Persisted Nav2 telemetry sequence={self.telemetry_sequence}; "
+                    f"distance_remaining={distance:.2f} m"
+                )
+        except (BARIAPIError, ValueError) as exc:
+            # Telemetry is observability data: a reporting fault must not alter
+            # the navigation action or be mistaken for a safety interlock.
+            self.get_logger().warning(f"Nav2 telemetry sample was not persisted: {exc}")
 
     def _on_goal_response(self, mission: Nav2Mission, future) -> None:
         try:
