@@ -68,7 +68,7 @@ class YOLODetectorProvider:
         if expected_sha256 is not None and actual_sha256.casefold() != expected_sha256.casefold():
             raise ValueError("model file SHA-256 does not match expected_sha256")
         self.model_sha256 = actual_sha256
-        self.model_version = f"sha256:{actual_sha256}"
+        self.model_version = f"sha256:{actual_sha256[:16]}"
 
         if model_factory is None:
             try:
