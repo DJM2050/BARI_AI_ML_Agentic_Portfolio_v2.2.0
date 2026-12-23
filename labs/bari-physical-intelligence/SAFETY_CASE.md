@@ -2,29 +2,39 @@
 
 ## Top-level safety claim
 
-The current BARI PI lab cannot command physical hardware. Its only execution target is an in-memory simulation adapter.
+The current BARI PI service has no physical actuator or vendor-control interface. Its only execution target is a simulation record. Inspection outputs and robot paths are advisory software results, not safety authorizations.
 
 ## Safety invariants
 
 1. Missing, malformed, stale or out-of-range observations are rejected.
-2. A recommendation is not an executable command.
-3. Consequential actions require a valid approval bound to the exact action and target.
+2. A recommendation or detector finding is not an executable command.
+3. Consequential simulated actions fail closed unless a supplied approval matches the exact action and target and has not expired.
 4. Denied actions produce an audit decision and no execution side effect.
-5. Software policy is not a substitute for certified safety controls.
+5. Robot paths are planning candidates only; they are not motor commands or movement authorizations.
+6. Vision findings are advisory detector outputs; false negatives, false positives, occlusion and domain shift remain possible.
+7. Unknown metrics or unclassified detections never produce a presumed safe state.
+8. Software policy is not a substitute for certified safety controls.
 
-## Hazard controls for future physical integration
+## Prototype limitations
+
+- The current API approval envelope contains caller-supplied approver data. It does not authenticate the named person or verify signed approval evidence, so it must not authorize any physical action.
+- The MQTT adapter validates topic and payload consistency but does not authenticate the publisher. Live telemetry requires broker authentication, TLS/mTLS, device identity, topic ACLs and network segmentation.
+- The vision evaluator consumes detector metadata; it does not execute inference. Model confidence may be uncalibrated, and sample severity thresholds are not approved operating limits.
+- The grid-world robot planner uses four-direction movement and synthetic per-cell battery drain. It does not model kinematics, localization uncertainty, dynamics, collision envelopes, sensor latency, braking distance or physical battery behavior.
+- The digital-twin projector uses illustrative sample thresholds rather than calibrated site alarms.
+
+## Hazard controls required before physical pilots
 
 | Hazard | Required control before physical pilot |
 |---|---|
-| Unintended motion | Independent safety-rated stop, bounded speed/force, protected zones |
+| Unintended motion | Independent safety-rated stop, bounded speed/force, protected zones and validated controller |
 | Incorrect maintenance action | Work-order validation, lockout/tagout and qualified human approval |
 | Sensor spoofing | Device identity, plausibility checks, redundant sensing and anomaly detection |
+| Vision false negative | Independent safety sensors, conservative operating envelope and human review |
 | Network loss | Local safe state, watchdogs and deterministic fallback |
-| Model error | Non-AI safety envelope, human oversight and validated operating domain |
+| Model error | Non-AI safety envelope, domain validation, monitoring and rollback |
 | Unauthorized command | Mutual authentication, least privilege, replay protection and signed commands |
 
-The current API approval envelope contains caller-supplied approver data and does not authenticate the named person or verify signed approval evidence. It must not be accepted as trusted authorization for a physical action.
+## Release gate
 
-The MQTT adapter validates event shape and topic/payload consistency but does not authenticate the publisher. The transport operator must enforce broker authentication, TLS/mTLS, topic ACLs, network segmentation and device identity before live telemetry is trusted.\n\n## Release gate
-
-No physical actuator adapter may be enabled until a domain-specific hazard analysis, safety requirements, independent verification, operational procedures, hardware interlocks and customer/site authorization have been reviewed and approved.
+No physical actuator, drone, robot or infrastructure-control adapter may be enabled until a domain-specific hazard analysis, safety requirements, independent verification, operational procedures, hardware interlocks, cyber-physical threat assessment and customer/site authorization have been reviewed and approved.
