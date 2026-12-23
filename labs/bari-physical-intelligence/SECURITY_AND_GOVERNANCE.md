@@ -38,7 +38,7 @@ These controls protect a local reference implementation; they are not a complete
 
 ## AI-specific controls
 
-- Treat model outputs and external agent messages as untrusted.
+- Treat model outputs and external agent messages as untrusted. Vision detection labels, confidence and bounding boxes must be validated and traced to an approved model version; caller-supplied model metadata is not cryptographically attested in the current API.
 - Ground recommendations in source observations and expose uncertainty.
 - Evaluate false-positive/false-negative rates by domain and operating condition.
 - Prohibit model-only authorization of physical actions.
