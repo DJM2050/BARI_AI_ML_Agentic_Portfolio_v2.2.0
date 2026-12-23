@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Float, String, create_engine
+from sqlalchemy import Boolean, Float, ForeignKey, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -45,7 +45,7 @@ class ExecutionRow(Base):
     action: Mapped[str] = mapped_column(String(128))
     target_id: Mapped[str] = mapped_column(String(128), index=True)
     execution: Mapped[str] = mapped_column(String(24))
-    audit_id: Mapped[str] = mapped_column(String(36), index=True)
+    audit_id: Mapped[str] = mapped_column(String(36), ForeignKey("decision_audit.audit_id"), index=True)
     created_at: Mapped[str] = mapped_column(String(40), index=True)
 
 
