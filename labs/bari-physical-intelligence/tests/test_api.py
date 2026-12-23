@@ -943,6 +943,70 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
             headers=self.headers,
         )
 
+    def test_timeseries_api_buckets_persisted_observations(self):
+        unauthorized = self.client.get("/v1/analytics/timeseries")
+        self.assertEqual(unauthorized.status_code, 401)
+
+        now = datetime.now(timezone.utc)
+        start = now - timedelta(hours=6)
+        same_bucket = now - timedelta(hours=4)
+        rows = [
+            ("timeseries-1", 10.0, same_bucket),
+            ("timeseries-2", 14.0, same_bucket + timedelta(minutes=5)),
+            ("timeseries-3", 20.0, same_bucket + timedelta(hours=2)),
+            ("timeseries-low-quality", 500.0, same_bucket, 0.1),
+        ]
+        for item in rows:
+            event_id, value, observed_at = item[:3]
+            quality = item[3] if len(item) == 4 else 1.0
+            created = self._ingest_analytics_observation(
+                event_id, value, observed_at, quality=quality
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+
+        start_q = start.isoformat().replace("+00:00", "Z")
+        end_q = now.isoformat().replace("+00:00", "Z")
+        response = self.client.get(
+            f"/v1/analytics/timeseries?start={start_q}&end={end_q}"
+            "&domain=telecom&source_id=site-analytics-01&bucket_minutes=60",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        report = response.json()
+        self.assertEqual(report["observations_considered"], 3)
+        self.assertEqual(report["series_count"], 1)
+        self.assertEqual(report["point_count"], 2)
+        first = report["points"][0]
+        self.assertEqual(first["sample_count"], 2)
+        self.assertEqual(first["minimum"], 10.0)
+        self.assertEqual(first["maximum"], 14.0)
+        self.assertEqual(first["mean"], 12.0)
+        self.assertIn("not forecasts", report["interpretation"])
+
+    def test_timeseries_api_rejects_naive_reversed_and_excessive_ranges(self):
+        naive = self.client.get(
+            "/v1/analytics/timeseries?start=2026-12-23T00:00:00&end=2026-12-23T01:00:00",
+            headers=self.headers,
+        )
+        self.assertEqual(naive.status_code, 422)
+
+        reversed_range = self.client.get(
+            "/v1/analytics/timeseries?start=2026-12-23T02:00:00Z&end=2026-12-23T01:00:00Z",
+            headers=self.headers,
+        )
+        self.assertEqual(reversed_range.status_code, 422)
+
+        excessive_range = self.client.get(
+            "/v1/analytics/timeseries?start=2026-10-01T00:00:00Z&end=2026-12-23T00:00:00Z",
+            headers=self.headers,
+        )
+        self.assertEqual(excessive_range.status_code, 422)
+
+        excessive_limit = self.client.get(
+            "/v1/analytics/timeseries?limit=5001", headers=self.headers
+        )
+        self.assertEqual(excessive_limit.status_code, 422)
+
     def test_anomaly_analytics_is_authenticated_and_explains_robust_deviation(self):
         unauthorized = self.client.get("/v1/analytics/anomalies")
         self.assertEqual(unauthorized.status_code, 401)
