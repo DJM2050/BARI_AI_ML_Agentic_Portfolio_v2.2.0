@@ -38,6 +38,9 @@ class DurableObservationOutbox:
         if not isinstance(database_path, str) or not database_path.strip():
             raise ValueError("database_path must be a non-empty path")
         self.database_path = database_path
+        if database_path != ":memory:" and not database_path.startswith("file:"):
+            parent = os.path.dirname(os.path.abspath(database_path))
+            os.makedirs(parent, mode=0o700, exist_ok=True)
         self._lock = threading.RLock()
         self._connection = sqlite3.connect(
             database_path, timeout=5.0, check_same_thread=False
