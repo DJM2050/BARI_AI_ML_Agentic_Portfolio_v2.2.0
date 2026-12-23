@@ -13,6 +13,7 @@ This implementation is an additive platform lab within the canonical BARI Techno
 | Shared observation contracts and synthetic telemetry | Implemented |
 | FastAPI observation, decision, audit and simulation endpoints | Implemented |
 | SQLAlchemy persistence (SQLite local; PostgreSQL driver optional) | Implemented |
+| Alembic versioned schema migration | Implemented |
 | API-key authentication and bounded request validation | Implemented |
 | Exact-scope approval gate for consequential simulated actions | Implemented |
 | Audit and simulated execution persistence | Implemented |
@@ -40,7 +41,7 @@ OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. The API bind
 
 For PostgreSQL, install `python -m pip install -e ".[api,postgres,dev]"` and use a URL such as `postgresql+psycopg://user:password@db-host:5432/bari_pi`. Supply credentials through a secret manager or protected environment; do not commit secrets.
 
-For a local containerized hybrid reference stack, copy `.env.example` to `.env`, set its secrets, then run `docker compose up --build -d`. See the [deployment runbook](DEPLOYMENT_RUNBOOK.md). The sample publishes the API on host loopback and keeps PostgreSQL off host ports.
+For a local containerized hybrid reference stack, copy `.env.example` to `.env`, set its secrets, then run `docker compose up --build -d`. The container entrypoint applies Alembic migrations before starting the API. See the [deployment runbook](DEPLOYMENT_RUNBOOK.md). The sample publishes the API on host loopback and keeps PostgreSQL off host ports.
 
 Run tests and the synthetic CLI:
 
