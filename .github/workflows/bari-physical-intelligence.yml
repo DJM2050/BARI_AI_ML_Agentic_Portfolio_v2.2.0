@@ -34,7 +34,7 @@ jobs:
           BARI_PI_DATABASE_URL: sqlite:///./migration-check.db
         run: |
           alembic upgrade head
-          python -c "from sqlalchemy import create_engine, inspect; names=set(inspect(create_engine('sqlite:///./migration-check.db')).get_table_names()); required={'observations','decision_audit','simulated_executions','robot_missions','inspection_runs','alembic_version'}; assert required <= names, names"
+          python -c "from sqlalchemy import create_engine, inspect; names=set(inspect(create_engine('sqlite:///./migration-check.db')).get_table_names()); required={'observations','decision_audit','simulated_executions','robot_missions','inspection_runs','ros2_simulated_missions','alembic_version'}; assert required <= names, names"
           rm -f migration-check.db
       - name: Validate Docker Compose configuration
         run: |
@@ -47,5 +47,13 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run simulation
         run: bari-pi
+      - name: Validate ROS 2 bridge source and package manifest
+        run: |
+          python -m compileall -q ../ros2_ws/src/bari_pi_nav2_bridge
+          python -c "import xml.etree.ElementTree as ET; ET.parse('../ros2_ws/src/bari_pi_nav2_bridge/package.xml')"
+      - name: Test ROS 2 mission protocol without ROS runtime
+        env:
+          PYTHONPATH: ../ros2_ws/src/bari_pi_nav2_bridge
+        run: python -m unittest discover -s ../ros2_ws/src/bari_pi_nav2_bridge/test -p "test_*.py" -v
       - name: Check API import
         run: python -c "from bari_pi.api import create_app; print('BARI PI API import OK')"
