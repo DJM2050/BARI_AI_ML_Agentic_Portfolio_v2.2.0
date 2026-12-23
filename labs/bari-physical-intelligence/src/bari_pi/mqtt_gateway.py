@@ -164,6 +164,8 @@ class MQTTObservationGateway:
             raise MQTTContractError(f"payload contains unsupported fields: {sorted(unknown)}")
         if type(data["schema_version"]) is not int or data["schema_version"] != 1:
             raise MQTTContractError("unsupported observation schema_version")
+        if not isinstance(data["domain"], str):
+            raise MQTTContractError("domain must be a string")
         for field, max_length in (
             ("event_id", 128),
             ("source_id", 128),
