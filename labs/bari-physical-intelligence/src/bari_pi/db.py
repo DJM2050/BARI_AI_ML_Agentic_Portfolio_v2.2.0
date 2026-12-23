@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
+from sqlalchemy import Boolean, CheckConstraint, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -11,10 +11,36 @@ class Base(DeclarativeBase):
     pass
 
 
+class AssetRow(Base):
+    __tablename__ = "assets"
+    __table_args__ = (
+        UniqueConstraint("domain", "site_id", "asset_tag", name="uq_assets_domain_site_tag"),
+        CheckConstraint("status IN ('active', 'retired')", name="ck_assets_status"),
+    )
+
+    asset_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    domain: Mapped[str] = mapped_column(String(32), index=True)
+    site_id: Mapped[str] = mapped_column(String(128), index=True)
+    asset_tag: Mapped[str] = mapped_column(String(128))
+    name: Mapped[str] = mapped_column(String(128))
+    asset_type: Mapped[str] = mapped_column(String(64), index=True)
+    parent_asset_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("assets.asset_id"), nullable=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)
+    location_json: Mapped[str] = mapped_column(Text, default="{}")
+    metadata_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+    updated_at: Mapped[str] = mapped_column(String(40), index=True)
+    retired_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    retirement_reason: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+
 class ObservationRow(Base):
     __tablename__ = "observations"
 
     event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    asset_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("assets.asset_id"), nullable=True, index=True)
     domain: Mapped[str] = mapped_column(String(32), index=True)
     source_id: Mapped[str] = mapped_column(String(128), index=True)
     metric: Mapped[str] = mapped_column(String(128), index=True)
@@ -67,6 +93,7 @@ class InspectionRunRow(Base):
     __tablename__ = "inspection_runs"
 
     inspection_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    asset_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("assets.asset_id"), nullable=True, index=True)
     frame_id: Mapped[str] = mapped_column(String(128), index=True)
     domain: Mapped[str] = mapped_column(String(32), index=True)
     source_id: Mapped[str] = mapped_column(String(128), index=True)
