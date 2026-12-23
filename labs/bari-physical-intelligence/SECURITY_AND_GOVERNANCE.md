@@ -42,6 +42,13 @@ These controls protect a reference implementation; they are not a complete enter
 - Data classification, retention, residency and customer tenancy controls must be defined before real customer data is used.
 - Change management and documented operational ownership are mandatory.
 
+## Statistical analytics controls
+
+- The anomaly-review endpoint uses deterministic median/MAD and interquartile-range calculations over persisted observations; it is not an opaque model or an authorization service.
+- The query is authenticated, applies filter and sample-count bounds, excludes low-quality and future-dated readings, isolates each domain/source/metric/unit series and reports when the fixed 20,000-row ingestion window truncates its input.
+- A zero-dispersion baseline does not produce a fabricated z-score. Findings are advisory and include an explanation; they do not create work orders, dispatch missions, change digital-twin state or trigger control actions.
+- Sensitivity, baseline length and minimum sample count affect results. Domain owners must validate data sufficiency and calibrate interpretation before any operational use.
+
 ## AI-specific controls
 
 - Treat model outputs, images, sensor observations and external agent messages as untrusted.
