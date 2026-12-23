@@ -16,6 +16,7 @@ class FakeClient:
         self.calls = []
         self.on_connect = None
         self.on_disconnect = None
+        self.on_subscribe = None
         self.on_message = None
         self.ack_observer = None
         self.ack_result = 0
@@ -170,8 +171,10 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
 
     def test_reconnect_resubscribes_and_rejected_broker_is_not_marked_connected(self):
         self.subscriber._on_connect(self.client, None, None, 0, None)
-        self.assertTrue(self.subscriber.snapshot().connected)
+        self.assertFalse(self.subscriber.snapshot().connected)
         self.assertIn(("subscribe", "bari/v1/observations/+/+", 1), self.client.calls)
+        self.subscriber._on_subscribe(self.client, None, 1, [0], None)
+        self.assertTrue(self.subscriber.snapshot().connected)
         self.subscriber._on_connect(self.client, None, None, 5, None)
         self.assertFalse(self.subscriber.snapshot().connected)
 
@@ -179,7 +182,13 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
         self.client.subscribe_result = 7
         self.subscriber._on_connect(self.client, None, None, 0, None)
         self.assertFalse(self.subscriber.snapshot().connected)
-        self.assertEqual(self.subscriber.snapshot().last_error_type, "SubscriptionFailed")
+        self.assertEqual(self.subscriber.snapshot().last_error_type, "SubscriptionRequestFailed")
+
+    def test_broker_suback_rejection_does_not_report_subscribed(self):
+        self.subscriber._on_connect(self.client, None, None, 0, None)
+        self.subscriber._on_subscribe(self.client, None, 1, [128], None)
+        self.assertFalse(self.subscriber.snapshot().connected)
+        self.assertEqual(self.subscriber.snapshot().last_error_type, "SubscriptionRejected")
 
     def test_run_forever_starts_blocking_paho_network_loop(self):
         self.subscriber.run_forever()
