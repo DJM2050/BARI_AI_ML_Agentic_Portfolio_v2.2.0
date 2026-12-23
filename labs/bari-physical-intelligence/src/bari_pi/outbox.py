@@ -292,7 +292,7 @@ class DurableObservationOutbox:
         if oldest:
             oldest_time = self._now(datetime.fromisoformat(str(oldest)))
             age_seconds = max(0.0, (current - oldest_time).total_seconds())
-        return "\n".join([
+        lines = [
             "# HELP bari_pi_edge_outbox_pending_events Pending durable edge observations.",
             "# TYPE bari_pi_edge_outbox_pending_events gauge",
             f"bari_pi_edge_outbox_pending_events {status['pending_count']}",
@@ -305,8 +305,8 @@ class DurableObservationOutbox:
             "# HELP bari_pi_edge_outbox_capacity_events Configured total row capacity.",
             "# TYPE bari_pi_edge_outbox_capacity_events gauge",
             f"bari_pi_edge_outbox_capacity_events {self.max_events}",
-        ]) + "\\n"
-
+        ]
+        return "\\n".join(lines) + "\\n"
     def discard_dead_letter(self, event_id: str) -> bool:
         """Permanently discard a reviewed dead letter after external evidence retention."""
         if not isinstance(event_id, str) or not event_id.strip():
