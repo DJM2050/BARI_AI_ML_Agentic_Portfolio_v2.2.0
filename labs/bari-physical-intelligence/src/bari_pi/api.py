@@ -141,13 +141,6 @@ class AssetChangeOut(BaseModel):
     changes: dict[str, Any]
 
 
-class AssetObservationListOut(BaseModel):
-    total: int
-    limit: int
-    offset: int
-    observations: list["ObservationOut"]
-
-
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -203,6 +196,13 @@ class ObservationOut(ObservationIn):
     received_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AssetObservationListOut(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    observations: list[ObservationOut]
 
 
 class ObservationBatchIn(BaseModel):
