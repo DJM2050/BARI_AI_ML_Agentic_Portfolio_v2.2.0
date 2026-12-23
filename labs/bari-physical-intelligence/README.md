@@ -21,7 +21,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (detector-output adapter; no model inference) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
 | Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
-| Durable edge outbox | Implemented (SQLite persistence, bounded exponential retry and dead-letter handling; no built-in scheduler) |
+| Durable edge outbox | Implemented (SQLite persistence, capped queue, bounded exponential retry, dead-letter recovery and aggregate queue metrics; no built-in scheduler) |
 | ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
 | Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
 | Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
@@ -142,7 +142,7 @@ flowchart TD
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
 - `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and authenticated HTTPS forwarding.
-- `src/bari_pi/outbox.py`: durable SQLite event buffering, retry/backoff and dead-letter controls for an external edge supervisor.
+- `src/bari_pi/outbox.py`: durable SQLite event buffering, capped row count, retry/backoff, dead-letter review and fixed-cardinality Prometheus gauges for an external edge supervisor.
 - `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with the simulation-only Nav2 worker, authenticated API client, mission contract, feedback-to-telemetry adapter and waypoint scenarios.
 - `ros2_ws/src/bari_pi_nav2_bridge/bari_pi_nav2_bridge/telemetry.py`: ROS-independent conversion of Nav2 pose, time, distance, recovery and tracking feedback.
 - `migrations/versions/0004_ros2_missions.py` and `0005_nav2_telemetry.py`: persistent mission queue, worker lifecycle and per-mission telemetry history.
