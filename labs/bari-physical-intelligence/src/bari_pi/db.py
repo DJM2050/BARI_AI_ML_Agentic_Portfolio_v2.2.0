@@ -79,6 +79,24 @@ class InspectionRunRow(Base):
     created_at: Mapped[str] = mapped_column(String(40), index=True)
 
 
+class Ros2MissionRow(Base):
+    __tablename__ = "ros2_simulated_missions"
+
+    mission_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    robot_id: Mapped[str] = mapped_column(String(128), index=True)
+    frame_id: Mapped[str] = mapped_column(String(32))
+    target_x: Mapped[float] = mapped_column(Float)
+    target_y: Mapped[float] = mapped_column(Float)
+    target_yaw: Mapped[float] = mapped_column(Float)
+    simulation_only: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(24), index=True)
+    expires_at: Mapped[str] = mapped_column(String(40), index=True)
+    claimed_by: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    result_message: Mapped[str] = mapped_column(String(512), default="")
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+    updated_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
 def build_database(database_url: str):
     """Build a DB engine. PostgreSQL uses the optional psycopg driver."""
     kwargs = {"pool_pre_ping": True}
