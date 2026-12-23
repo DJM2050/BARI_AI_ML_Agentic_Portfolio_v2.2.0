@@ -1,0 +1,305 @@
+"""Durable SQLite outbox for intermittently connected BARI PI edge gateways.
+
+The outbox is transport-agnostic. A broker callback can enqueue validated
+Observation instances, while a separately scheduled flusher delivers them to
+an injected sink with bounded exponential retry and dead-letter handling.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import json
+import math
+import sqlite3
+import threading
+from typing import Callable
+
+from .core import Domain, Observation
+
+
+class OutboxConflictError(ValueError):
+    """An event ID already exists locally with different content."""
+
+
+@dataclass(frozen=True)
+class OutboxFlushReport:
+    attempted: int
+    delivered: int
+    retried: int
+    dead_lettered: int
+    pending: int
+    dead_letter_count: int
+
+
+class DurableObservationOutbox:
+    """File-backed SQLite event queue with at-least-once delivery semantics."""
+
+    def __init__(self, database_path: str):
+        if not isinstance(database_path, str) or not database_path.strip():
+            raise ValueError("database_path must be a non-empty path")
+        self.database_path = database_path
+        self._lock = threading.RLock()
+        self._connection = sqlite3.connect(
+            database_path, timeout=5.0, check_same_thread=False
+        )
+        self._connection.row_factory = sqlite3.Row
+        with self._lock:
+            self._connection.execute("PRAGMA busy_timeout=5000")
+            self._connection.execute("PRAGMA synchronous=FULL")
+            if database_path != ":memory:":
+                self._connection.execute("PRAGMA journal_mode=WAL")
+            self._connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS observation_outbox (
+                    event_id TEXT PRIMARY KEY,
+                    payload_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    next_retry_at TEXT NOT NULL,
+                    last_attempt_at TEXT,
+                    last_error_type TEXT,
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending', 'dead_letter'))
+                )
+                """
+            )
+            self._connection.execute(
+                "CREATE INDEX IF NOT EXISTS ix_observation_outbox_due "
+                "ON observation_outbox(status, next_retry_at, created_at)"
+            )
+            self._connection.commit()
+
+    @staticmethod
+    def _now(value: datetime | None = None) -> datetime:
+        current = value or datetime.now(timezone.utc)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("outbox time must be timezone-aware")
+        return current.astimezone(timezone.utc)
+
+    @staticmethod
+    def _serialize(observation: Observation) -> str:
+        observation.validate()
+        payload = {
+            "event_id": observation.event_id,
+            "domain": observation.domain.value,
+            "source_id": observation.source_id,
+            "metric": observation.metric,
+            "value": float(observation.value),
+            "unit": observation.unit,
+            "observed_at": observation.observed_at.astimezone(timezone.utc).isoformat(),
+            "quality": float(observation.quality),
+        }
+        return json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+    @staticmethod
+    def _deserialize(payload: str) -> Observation:
+        data = json.loads(payload)
+        event = Observation(
+            event_id=data["event_id"],
+            domain=Domain(data["domain"]),
+            source_id=data["source_id"],
+            metric=data["metric"],
+            value=float(data["value"]),
+            unit=data["unit"],
+            observed_at=datetime.fromisoformat(data["observed_at"]),
+            quality=float(data["quality"]),
+        )
+        event.validate()
+        return event
+
+    def enqueue(self, observation: Observation) -> bool:
+        """Persist an event; return False for an identical already-queued event."""
+        payload_json = self._serialize(observation)
+        now = self._now().isoformat()
+        with self._lock:
+            existing = self._connection.execute(
+                "SELECT payload_json FROM observation_outbox WHERE event_id = ?",
+                (observation.event_id,),
+            ).fetchone()
+            if existing is not None:
+                if existing["payload_json"] == payload_json:
+                    return False
+                raise OutboxConflictError(
+                    "event_id already exists in the local outbox with different content"
+                )
+            self._connection.execute(
+                """
+                INSERT INTO observation_outbox (
+                    event_id, payload_json, created_at, attempts, next_retry_at, status
+                ) VALUES (?, ?, ?, 0, ?, 'pending')
+                """,
+                (observation.event_id, payload_json, now, now),
+            )
+            self._connection.commit()
+            return True
+
+    def flush(
+        self,
+        sink: Callable[[Observation], object],
+        *,
+        batch_size: int = 50,
+        max_attempts: int = 8,
+        base_backoff_seconds: float = 5.0,
+        max_backoff_seconds: float = 300.0,
+        now: datetime | None = None,
+    ) -> OutboxFlushReport:
+        """Attempt one bounded delivery pass; no internal sleep or background loop."""
+        if not callable(sink):
+            raise ValueError("sink must be callable")
+        if not 1 <= batch_size <= 250:
+            raise ValueError("batch_size must be between 1 and 250")
+        if not 1 <= max_attempts <= 20:
+            raise ValueError("max_attempts must be between 1 and 20")
+        if (
+            not math.isfinite(base_backoff_seconds)
+            or not math.isfinite(max_backoff_seconds)
+            or base_backoff_seconds <= 0
+            or max_backoff_seconds < base_backoff_seconds
+            or max_backoff_seconds > 86_400
+        ):
+            raise ValueError("backoff values must be finite and bounded")
+
+        current = self._now(now)
+        with self._lock:
+            records = self._connection.execute(
+                """
+                SELECT event_id, payload_json, attempts
+                FROM observation_outbox
+                WHERE status = 'pending' AND next_retry_at <= ?
+                ORDER BY created_at, event_id
+                LIMIT ?
+                """,
+                (current.isoformat(), batch_size),
+            ).fetchall()
+
+        delivered = retried = dead_lettered = 0
+        for record in records:
+            attempts = int(record["attempts"]) + 1
+            with self._lock:
+                self._connection.execute(
+                    """
+                    UPDATE observation_outbox
+                    SET attempts = ?, last_attempt_at = ?
+                    WHERE event_id = ? AND status = 'pending'
+                    """,
+                    (attempts, current.isoformat(), record["event_id"]),
+                )
+                self._connection.commit()
+
+            try:
+                event = self._deserialize(record["payload_json"])
+                sink(event)
+            except Exception as exc:
+                error_type = type(exc).__name__
+                with self._lock:
+                    if attempts >= max_attempts:
+                        self._connection.execute(
+                            """
+                            UPDATE observation_outbox
+                            SET status = 'dead_letter', last_error_type = ?
+                            WHERE event_id = ?
+                            """,
+                            (error_type, record["event_id"]),
+                        )
+                        dead_lettered += 1
+                    else:
+                        delay = min(
+                            base_backoff_seconds * (2 ** (attempts - 1)),
+                            max_backoff_seconds,
+                        )
+                        retry_at = (current + timedelta(seconds=delay)).isoformat()
+                        self._connection.execute(
+                            """
+                            UPDATE observation_outbox
+                            SET next_retry_at = ?, last_error_type = ?
+                            WHERE event_id = ?
+                            """,
+                            (retry_at, error_type, record["event_id"]),
+                        )
+                        retried += 1
+                    self._connection.commit()
+            else:
+                with self._lock:
+                    self._connection.execute(
+                        "DELETE FROM observation_outbox WHERE event_id = ?",
+                        (record["event_id"],),
+                    )
+                    self._connection.commit()
+                    delivered += 1
+
+        with self._lock:
+            pending = self._connection.execute(
+                "SELECT COUNT(*) FROM observation_outbox WHERE status = 'pending'"
+            ).fetchone()[0]
+            dead_count = self._connection.execute(
+                "SELECT COUNT(*) FROM observation_outbox WHERE status = 'dead_letter'"
+            ).fetchone()[0]
+
+        return OutboxFlushReport(
+            attempted=len(records),
+            delivered=delivered,
+            retried=retried,
+            dead_lettered=dead_lettered,
+            pending=int(pending),
+            dead_letter_count=int(dead_count),
+        )
+
+    def status(self) -> dict[str, int | str | None]:
+        with self._lock:
+            pending = self._connection.execute(
+                "SELECT COUNT(*) FROM observation_outbox WHERE status = 'pending'"
+            ).fetchone()[0]
+            dead = self._connection.execute(
+                "SELECT COUNT(*) FROM observation_outbox WHERE status = 'dead_letter'"
+            ).fetchone()[0]
+            oldest = self._connection.execute(
+                "SELECT MIN(created_at) FROM observation_outbox WHERE status = 'pending'"
+            ).fetchone()[0]
+        return {
+            "pending_count": int(pending),
+            "dead_letter_count": int(dead),
+            "oldest_pending_at": oldest,
+        }
+
+    def list_dead_letters(self, limit: int = 100) -> list[dict[str, str | int | None]]:
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be between 1 and 500")
+        with self._lock:
+            rows = self._connection.execute(
+                """
+                SELECT event_id, created_at, attempts, last_attempt_at, last_error_type
+                FROM observation_outbox
+                WHERE status = 'dead_letter'
+                ORDER BY created_at, event_id
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def retry_dead_letter(self, event_id: str) -> bool:
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("event_id is required")
+        now = self._now().isoformat()
+        with self._lock:
+            result = self._connection.execute(
+                """
+                UPDATE observation_outbox
+                SET status = 'pending', attempts = 0, next_retry_at = ?,
+                    last_error_type = NULL, last_attempt_at = NULL
+                WHERE event_id = ? AND status = 'dead_letter'
+                """,
+                (now, event_id),
+            )
+            self._connection.commit()
+            return result.rowcount == 1
+
+    def close(self) -> None:
+        with self._lock:
+            self._connection.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.close()
