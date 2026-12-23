@@ -124,7 +124,7 @@ See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and inte
 
 ## Observability
 
-Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports persisted observation totals by domain, inspection evaluation totals by domain/risk, simulation-only mission totals by fixed status, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits asset/source, frame, robot, worker and mission identifiers; domain, risk and status labels are fixed enumerations. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
+Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports canonical asset totals by domain/lifecycle status, persisted observation totals by domain, inspection evaluation totals by domain/risk, simulation-only mission totals by fixed status, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits asset/source, frame, robot, worker and mission identifiers; domain, risk and status labels are fixed enumerations. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
 
 For deployment, configure the Prometheus scrape path or a trusted scrape proxy to send the required `X-API-Key` header from a protected secret store. Do not expose the endpoint publicly or weaken API authentication to accommodate a scraper.
 
