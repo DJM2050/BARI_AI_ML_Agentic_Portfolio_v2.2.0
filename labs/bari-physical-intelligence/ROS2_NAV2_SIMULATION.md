@@ -2,7 +2,7 @@
 
 ## Scope
 
-This package connects the BARI PI API's simulation-only mission queue to the ROS 2 Nav2 `NavigateToPose` action, using the Nav2 TurtleBot simulation in Gazebo. The worker does not publish motor commands or connect to a physical robot. It refuses to start unless `BARI_PI_SIMULATION_ONLY=1` is present and ROS simulated time (`use_sim_time=true`) is active.
+This package connects the BARI PI API's simulation-only mission queue to the ROS 2 Nav2 `NavigateToPose` action, using the Nav2 TurtleBot simulation in Gazebo. The worker is packaged for the Gazebo TurtleBot simulation and does not publish motor commands directly. It refuses to start unless `BARI_PI_SIMULATION_ONLY=1` is present and ROS simulated time (`use_sim_time=true`) is active. These are configuration guards, not safety-rated hardware interlocks: run it in an isolated ROS domain/network with no physical robot or production Nav2 action server discoverable.
 
 ## Supported software pairing
 
@@ -26,8 +26,8 @@ References:
 Install ROS 2 Lyrical Desktop and configure the official ROS apt repository using the [ROS installation guide](https://docs.ros.org/en/lyrical/Installation.html). Then run:
 
 ```bash
-./scripts/install_ros2_lyrical_jetty_deps.sh
-./scripts/build_ros2_nav2_workspace.sh
+bash scripts/install_ros2_lyrical_jetty_deps.sh
+bash scripts/build_ros2_nav2_workspace.sh
 ```
 
 The dependency script installs Nav2, the Nav2 minimal TurtleBot3 simulation packages, `ros_gz` and colcon tooling. It also resolves the package dependencies.
@@ -46,7 +46,7 @@ The mission API requires authentication. It accepts only the `map` frame, bounde
 ## 3. Start Gazebo, Nav2 and the BARI mission worker
 
 ```bash
-./scripts/launch_bari_nav2_simulation.sh
+bash scripts/launch_bari_nav2_simulation.sh
 ```
 
 The launch includes Nav2's `tb3_simulation_launch.py` and starts the BARI worker with simulated time. By default, the Gazebo and RViz interfaces are enabled. Wait for Gazebo, AMCL and Nav2 to finish starting. In RViz, set the approximate initial pose with **2D Pose Estimate**; activate Navigation through the Nav2 lifecycle startup control if it has not autostarted. Nav2's own quickstart documents this initial-pose and lifecycle readiness step.
@@ -56,7 +56,7 @@ The launch includes Nav2's `tb3_simulation_launch.py` and starts the BARI worker
 In a second terminal with the ROS workspace sourced and the same API key:
 
 ```bash
-./scripts/run_bari_nav2_scenarios.sh
+bash scripts/run_bari_nav2_scenarios.sh
 ```
 
 The `smoke` scenario set submits three sequential map-frame goals:
@@ -93,7 +93,7 @@ Lifecycle: `queued -> claimed -> running -> succeeded | failed | canceled`. Dupl
 
 ## 6. Tests
 
-The main BARI Physical Intelligence CI runs the ROS-independent mission protocol and API client tests. In a Lyrical environment, run:
+The main BARI Physical Intelligence CI compiles the ROS package source and runs ROS-independent mission protocol/API-client tests. It does not install ROS, run colcon or launch Gazebo. On a Lyrical host, run:
 
 ```bash
 source /opt/ros/lyrical/setup.bash
