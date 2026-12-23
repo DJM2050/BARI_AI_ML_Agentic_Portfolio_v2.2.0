@@ -141,6 +141,13 @@ class AssetChangeOut(BaseModel):
     changes: dict[str, Any]
 
 
+class AssetObservationListOut(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    observations: list["ObservationOut"]
+
+
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -1126,6 +1133,58 @@ def create_app(
             .limit(limit)
         ))
         return [_asset_change_out(row) for row in rows]
+
+    @app.get(
+        "/v1/assets/{asset_id}/observations",
+        response_model=AssetObservationListOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_asset_observations(
+        asset_id: str,
+        metric: str | None = Query(default=None, min_length=1, max_length=128),
+        start_at: datetime | None = None,
+        end_at: datetime | None = None,
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=100_000),
+        session: Session = Depends(session_dependency),
+    ):
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        if session.get(AssetRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        for name, value in (("start_at", start_at), ("end_at", end_at)):
+            if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+                raise HTTPException(status_code=422, detail=f"{name} must include a timezone offset")
+        if start_at and end_at and start_at > end_at:
+            raise HTTPException(status_code=422, detail="start_at must not be later than end_at")
+        statement = select(ObservationRow).where(ObservationRow.asset_id == normalized_id)
+        count_statement = select(func.count(ObservationRow.event_id)).where(
+            ObservationRow.asset_id == normalized_id
+        )
+        if metric is not None:
+            statement = statement.where(ObservationRow.metric == metric)
+            count_statement = count_statement.where(ObservationRow.metric == metric)
+        if start_at is not None:
+            normalized_start = start_at.astimezone(timezone.utc).isoformat()
+            statement = statement.where(ObservationRow.observed_at >= normalized_start)
+            count_statement = count_statement.where(ObservationRow.observed_at >= normalized_start)
+        if end_at is not None:
+            normalized_end = end_at.astimezone(timezone.utc).isoformat()
+            statement = statement.where(ObservationRow.observed_at <= normalized_end)
+            count_statement = count_statement.where(ObservationRow.observed_at <= normalized_end)
+        total = int(session.scalar(count_statement) or 0)
+        rows = list(session.scalars(
+            statement.order_by(ObservationRow.observed_at.desc(), ObservationRow.event_id)
+            .offset(offset).limit(limit)
+        ))
+        return AssetObservationListOut(
+            total=total,
+            limit=limit,
+            offset=offset,
+            observations=[ObservationOut.model_validate(row) for row in rows],
+        )
 
     @app.patch(
         "/v1/assets/{asset_id}",
