@@ -135,7 +135,41 @@ not a navigation-quality guarantee or a safety threshold.
 
 The field mapping follows the [Nav2 Lyrical `NavigateToPose` action contract](https://api.nav2.org/actions/lyrical/navigatetopose.html).
 
-## 6. Tests
+## 7. Fleet analytics and historical replay
+
+Read a bounded fleet summary across simulation missions:
+
+```bash
+curl --fail-with-body \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  "$BARI_PI_API_BASE_URL/v1/ros2/fleet/summary?limit=200"
+```
+
+Optional filters are `robot_id`, `status`, `created_after` and
+`created_before`. Timestamps must include a timezone offset. The maximum
+mission window is 500 rows per request. Results include status counts,
+distinct robots, missions with telemetry, sample totals, fleet-level tracking
+error aggregates and a per-robot breakdown. This endpoint reads simulation
+missions only; it does not rank or certify robot safety or performance.
+
+Replay persisted feedback for one mission in ascending sequence order:
+
+```bash
+curl --fail-with-body \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  "$BARI_PI_API_BASE_URL/v1/ros2/simulated-missions/$MISSION_ID/replay?start_sequence=1&limit=200"
+```
+
+When `has_more` is true, use `next_start_sequence` as the next
+`start_sequence`. An optional `end_sequence` caps the replay range. Each
+response is explicitly marked `historical_read_only` and
+`read_only=true`; it contains only previously persisted Nav2 feedback
+samples. Replay does not publish ROS messages, create goals, change mission
+status or invoke the mission worker. It is an inspection/export interface,
+not a time-stepped simulator.
+
+
+## 8. Tests
 
 The main BARI Physical Intelligence CI compiles the ROS package source and runs ROS-independent mission protocol/API-client tests. It does not install ROS, run colcon or launch Gazebo. On a Lyrical host, run:
 
