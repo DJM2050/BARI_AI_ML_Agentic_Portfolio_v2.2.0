@@ -49,11 +49,11 @@ jobs:
         run: bari-pi
       - name: Validate ROS 2 bridge source and package manifest
         run: |
-          python -m compileall -q ../ros2_ws/src/bari_pi_nav2_bridge
-          python -c "import xml.etree.ElementTree as ET; ET.parse('../ros2_ws/src/bari_pi_nav2_bridge/package.xml')"
+          python -m compileall -q ../../ros2_ws/src/bari_pi_nav2_bridge
+          python -c "import xml.etree.ElementTree as ET; ET.parse('../../ros2_ws/src/bari_pi_nav2_bridge/package.xml')"
       - name: Test ROS 2 mission protocol without ROS runtime
         env:
-          PYTHONPATH: ../ros2_ws/src/bari_pi_nav2_bridge
-        run: python -m unittest discover -s ../ros2_ws/src/bari_pi_nav2_bridge/test -p "test_*.py" -v
+          PYTHONPATH: ../../ros2_ws/src/bari_pi_nav2_bridge
+        run: python -m unittest discover -s ../../ros2_ws/src/bari_pi_nav2_bridge/test -p "test_*.py" -v
       - name: Check API import
         run: python -c "from bari_pi.api import create_app; print('BARI PI API import OK')"
