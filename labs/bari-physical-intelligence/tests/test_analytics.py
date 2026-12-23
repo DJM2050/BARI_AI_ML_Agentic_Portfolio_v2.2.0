@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from bari_pi.analytics import detect_observation_anomalies
+from bari_pi.analytics import aggregate_observation_timeseries, detect_observation_anomalies
 
 
 class RobustObservationAnalyticsTests(unittest.TestCase):
@@ -97,6 +97,48 @@ class RobustObservationAnalyticsTests(unittest.TestCase):
         result = detect_observation_anomalies(rows, now=self.now)
         self.assertEqual(result["anomaly_count"], 0)
         self.assertEqual(result["evaluation_observations_considered"], 0)
+
+    def test_timeseries_buckets_aggregate_each_asset_metric_and_quality(self):
+        start = self.now - timedelta(hours=6)
+        rows = [
+            self.observation("sample-1", 5, 10.0, source="asset-a"),
+            self.observation("sample-2", 5, 14.0, source="asset-a"),
+            self.observation("sample-3", 4, 12.0, source="asset-a"),
+            self.observation("sample-low", 5, 900.0, quality=0.1, source="asset-a"),
+            self.observation("sample-other", 5, 100.0, source="asset-b"),
+        ]
+        result = aggregate_observation_timeseries(
+            rows, start=start, end=self.now, bucket_minutes=60, min_quality=0.5
+        )
+        self.assertEqual(result["series_count"], 2)
+        self.assertEqual(result["point_count"], 3)
+        asset_a = [point for point in result["points"] if point["source_id"] == "asset-a"]
+        self.assertEqual(asset_a[0]["sample_count"], 2)
+        self.assertEqual(asset_a[0]["minimum"], 10.0)
+        self.assertEqual(asset_a[0]["maximum"], 14.0)
+        self.assertEqual(asset_a[0]["mean"], 12.0)
+        self.assertEqual(result["observations_considered"], 4)
+
+    def test_timeseries_uses_start_inclusive_end_exclusive_and_bounds_output(self):
+        start = self.now - timedelta(hours=5)
+        rows = [
+            self.observation("at-start", 5, 1.0),
+            self.observation("inside", 4, 2.0),
+            self.observation("at-end", 0, 3.0),
+        ]
+        result = aggregate_observation_timeseries(
+            rows, start=start, end=self.now, bucket_minutes=60, limit=1
+        )
+        self.assertEqual(result["observations_considered"], 2)
+        self.assertEqual(result["point_count"], 2)
+        self.assertEqual(result["returned_count"], 1)
+        self.assertTrue(result["truncated"])
+
+    def test_timeseries_rejects_reversed_time_range(self):
+        with self.assertRaises(ValueError):
+            aggregate_observation_timeseries(
+                [], start=self.now, end=self.now - timedelta(minutes=1)
+            )
 
     def test_result_limit_is_bounded_and_reported(self):
         rows = [
