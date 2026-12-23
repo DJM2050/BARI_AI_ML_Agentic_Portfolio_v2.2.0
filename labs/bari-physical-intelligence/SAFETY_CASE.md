@@ -26,7 +26,7 @@ The current BARI PI service has no physical actuator or vendor-control interface
 
 ## Analytics and decision separation
 
-Historical anomaly findings are advisory evidence for human review. They do not alter the twin projection, change mission lifecycle, generate maintenance orders or authorize robot/facility actions. Missing history, insufficient baseline, low-quality samples and zero-dispersion series are explicitly surfaced or excluded. Statistical deviation must not be interpreted as a confirmed fault or safe operating state.
+Historical twin replay re-applies illustrative threshold rules to persisted observations; it is not an immutable event-sourced state ledger and does not prove that a state was safe at the time. Historical anomaly findings are advisory evidence for human review. They do not alter the twin projection, change mission lifecycle, generate maintenance orders or authorize robot/facility actions. Missing history, insufficient baseline, low-quality samples and zero-dispersion series are explicitly surfaced or excluded. Statistical deviation must not be interpreted as a confirmed fault or safe operating state.
 
 ## Hazard controls required before physical pilots
 
