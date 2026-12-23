@@ -18,8 +18,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
-| Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + optional local YOLO inference adapter; domain-trained weights not included) |
-| Optional local object-detection inference | Implemented (Ultralytics adapter; local approved weights required; no automatic model download) |
+| Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + experimental local YOLO adapter; vendor license review and domain-trained weights remain pending) |
+| Optional local object-detection inference | Experimental (Ultralytics adapter; license review required before proprietary/commercial use) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
 | Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
 | Durable edge outbox | Implemented (SQLite persistence, capped queue, bounded exponential retry, dead-letter recovery and aggregate queue metrics; no built-in scheduler) |
@@ -47,7 +47,7 @@ export BARI_PI_DATABASE_URL="sqlite:///./bari-pi.db"
 bari-pi-api
 ```
 
-For optional local YOLO inference, install `python -m pip install -e ".[vision]"` and provide a trusted local `.pt` or `.onnx` model file. See [VISION_INFERENCE.md](VISION_INFERENCE.md). No model weights are packaged or downloaded automatically; domain-specific defect recognition requires approved custom weights and validation data.
+For experimental local YOLO inference, install `python -m pip install -e ".[vision-ultralytics-experimental]"` and provide a trusted local `.pt` or `.onnx` model file. See [VISION_INFERENCE.md](VISION_INFERENCE.md). No model weights are packaged or downloaded automatically. **Do not use this optional provider in proprietary BARI products or commercial/private deployments until the AGPL/Enterprise licensing position has been approved.** Domain-specific defect recognition also requires custom weights and validation data.
 
 The service binds to `127.0.0.1:8000` by default. OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. All `/v1` routes require the `X-API-Key` header; `/health` is an unauthenticated readiness check.
 
