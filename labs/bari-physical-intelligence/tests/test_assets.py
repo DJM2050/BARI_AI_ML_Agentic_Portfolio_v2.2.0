@@ -154,8 +154,13 @@ class AssetRegistryApiTests(unittest.TestCase):
         events = history.json()
         self.assertEqual([event["event_type"] for event in events], ["created", "updated", "retired"])
         self.assertIn("snapshot", events[0]["changes"])
+        self.assertEqual(
+            events[0]["changes"]["snapshot"]["metadata"]["criticality"],
+            "medium",
+        )
         self.assertEqual(events[1]["changes"]["name"]["after"], "Updated audit asset")
         self.assertEqual(events[2]["changes"]["status"]["after"], "retired")
+        self.assertIn("retired_at", events[2]["changes"])
 
         bounded = self.client.get(
             f"/v1/assets/{asset_id}/history?limit=1", headers=self.headers
