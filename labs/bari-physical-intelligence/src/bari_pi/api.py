@@ -17,11 +17,9 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .core import ActionClass, Approval, Domain, PolicyEngine
+from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
 from .db import AuditRow, ExecutionRow, ObservationRow, build_database
-from .digital_twin import DigitalTwinProjector
-from datetime import datetime
-
+from .digital_twin import DigitalTwinProjector\n
 
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -285,7 +283,7 @@ def create_app(
         projector = DigitalTwinProjector()
         states = []
         for row in session.scalars(statement):
-            event = __import__("bari_pi.core", fromlist=["Observation"]).Observation(
+            event = Observation(
                 event_id=row.event_id,
                 domain=Domain(row.domain),
                 source_id=row.source_id,
