@@ -151,6 +151,34 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(len(audit.json()), 1)
         self.assertEqual(len(executions.json()), 1)
 
+    def test_twin_state_projects_ingested_events_for_three_domains(self):
+        now = datetime.now(timezone.utc).isoformat()
+        events = [
+            ("evt-twin-robot", "robotics", "robot-01", "battery", 18.0, "percent"),
+            ("evt-twin-telecom", "telecom", "site-01", "cabinet_temperature", 49.0, "celsius"),
+            ("evt-twin-facility", "facilities", "rack-01", "inlet_temperature", 29.0, "celsius"),
+        ]
+        for event_id, domain, source, metric, value, unit in events:
+            response = self.client.post(
+                "/v1/observations",
+                json={
+                    "event_id": event_id,
+                    "domain": domain,
+                    "source_id": source,
+                    "metric": metric,
+                    "value": value,
+                    "unit": unit,
+                    "observed_at": now,
+                },
+                headers=self.headers,
+            )
+            self.assertEqual(response.status_code, 201, response.text)
+
+        states = self.client.get("/v1/twin/state", headers=self.headers)
+        self.assertEqual(states.status_code, 200, states.text)
+        self.assertEqual(len(states.json()), 3)
+        self.assertTrue(all(item["risk_level"] == "warning" for item in states.json()))
+
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
             "event_id": "evt-naive",
