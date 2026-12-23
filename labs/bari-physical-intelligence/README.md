@@ -20,6 +20,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Persistent simulated robot mission history | Implemented |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (detector-output adapter; no model inference) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
+| Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
+| Durable edge outbox | Implemented (SQLite persistence, bounded exponential retry and dead-letter handling; no built-in scheduler) |
 | ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
 | Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
 | Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
@@ -69,7 +71,8 @@ bari-pi
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /v1/observations` | Validate and persist a domain observation |
+| `POST /v1/observations` | Validate and persist a domain observation; exact-content retries are idempotent (HTTP 200), changed-content event ID reuse conflicts (HTTP 409) |
+| `POST /v1/observations/batch` | Atomically ingest 1–250 unique observations with exact-content idempotency |
 | `GET /v1/observations` | Filter observations by domain/source |
 | `GET /v1/twin/state` | Project recent stored observations into domain-aware risk states |
 | `GET /v1/twin/history` | Replay historical rules-based digital-twin states in observation-time order over a bounded date range |
@@ -138,17 +141,19 @@ flowchart TD
 - `src/bari_pi/digital_twin.py` and `scenarios.py`: rules-based telemetry projection and repeatable domain scenarios.
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
-- `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and HTTPS forwarding.
+- `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and authenticated HTTPS forwarding.
+- `src/bari_pi/outbox.py`: durable SQLite event buffering, retry/backoff and dead-letter controls for an external edge supervisor.
 - `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with the simulation-only Nav2 worker, authenticated API client, mission contract, feedback-to-telemetry adapter and waypoint scenarios.
 - `ros2_ws/src/bari_pi_nav2_bridge/bari_pi_nav2_bridge/telemetry.py`: ROS-independent conversion of Nav2 pose, time, distance, recovery and tracking feedback.
 - `migrations/versions/0004_ros2_missions.py` and `0005_nav2_telemetry.py`: persistent mission queue, worker lifecycle and per-mission telemetry history.
 
-See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and callback example, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
+See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and callback example, [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) for the durable edge queue lifecycle, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
 
 ## Design, security and safety boundaries
 
 - Sensor observations, MQTT messages and detector results are untrusted input.
 - MQTT source messages are validated against topic domain/source, a versioned schema and a bounded payload size. The adapter does not authenticate the MQTT publisher; live use requires broker TLS/mTLS, per-device identity, ACLs and a tested QoS/reconnect policy.
+- The optional edge outbox persists locally with bounded retries and a dead-letter state. It is at-least-once transport; API idempotency protects duplicate event delivery. Queue retention, disk quotas, encryption and flush scheduling remain host/operator responsibilities.
 - Vision inspection accepts detector metadata (label, confidence and normalized bounding box). It does not load images or execute YOLO, OpenCV or another trained vision model. Supplied model ID/version metadata is not cryptographically attested.
 - Vision rules and digital-twin thresholds are illustrative. They require calibration against representative sites, cameras, asset classes and operating conditions.
 - The A* planner remains a grid-world feasibility simulation. A separate ROS 2 worker package now submits bounded map-frame goals to Nav2 `NavigateToPose` through the Gazebo TurtleBot simulation launch profile. The worker has not yet been runtime-verified against a running Gazebo environment.
