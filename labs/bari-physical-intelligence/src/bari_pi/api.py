@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AssetRow, AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
+from .db import AssetChangeRow, AssetRow, AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
@@ -131,6 +131,14 @@ class AssetListOut(BaseModel):
     limit: int
     offset: int
     assets: list[AssetOut]
+
+
+class AssetChangeOut(BaseModel):
+    event_id: str
+    asset_id: str
+    event_type: str
+    occurred_at: datetime
+    changes: dict[str, Any]
 
 
 class ObservationIn(BaseModel):
@@ -739,6 +747,32 @@ def _validate_asset_json_object(value: dict[str, Any], max_bytes: int, field_nam
         raise ValueError(f"{field_name} exceeds the {max_bytes}-byte limit")
 
 
+def _record_asset_change(
+    session: Session,
+    asset: AssetRow,
+    event_type: str,
+    changes: dict[str, Any],
+) -> None:
+    _validate_asset_json_object(changes, 32768, "asset change event")
+    session.add(AssetChangeRow(
+        event_id=str(uuid.uuid4()),
+        asset_id=asset.asset_id,
+        event_type=event_type,
+        occurred_at=_utc_now().isoformat(),
+        changes_json=json.dumps(changes, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+    ))
+
+
+def _asset_change_out(row: AssetChangeRow) -> AssetChangeOut:
+    return AssetChangeOut(
+        event_id=row.event_id,
+        asset_id=row.asset_id,
+        event_type=row.event_type,
+        occurred_at=datetime.fromisoformat(row.occurred_at),
+        changes=json.loads(row.changes_json),
+    )
+
+
 def _asset_out(row: AssetRow) -> AssetOut:
     return AssetOut(
         asset_id=row.asset_id,
@@ -953,6 +987,20 @@ def create_app(
             retirement_reason=None,
         )
         session.add(asset)
+        _record_asset_change(
+            session,
+            asset,
+            "created",
+            {"snapshot": {
+                "domain": asset.domain,
+                "site_id": asset.site_id,
+                "asset_tag": asset.asset_tag,
+                "name": asset.name,
+                "asset_type": asset.asset_type,
+                "parent_asset_id": asset.parent_asset_id,
+                "status": asset.status,
+            }},
+        )
         try:
             session.commit()
             session.refresh(asset)
@@ -1052,6 +1100,30 @@ def create_app(
             assets=[_asset_out(row) for row in rows],
         )
 
+    @app.get(
+        "/v1/assets/{asset_id}/history",
+        response_model=list[AssetChangeOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def asset_change_history(
+        asset_id: str,
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        if session.get(AssetRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        rows = list(session.scalars(
+            select(AssetChangeRow)
+            .where(AssetChangeRow.asset_id == normalized_id)
+            .order_by(AssetChangeRow.occurred_at, AssetChangeRow.event_id)
+            .limit(limit)
+        ))
+        return [_asset_change_out(row) for row in rows]
+
     @app.patch(
         "/v1/assets/{asset_id}",
         response_model=AssetOut,
@@ -1067,6 +1139,13 @@ def create_app(
             raise HTTPException(status_code=404, detail="asset not found")
         if asset.status != "active":
             raise HTTPException(status_code=409, detail="retired assets cannot be modified")
+        before = {
+            "name": asset.name,
+            "asset_type": asset.asset_type,
+            "parent_asset_id": asset.parent_asset_id,
+            "location": json.loads(asset.location_json or "{}"),
+            "metadata": json.loads(asset.metadata_json or "{}"),
+        }
         supplied = payload.model_fields_set
         if "name" in supplied:
             if payload.name is None:
@@ -1093,7 +1172,22 @@ def create_app(
             if payload.metadata is None:
                 raise HTTPException(status_code=422, detail="metadata must be a JSON object")
             asset.metadata_json = json.dumps(payload.metadata, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        after = {
+            "name": asset.name,
+            "asset_type": asset.asset_type,
+            "parent_asset_id": asset.parent_asset_id,
+            "location": json.loads(asset.location_json or "{}"),
+            "metadata": json.loads(asset.metadata_json or "{}"),
+        }
+        changes = {
+            key: {"before": before[key], "after": after[key]}
+            for key in before
+            if before[key] != after[key]
+        }
+        if not changes:
+            return _asset_out(asset)
         asset.updated_at = _utc_now().isoformat()
+        _record_asset_change(session, asset, "updated", changes)
         session.commit()
         session.refresh(asset)
         return _asset_out(asset)
@@ -1129,6 +1223,15 @@ def create_app(
         asset.updated_at = retired_at
         asset.retired_at = retired_at
         asset.retirement_reason = payload.reason
+        _record_asset_change(
+            session,
+            asset,
+            "retired",
+            {
+                "status": {"before": "active", "after": "retired"},
+                "retirement_reason": payload.reason,
+            },
+        )
         session.commit()
         session.refresh(asset)
         return _asset_out(asset)
