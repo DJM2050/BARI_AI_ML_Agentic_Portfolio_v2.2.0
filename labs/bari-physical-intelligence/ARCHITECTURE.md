@@ -27,6 +27,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 13. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
 14. **Observation analytics:** bounded historical-window query with per-source robust baselines, explicit quality controls, interpretable deviation scores and read-only findings.
 15. **Time-series history:** quality-filtered UTC bucket aggregates over persisted observations; a bounded read-only export supports external analysis and historical twin views.
+16. **Twin history replay:** reconstructs deterministic rules-based twin projections from stored observations in chronological observation-time order; the replay is read-only and bounded.
 14. **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
 
 ## Logical flow
