@@ -69,10 +69,9 @@ class YOLODetectorProviderTests(unittest.TestCase):
         self.assertEqual(frame.image_width, 200)
         self.assertEqual(frame.image_height, 100)
         self.assertEqual(frame.model_id, "ultralytics-yolo")
-        self.assertEqual(
-            frame.model_version,
-            f"sha256:{hashlib.sha256(self.weights.read_bytes()).hexdigest()}",
-        )
+        full_digest = hashlib.sha256(self.weights.read_bytes()).hexdigest()
+        self.assertEqual(provider.model_sha256, full_digest)
+        self.assertEqual(frame.model_version, f"sha256:{full_digest[:16]}")
         self.assertEqual(len(frame.detections), 1)
         detection = frame.detections[0]
         self.assertEqual(detection.label, "damaged_cable")
