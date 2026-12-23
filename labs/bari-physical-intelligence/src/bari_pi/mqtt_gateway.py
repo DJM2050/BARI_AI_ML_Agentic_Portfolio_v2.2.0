@@ -138,7 +138,8 @@ class MQTTObservationGateway:
             raise MQTTContractError("topic source_id is invalid")
         return domain, source_id
 
-    def ingest(self, topic: str, payload: bytes | bytearray | str) -> Observation:
+    def parse(self, topic: str, payload: bytes | bytearray | str) -> Observation:
+        """Validate a message without forwarding or mutating duplicate state."""
         topic_domain, topic_source = self._parse_topic(topic)
         if isinstance(payload, str):
             encoded = payload.encode("utf-8")
@@ -207,6 +208,9 @@ class MQTTObservationGateway:
         if event.domain != topic_domain or event.source_id != topic_source:
             raise MQTTContractError("topic domain/source_id must match the payload")
 
+    def ingest(self, topic: str, payload: bytes | bytearray | str) -> Observation:
+        """Validate, forward, then remember an event in the process-local cache."""
+        event = self.parse(topic, payload)
         with self._lock:
             if event.event_id in self._seen or event.event_id in self._inflight:
                 raise DuplicateEventError("event_id was already accepted or is being forwarded")
