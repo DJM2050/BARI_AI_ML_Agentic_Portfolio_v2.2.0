@@ -91,7 +91,7 @@ bari-pi
 | `GET /v1/ros2/simulated-missions/{mission_id}/summary` | Summarize mission progress, telemetry coverage, recovery count and tracking-error trends |
 | `GET /v1/ros2/fleet/summary` | Filtered fleet-wide and per-robot mission/telemetry aggregates (simulation missions only) |
 | `GET /v1/ros2/simulated-missions/{mission_id}/replay` | Paginated historical feedback replay; read-only and never dispatched to Nav2 |
-| `GET /metrics` | Authenticated Prometheus exposition for bounded simulation fleet and Nav2 telemetry aggregates; no robot/worker labels |
+| `GET /metrics` | Authenticated Prometheus exposition for bounded observation, inspection and simulation-fleet aggregates; no operational entity labels |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
@@ -111,7 +111,7 @@ See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and inte
 
 ## Observability
 
-Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports simulation-only mission totals and fixed status buckets, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits robot IDs, worker IDs and mission identifiers to keep label cardinality bounded and avoid exposing operational identifiers. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
+Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports persisted observation totals by domain, inspection evaluation totals by domain/risk, simulation-only mission totals by fixed status, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits asset/source, frame, robot, worker and mission identifiers; domain, risk and status labels are fixed enumerations. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
 
 For deployment, configure the Prometheus scrape path or a trusted scrape proxy to send the required `X-API-Key` header from a protected secret store. Do not expose the endpoint publicly or weaken API authentication to accommodate a scraper.
 
