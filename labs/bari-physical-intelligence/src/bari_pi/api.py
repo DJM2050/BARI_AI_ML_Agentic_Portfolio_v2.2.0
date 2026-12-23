@@ -2195,7 +2195,7 @@ def create_app(
             f"bari_pi_simulated_missions_total {mission_count}",
             "# HELP bari_pi_simulated_missions_by_status Persisted simulation-only missions by bounded status.",
             "# TYPE bari_pi_simulated_missions_by_status gauge",
-        ]
+        ])
         known_statuses = ("queued", "claimed", "running", "succeeded", "failed", "canceled", "expired")
         status_counts = {str(key): int(value) for key, value in status_rows}
         for status_name in known_statuses:
