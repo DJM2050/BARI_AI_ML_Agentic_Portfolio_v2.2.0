@@ -12,13 +12,13 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 
 ## Implemented service slice
 
-1. **API ingress:** FastAPI endpoints with an explicitly configured shared API key. A broker-independent MQTT callback adapter validates envelopes and forwards normalized observations over HTTPS.
-2. **Contracts:** typed domain observations with unique event IDs, finite values, quality bounds and timezone-aware timestamps.
-3. **Persistence:** SQLAlchemy records for observations, decision audits and simulated executions.
-4. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
-5. **Policy:** deterministic exact-action/exact-target approval check for consequential simulation requests.
-6. **Simulation:** allowed actions create a persistent SIMULATED execution record only.
-7. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events for robotics, telecom and facilities in one API request.
+1. **API ingress:** FastAPI endpoints with an explicitly configured shared API key. A broker-independent MQTT callback adapter validates envelopes and forwards normalized observations over HTTPS.\n2. **Perception contract:** structured detector outputs are validated and mapped to domain-specific inspection findings; inference remains an external provider boundary.
+3. **Contracts:** typed domain observations with unique event IDs, finite values, quality bounds and timezone-aware timestamps.
+4. **Persistence:** SQLAlchemy records for observations, decision audits and simulated executions.
+5. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
+6. **Policy:** deterministic exact-action/exact-target approval check for consequential simulation requests.
+7. **Simulation:** allowed actions create a persistent SIMULATED execution record only.
+8. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events for robotics, telecom and facilities in one API request.
 8. **Tests:** unit and API integration tests exercise cross-domain states, validation, duplicate events, authorization and audit behavior.
 
 ## Logical layers and future adapters
