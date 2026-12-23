@@ -49,7 +49,7 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 
 ## Asset registry bootstrap
 
-Create assets through the authenticated `POST /v1/assets` API using a controlled catalogue import process. Asset tags are unique by domain and site; parent assets must be active and in the same domain/site. Link incoming telemetry and inspection records by supplying both the canonical `asset_id` and the registered `asset_tag` as `source_id`.
+Create assets through the authenticated `POST /v1/assets` API using a controlled catalogue import process. Asset tags are unique by domain and site; parent assets must be active and in the same domain/site. Link incoming telemetry and inspection records by supplying both the canonical `asset_id` and the registered `asset_tag` as `source_id`. Use `GET /v1/assets/{asset_id}/observations` for linked telemetry review and `GET /v1/assets/{asset_id}/history` for the descriptive lifecycle change log.
 
 The registry is not a site authorization system. Until identity-aware site permissions are implemented, keep the API private and restrict API keys to trusted operators and integration services. Use synthetic/reference catalogue data in the lab and do not put secrets or personal data in asset metadata. Review [ASSET_REGISTRY.md](ASSET_REGISTRY.md) before importing site catalogues.
 
