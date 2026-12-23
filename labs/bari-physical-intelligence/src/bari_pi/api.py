@@ -849,6 +849,8 @@ def create_app(
         statement = select(Ros2MissionRow).order_by(Ros2MissionRow.created_at.asc()).limit(limit)
         if mission_status is not None:
             statement = statement.where(Ros2MissionRow.status == mission_status)
+            if mission_status == "queued":
+                statement = statement.where(Ros2MissionRow.expires_at > _utc_now().isoformat())
         if robot_id is not None:
             statement = statement.where(Ros2MissionRow.robot_id == robot_id)
         rows = list(session.scalars(statement))
