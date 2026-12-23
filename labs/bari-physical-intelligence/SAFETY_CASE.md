@@ -24,6 +24,10 @@ The current BARI PI service has no physical actuator or vendor-control interface
 - The ROS 2 worker requires `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true`, but these are configuration guards, not hardware safety interlocks. Because it uses the standard Nav2 action, it could address any compatible action server discoverable in its ROS domain. Keep that domain and network isolated from physical robots and production navigation systems.
 - The digital-twin projector uses illustrative sample thresholds rather than calibrated site alarms.
 
+## Analytics and decision separation
+
+Historical anomaly findings are advisory evidence for human review. They do not alter the twin projection, change mission lifecycle, generate maintenance orders or authorize robot/facility actions. Missing history, insufficient baseline, low-quality samples and zero-dispersion series are explicitly surfaced or excluded. Statistical deviation must not be interpreted as a confirmed fault or safe operating state.
+
 ## Hazard controls required before physical pilots
 
 | Hazard | Required control before physical pilot |
