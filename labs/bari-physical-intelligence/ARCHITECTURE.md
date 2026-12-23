@@ -21,7 +21,8 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 7. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
 8. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
 9. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
-10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client and persisted result lifecycle.\n11. **Validation:** API/unit tests, ROS-independent adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
+10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client and persisted result lifecycle.
+11. **Validation:** API/unit tests, ROS-independent adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
 
 ## Logical flow
 
@@ -44,6 +45,10 @@ The MQTT adapter does not connect to a broker or authenticate publishers. The op
 The A* planner remains a two-dimensional four-neighbour feasibility simulation. A separate ROS 2 Lyrical/Nav2 adapter uses the Nav2 `NavigateToPose` action in the Nav2 TurtleBot Gazebo launch profile. The package has protocol/API tests; the current hosted CI does not launch Gazebo or prove runtime navigation. The A* planner does not model localization error, kinematics, braking distance, acceleration, sensor latency, 3D geometry or physical battery behavior. Isaac Sim is not integrated.
 
 The service does not expose physical actuator, drone, RAN, facility controller or vendor-control endpoints. The Nav2 worker is an action client and can submit goals to any discoverable `NavigateToPose` server in its ROS domain; the simulation environment flag and simulated-time requirement are configuration guards, not hardware interlocks. Run it in an isolated ROS domain/network where no physical robot or production Nav2 server is present. No external write is authorized by an AI model.
+
+## ROS 2 deployment boundary
+
+The ROS 2 worker is an external optional package and does not add ROS dependencies to the FastAPI service. It uses the standard Nav2 action endpoint; therefore the operator must isolate the ROS domain and ensure only the Gazebo simulation action server is available. Hosted CI verifies source syntax, the package manifest and the pure mission/API contract tests; it does not prove a Gazebo runtime navigation result.
 
 ## Non-goals of this increment
 
