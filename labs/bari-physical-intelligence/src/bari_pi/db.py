@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Float, ForeignKey, String, create_engine
+from sqlalchemy import Boolean, Float, ForeignKey, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -58,7 +58,7 @@ class RobotMissionRow(Base):
     distance_cells: Mapped[int] = mapped_column()
     battery_start_percent: Mapped[float] = mapped_column(Float)
     battery_remaining_estimate_percent: Mapped[float] = mapped_column(Float)
-    path_json: Mapped[str] = mapped_column(String(12000))
+    path_json: Mapped[str] = mapped_column(Text)
     reason: Mapped[str] = mapped_column(String(512))
     created_at: Mapped[str] = mapped_column(String(40), index=True)
 
