@@ -18,7 +18,7 @@
 - Hardware-in-the-loop test harness (simulation and test equipment only until approved).
 
 ## Edge and platform integration
-- MQTT/OPC UA gateways with authenticated device identity.
+- Live MQTT broker client, per-device identity, mutual TLS, broker ACL and QoS/reconnect policy.\n- OPC UA gateway with authenticated device identity.
 - Durable local buffering and controlled synchronization.
 - OpenTelemetry traces, metrics and structured logs.
 - Tenant isolation, site-level authorization, schema evolution and database migrations.
