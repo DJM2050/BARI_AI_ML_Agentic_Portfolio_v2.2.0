@@ -21,7 +21,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
-| MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
+| MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented |
+| TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; broker acceptance pending) |
 | Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
 | Durable edge outbox | Implemented (SQLite persistence, capped queue, bounded exponential retry, dead-letter recovery and aggregate queue metrics; no built-in scheduler) |
 | ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
@@ -31,7 +32,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Unit tests, API integration tests, migration checks and CI | Included |
 | ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
 | NVIDIA Isaac Sim | Planned; not connected |
-| Live MQTT broker, OPC UA gateway and device identity | Not connected |
+| Live broker connection | Optional Paho subscriber implemented; site broker runtime validation pending |
+| OPC UA gateway and production device identity | Not connected |
 | Physical robotics, drones and real facility integrations | Not connected |
 | Production OT deployment, certification and tamper-proof audit | Not claimed |
 
@@ -148,12 +150,13 @@ flowchart TD
 - `src/bari_pi/onnx_inference.py`: model-neutral ONNX Runtime provider with a normalized detector-output contract, full SHA-256 pinning and local-image-only inference.
 - `src/bari_pi/vision_inference.py`: isolated experimental local Ultralytics YOLO adapter; commercial/proprietary use requires legal license approval.
 - `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and authenticated HTTPS forwarding.
-- `src/bari_pi/outbox.py`: durable SQLite event buffering, capped row count, retry/backoff, dead-letter review and fixed-cardinality Prometheus gauges for an external edge supervisor.
+- `src/bari_pi/outbox.py`: durable SQLite event buffering, capped row count, retry/backoff, dead-letter review and fixed-cardinality Prometheus gauges.
+- `src/bari_pi/edge_mqtt.py` and `edge_mqtt_runner.py`: optional TLS Paho subscriber with persistent session, QoS 1/2 manual ACK after durable enqueue, reconnect resubscription and a separate supervised outbox flusher.
 - `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with the simulation-only Nav2 worker, authenticated API client, mission contract, feedback-to-telemetry adapter and waypoint scenarios.
 - `ros2_ws/src/bari_pi_nav2_bridge/bari_pi_nav2_bridge/telemetry.py`: ROS-independent conversion of Nav2 pose, time, distance, recovery and tracking feedback.
 - `migrations/versions/0004_ros2_missions.py` and `0005_nav2_telemetry.py`: persistent mission queue, worker lifecycle and per-mission telemetry history.
 
-See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and callback example, [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) for the durable edge queue lifecycle, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
+See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md) for the TLS broker service and callback/ack semantics, and [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) for the durable edge queue lifecycle, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
 
 ## Design, security and safety boundaries
 
