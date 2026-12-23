@@ -1318,6 +1318,10 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         }
         expected = {
             "bari_pi_simulated_missions_total",
+            "bari_pi_observations_total",
+            "bari_pi_observations_by_domain",
+            "bari_pi_inspection_runs_total",
+            "bari_pi_inspection_runs_by_domain_and_risk",
             "bari_pi_nav2_telemetry_samples_total",
             "bari_pi_nav2_max_recoveries",
             "bari_pi_simulated_missions_by_status",
@@ -1331,6 +1335,8 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertNotIn("robot_id", serialized)
         self.assertNotIn("worker_id", serialized)
         self.assertNotIn("mission_id", serialized)
+        self.assertEqual(len(dashboard["panels"]), 10)
+        self.assertEqual(dashboard["version"], 2)
 
 
 if __name__ == "__main__":
