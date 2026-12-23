@@ -83,6 +83,8 @@ bari-pi
 | `POST /v1/ros2/simulated-missions/{mission_id}/telemetry` | Append authenticated, sequence-keyed Nav2 progress feedback while the mission is running |
 | `GET /v1/ros2/simulated-missions/{mission_id}/telemetry` | Retrieve ordered navigation progress samples |
 | `GET /v1/ros2/simulated-missions/{mission_id}/summary` | Summarize mission progress, telemetry coverage, recovery count and tracking-error trends |
+| `GET /v1/ros2/fleet/summary` | Filtered fleet-wide and per-robot mission/telemetry aggregates (simulation missions only) |
+| `GET /v1/ros2/simulated-missions/{mission_id}/replay` | Paginated historical feedback replay; read-only and never dispatched to Nav2 |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
