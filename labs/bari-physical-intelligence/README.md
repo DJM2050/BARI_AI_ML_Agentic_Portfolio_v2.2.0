@@ -171,6 +171,8 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and call
 
 ## Documentation
 
+- [Acceptance matrix and remaining verification gates](ACCEPTANCE_MATRIX.md)
+
 - [Architecture](ARCHITECTURE.md)
 - [Local vision inference adapter](VISION_INFERENCE.md)
 - [Security and governance](SECURITY_AND_GOVERNANCE.md)
