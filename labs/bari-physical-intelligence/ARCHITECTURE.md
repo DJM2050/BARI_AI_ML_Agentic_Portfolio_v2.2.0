@@ -12,7 +12,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 
 ## Implemented service slice
 
-1. **API ingress:** FastAPI endpoints with an explicitly configured shared API key.
+1. **API ingress:** FastAPI endpoints with an explicitly configured shared API key. A broker-independent MQTT callback adapter validates envelopes and forwards normalized observations over HTTPS.
 2. **Contracts:** typed domain observations with unique event IDs, finite values, quality bounds and timezone-aware timestamps.
 3. **Persistence:** SQLAlchemy records for observations, decision audits and simulated executions.
 4. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
@@ -23,7 +23,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 
 ## Logical layers and future adapters
 
-- Device/protocol adapters: ROS 2, MQTT, OPC UA, REST and vendor-specific gateways (planned).
+- Device/protocol adapters: the MQTT observation envelope and HTTPS forwarding boundary are implemented; live broker connection, mutual TLS, broker ACLs, ROS 2, OPC UA and vendor-specific gateways remain planned.
 - Perception: computer vision, thermal analytics, telemetry and spatial inputs (planned domain integrations).
 - Intelligence: anomaly detection, predictive models, multimodal reasoning and richer digital-twin context (planned).
 - Policy and orchestration: deterministic authorization, risk tiering, workflow and trusted approval verification.
