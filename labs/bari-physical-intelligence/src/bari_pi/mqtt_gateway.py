@@ -120,6 +120,7 @@ class MQTTObservationGateway:
         self.max_payload_bytes = max_payload_bytes
         self.deduplication_capacity = deduplication_capacity
         self._seen: set[str] = set()
+        self._inflight: set[str] = set()
         self._recent: deque[str] = deque()
         self._lock = threading.Lock()
 
