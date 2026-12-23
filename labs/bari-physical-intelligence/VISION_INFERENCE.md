@@ -6,10 +6,18 @@ The optional `YOLODetectorProvider` connects a locally provisioned Ultralytics Y
 
 This is an inference adapter, not a trained BARI defect model. No model weights or sample photos are bundled, no remote model/image URLs are accepted, and weights are never downloaded automatically. The detector class names must be mapped to BARI's domain labels (for example `cable_damage` → `damaged_cable`). An unrecognized class remains unclassified by the inspection rules; it must not be assumed safe.
 
-## Install the optional inference dependency
+## Licensing gate — approval required before BARI commercial use
+
+This adapter currently uses the optional Ultralytics package. Ultralytics states that YOLO code, models, training pipelines and trained/fine-tuned models are covered by AGPL-3.0 unless the entire relevant project is released under AGPL-3.0 or an applicable Enterprise License is obtained. The vendor identifies internal business tools, private applications, commercial services, SaaS/APIs, embedded edge devices and robotics as use cases requiring its Enterprise route when the project is not fully open-sourced. The vendor's current Enterprise terms also distinguish development rights from production activation and restrict license scope; a generic purchase is not sufficient evidence that every BARI use case is covered.
+
+BARI PI's package is currently declared MIT. Installing the optional Ultralytics extra does not change the package's declared license or grant BARI commercial rights. Do not install or use this provider in a proprietary BARI product, customer deployment, internal company tool or closed pilot until legal review confirms the applicable AGPL obligations or an executed vendor agreement covers the exact BARI project, business entity, use cases, deployment types and production scope. No vendor license has been purchased or verified in this repository.
+
+Official references: [Ultralytics licensing overview](https://www.ultralytics.com/license) and [Enterprise Software License terms](https://www.ultralytics.com/legal/enterprise-software-license). This is a project risk notice, not legal advice.
+
+## Install the experimental Ultralytics inference dependency
 
 ```bash
-python -m pip install -e ".[api,dev,vision]"
+python -m pip install -e ".[api,dev,vision-ultralytics-experimental]"
 ```
 
 ## Run a local inspection
