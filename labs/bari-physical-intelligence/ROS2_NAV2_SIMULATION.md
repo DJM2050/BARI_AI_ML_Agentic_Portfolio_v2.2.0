@@ -1,0 +1,115 @@
+# BARI ROS 2 / Nav2 / Gazebo Simulation Guide
+
+## Scope
+
+This package connects the BARI PI API's simulation-only mission queue to the ROS 2 Nav2 `NavigateToPose` action, using the Nav2 TurtleBot simulation in Gazebo. The worker does not publish motor commands or connect to a physical robot. It refuses to start unless `BARI_PI_SIMULATION_ONLY=1` is present and ROS simulated time (`use_sim_time=true`) is active.
+
+## Supported software pairing
+
+The reference setup targets:
+
+- **ROS 2 Lyrical Luth** (LTS; supported through May 2031).
+- **Gazebo Jetty** through the `ros_gz` binary packages for Lyrical.
+- **Nav2** packages for Lyrical.
+- **Ubuntu 26.04** as the native Lyrical platform.
+
+The `ros_gz` project lists Lyrical + Jetty as a binary-supported pairing. Lyrical + Harmonic is source-only in its current compatibility table. Use the documented pairing rather than mixing packages from unrelated Gazebo releases.
+
+References:
+- [ROS 2 Lyrical release](https://docs.ros.org/en/rolling/Releases/Release-Lyrical-Luth.html)
+- [ros_gz compatibility matrix and packages](https://github.com/gazebosim/ros_gz)
+- [Nav2 Lyrical quickstart](https://docs.nav2.org/lyrical/getting_started/quickstart/quickstart/)
+- [Nav2 Gazebo setup guidance](https://docs.nav2.org/jazzy/configuration_and_development/first_time_robot_setup_guide/gazebo/)
+
+## 1. Install the ROS and Nav2 dependencies
+
+Install ROS 2 Lyrical Desktop and configure the official ROS apt repository using the [ROS installation guide](https://docs.ros.org/en/lyrical/Installation.html). Then run:
+
+```bash
+./scripts/install_ros2_lyrical_jetty_deps.sh
+./scripts/build_ros2_nav2_workspace.sh
+```
+
+The dependency script installs Nav2, the Nav2 minimal TurtleBot3 simulation packages, `ros_gz` and colcon tooling. It also resolves the package dependencies.
+
+## 2. Start the BARI API
+
+Run the BARI PI API locally or through the existing Compose stack. The example launch defaults to the API on loopback:
+
+```bash
+export BARI_PI_API_KEY="your-local-simulation-api-key"
+export BARI_PI_API_BASE_URL="http://127.0.0.1:8000"
+```
+
+The mission API requires authentication. It accepts only the `map` frame, bounded map coordinates, a short expiry and `simulation_only=true`.
+
+## 3. Start Gazebo, Nav2 and the BARI mission worker
+
+```bash
+./scripts/launch_bari_nav2_simulation.sh
+```
+
+The launch includes Nav2's `tb3_simulation_launch.py` and starts the BARI worker with simulated time. By default, the Gazebo and RViz interfaces are enabled. Wait for Gazebo, AMCL and Nav2 to finish starting. In RViz, set the approximate initial pose with **2D Pose Estimate**; activate Navigation through the Nav2 lifecycle startup control if it has not autostarted. Nav2's own quickstart documents this initial-pose and lifecycle readiness step.
+
+## 4. Run repeatable scenarios
+
+In a second terminal with the ROS workspace sourced and the same API key:
+
+```bash
+./scripts/run_bari_nav2_scenarios.sh
+```
+
+The `smoke` scenario set submits three sequential map-frame goals:
+
+1. Eastern inspection waypoint.
+2. Northern inspection waypoint.
+3. Return-to-staging waypoint.
+
+The runner waits for the mission record to reach `succeeded`. An aborted, canceled or timed-out goal fails the scenario run. Each mission remains in the BARI API with worker identity, status and result message.
+
+## 5. API contract
+
+Create a simulation mission:
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_API_BASE_URL/v1/ros2/simulated-missions" \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mission_id": "e2bc4d20-93c1-4d50-9df7-0ab130c48df1",
+    "robot_id": "bari-tb3-sim-01",
+    "frame_id": "map",
+    "target_x": 0.5,
+    "target_y": 0.0,
+    "target_yaw": 0.0,
+    "simulation_only": true,
+    "expires_at": "2027-01-01T10:05:00Z"
+  }'
+```
+
+The worker polls `GET /v1/ros2/simulated-missions?status=queued&robot_id=...`, atomically claims one mission, sends it to `NavigateToPose`, then updates the state through `POST /v1/ros2/simulated-missions/{mission_id}/status`.
+
+Lifecycle: `queued -> claimed -> running -> succeeded | failed | canceled`. Duplicate claims, wrong-worker status changes and invalid transitions are rejected.
+
+## 6. Tests
+
+The main BARI Physical Intelligence CI runs the ROS-independent mission protocol and API client tests. In a Lyrical environment, run:
+
+```bash
+source /opt/ros/lyrical/setup.bash
+source ros2_ws/install/setup.bash
+colcon test --packages-select bari_pi_nav2_bridge
+colcon test-result --verbose
+```
+
+The checked-in CI does not claim to have launched Gazebo. Runtime navigation must be verified on a machine with the actual Lyrical/Jetty/Nav2 stack, GUI/display support or a configured headless simulation and a ready Nav2 lifecycle.
+
+## Operational and safety boundaries
+
+- The worker has a hard environment gate: `BARI_PI_SIMULATION_ONLY=1`.
+- The worker requires `use_sim_time=true`; the included launch sets it.
+- Only bounded `map`-frame goals are accepted; this is a sample simulation map, not a customer/site coordinate interface.
+- The API queue has a short expiry and conditional single-worker claim.
+- The worker uses Nav2's `NavigateToPose` action. It does not publish `cmd_vel` directly.
+- Keep this worker disconnected from physical robots, drones and production ROS domains. Do not bridge production DDS discovery into this simulation network.
+- No certified safety, localization accuracy, navigation performance or physical-device integration is claimed.
