@@ -30,11 +30,13 @@ class Nav2MissionContractTests(unittest.TestCase):
         self.assertEqual(mission.target_x, 1.25)
         self.assertTrue(mission.simulation_only)
 
-    def test_non_simulation_and_non_map_missions_are_rejected(self):
+    def test_non_simulation_non_map_and_unclaimed_missions_are_rejected(self):
         with self.assertRaises(ValueError):
             Nav2Mission.from_api(dict(self.payload, simulation_only=False), now=self.now)
         with self.assertRaises(ValueError):
             Nav2Mission.from_api(dict(self.payload, frame_id="odom"), now=self.now)
+        with self.assertRaises(ValueError):
+            Nav2Mission.from_api(dict(self.payload, status="queued"), now=self.now)
 
     def test_expired_and_naive_timestamp_missions_are_rejected(self):
         expired = dict(self.payload, expires_at=(self.now - timedelta(seconds=1)).isoformat())
