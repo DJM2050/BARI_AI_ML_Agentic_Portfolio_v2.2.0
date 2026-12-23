@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AuditRow, ExecutionRow, InspectionRunRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
+from .db import AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
@@ -327,6 +327,83 @@ class Ros2MissionStatusIn(BaseModel):
         return value
 
 
+class Ros2MissionTelemetryIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    worker_id: str = Field(min_length=1, max_length=128)
+    sequence: int = Field(ge=1, le=2_147_483_647)
+    observed_at: datetime
+    distance_remaining_m: float | None = None
+    estimated_time_remaining_s: float | None = None
+    navigation_time_s: float | None = None
+    number_of_recoveries: int | None = Field(default=None, ge=0, le=32767)
+    current_x: float | None = None
+    current_y: float | None = None
+    current_yaw_rad: float | None = None
+    position_tracking_error_m: float | None = None
+    heading_tracking_error_rad: float | None = None
+
+    @field_validator("sequence", mode="before")
+    @classmethod
+    def sequence_must_be_integer(cls, value):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("sequence must be an integer")
+        return value
+
+    @field_validator("number_of_recoveries", mode="before")
+    @classmethod
+    def recoveries_must_be_integer(cls, value):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            raise ValueError("number_of_recoveries must be an integer")
+        return value
+
+    @field_validator(
+        "distance_remaining_m", "estimated_time_remaining_s", "navigation_time_s",
+        "current_x", "current_y", "current_yaw_rad",
+        "position_tracking_error_m", "heading_tracking_error_rad",
+        mode="before",
+    )
+    @classmethod
+    def metric_must_be_finite(cls, value):
+        if value is None:
+            return value
+        if isinstance(value, bool):
+            raise ValueError("telemetry metrics must be numeric, not boolean")
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("telemetry metrics must be numeric") from exc
+        if not math.isfinite(numeric):
+            raise ValueError("telemetry metrics must be finite")
+        return numeric
+
+    @field_validator("observed_at")
+    @classmethod
+    def observed_timestamp_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone offset")
+        return value
+
+    @model_validator(mode="after")
+    def require_at_least_one_measurement(self):
+        fields = (
+            "distance_remaining_m", "estimated_time_remaining_s", "navigation_time_s",
+            "number_of_recoveries", "current_x", "current_y", "current_yaw_rad",
+            "position_tracking_error_m", "heading_tracking_error_rad",
+        )
+        if not any(getattr(self, field) is not None for field in fields):
+            raise ValueError("at least one Nav2 telemetry measurement is required")
+        return self
+
+
+class Ros2MissionTelemetryOut(Ros2MissionTelemetryIn):
+    telemetry_id: str
+    mission_id: str
+    received_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class Ros2MissionOut(BaseModel):
     mission_id: str
     robot_id: str
@@ -358,7 +435,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.3.0",
+        version="0.4.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -987,6 +1064,132 @@ def create_app(
             created_at=datetime.fromisoformat(row.created_at),
             updated_at=datetime.fromisoformat(row.updated_at),
         )
+
+    @app.post(
+        "/v1/ros2/simulated-missions/{mission_id}/telemetry",
+        response_model=Ros2MissionTelemetryOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def record_ros2_mission_telemetry(
+        mission_id: str,
+        payload: Ros2MissionTelemetryIn,
+        session: Session = Depends(session_dependency),
+    ):
+        mission = session.get(Ros2MissionRow, mission_id)
+        if mission is None:
+            raise HTTPException(status_code=404, detail="mission not found")
+        if not mission.simulation_only:
+            raise HTTPException(status_code=409, detail="telemetry is restricted to simulation missions")
+        if mission.claimed_by != payload.worker_id:
+            raise HTTPException(status_code=403, detail="mission is not claimed by this worker")
+
+        observed_at = payload.observed_at.astimezone(timezone.utc).isoformat()
+        telemetry_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"bari-nav2-telemetry:{mission_id}:{payload.sequence}"))
+        metric_fields = (
+            "distance_remaining_m", "estimated_time_remaining_s", "navigation_time_s",
+            "number_of_recoveries", "current_x", "current_y", "current_yaw_rad",
+            "position_tracking_error_m", "heading_tracking_error_rad",
+        )
+        values = {field: getattr(payload, field) for field in metric_fields}
+
+        def to_output(row: Nav2MissionTelemetryRow):
+            return Ros2MissionTelemetryOut(
+                telemetry_id=row.telemetry_id,
+                mission_id=row.mission_id,
+                worker_id=row.worker_id,
+                sequence=row.sequence,
+                observed_at=datetime.fromisoformat(row.observed_at),
+                distance_remaining_m=row.distance_remaining_m,
+                estimated_time_remaining_s=row.estimated_time_remaining_s,
+                navigation_time_s=row.navigation_time_s,
+                number_of_recoveries=row.number_of_recoveries,
+                current_x=row.current_x,
+                current_y=row.current_y,
+                current_yaw_rad=row.current_yaw_rad,
+                position_tracking_error_m=row.position_tracking_error_m,
+                heading_tracking_error_rad=row.heading_tracking_error_rad,
+                received_at=datetime.fromisoformat(row.received_at),
+            )
+
+        def matches_existing(row: Nav2MissionTelemetryRow) -> bool:
+            return (
+                row.mission_id == mission_id
+                and row.worker_id == payload.worker_id
+                and row.sequence == payload.sequence
+                and row.observed_at == observed_at
+                and all(getattr(row, field) == value for field, value in values.items())
+            )
+
+        existing = session.get(Nav2MissionTelemetryRow, telemetry_id)
+        if existing is not None:
+            if matches_existing(existing):
+                return to_output(existing)
+            raise HTTPException(status_code=409, detail="telemetry sequence already exists with different content")
+        if mission.status != "running":
+            raise HTTPException(status_code=409, detail="telemetry can only be recorded for a running mission")
+
+        now = _utc_now()
+        row = Nav2MissionTelemetryRow(
+            telemetry_id=telemetry_id,
+            mission_id=mission_id,
+            worker_id=payload.worker_id,
+            sequence=payload.sequence,
+            observed_at=observed_at,
+            **values,
+            received_at=now.isoformat(),
+        )
+        session.add(row)
+        try:
+            session.commit()
+            session.refresh(row)
+        except IntegrityError as exc:
+            session.rollback()
+            existing = session.get(Nav2MissionTelemetryRow, telemetry_id)
+            if existing is not None and matches_existing(existing):
+                return to_output(existing)
+            raise HTTPException(status_code=409, detail="telemetry sequence conflicts with an existing sample") from exc
+        return to_output(row)
+
+    @app.get(
+        "/v1/ros2/simulated-missions/{mission_id}/telemetry",
+        response_model=list[Ros2MissionTelemetryOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_ros2_mission_telemetry(
+        mission_id: str,
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        if session.get(Ros2MissionRow, mission_id) is None:
+            raise HTTPException(status_code=404, detail="mission not found")
+        statement = (
+            select(Nav2MissionTelemetryRow)
+            .where(Nav2MissionTelemetryRow.mission_id == mission_id)
+            .order_by(Nav2MissionTelemetryRow.sequence.asc())
+            .limit(limit)
+        )
+        rows = list(session.scalars(statement))
+        return [
+            Ros2MissionTelemetryOut(
+                telemetry_id=row.telemetry_id,
+                mission_id=row.mission_id,
+                worker_id=row.worker_id,
+                sequence=row.sequence,
+                observed_at=datetime.fromisoformat(row.observed_at),
+                distance_remaining_m=row.distance_remaining_m,
+                estimated_time_remaining_s=row.estimated_time_remaining_s,
+                navigation_time_s=row.navigation_time_s,
+                number_of_recoveries=row.number_of_recoveries,
+                current_x=row.current_x,
+                current_y=row.current_y,
+                current_yaw_rad=row.current_yaw_rad,
+                position_tracking_error_m=row.position_tracking_error_m,
+                heading_tracking_error_rad=row.heading_tracking_error_rad,
+                received_at=datetime.fromisoformat(row.received_at),
+            )
+            for row in rows
+        ]
 
     @app.post(
         "/v1/actions/evaluate",
