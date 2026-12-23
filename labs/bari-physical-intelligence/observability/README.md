@@ -4,13 +4,15 @@
 
 Import `grafana/dashboards/bari-pi-simulation-fleet.json` into Grafana and select the Prometheus datasource when prompted. The dashboard contains:
 
+- Persisted observations overall and by fixed domain label (robotics, telecom, facilities).
+- Persisted detector-result inspection evaluations overall and by fixed domain/risk combination.
 - Total simulation-only ROS 2 missions.
 - Persisted Nav2 telemetry sample count.
 - Maximum reported recovery count.
 - Mission counts by the fixed status vocabulary.
 - Mean and maximum absolute position and heading tracking errors.
 
-The dashboard is a read-only visualization. The API exports aggregate gauges from persisted simulation data; it does not export robot, worker or mission identifiers as metric labels. Missing tracking-error values are omitted from the exposition and therefore appear as no data rather than a fabricated zero.
+The dashboard is a read-only visualization. The API exports aggregate gauges from persisted simulation data; it does not export robot, worker, mission, source or frame identifiers as metric labels. Domain and risk labels use fixed enumerations; unexpected values are folded into a fixed `other` series. Missing tracking-error values are omitted from the exposition and therefore appear as no data rather than a fabricated zero.
 
 ## Secure scrape topology
 
@@ -26,6 +28,6 @@ Configure Prometheus to scrape that internal proxy endpoint. Do not remove API a
 
 ## Interpretation and limits
 
-All exported values are gauges representing snapshots of persisted simulation records. They are not counters suitable for `rate()` calculations, real-time robot state, SLA measurements, predictive maintenance evidence or safety signals. Sample values and thresholds are illustrative. Validate retention, scrape interval, database load and access controls before any shared deployment.
+All exported values are gauges representing snapshots of persisted observations, inspection results and simulation records. They are not counters suitable for `rate()` calculations, real-time robot state, SLA measurements, predictive maintenance evidence or safety signals. Sample values and thresholds are illustrative. Validate retention, scrape interval, database load and access controls before any shared deployment.
 
 The dashboard does not imply that ROS 2/Nav2/Gazebo runtime navigation has been validated. The simulation-only configuration is not a safety-rated interlock.
