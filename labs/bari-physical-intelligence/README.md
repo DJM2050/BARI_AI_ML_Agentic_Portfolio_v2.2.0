@@ -19,10 +19,13 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (detector-output adapter; no model inference) |
-| MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |\n| ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |\n| Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
+| MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
+| ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
+| Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
 | Non-root container and hardened local Compose template | Included |
 | Unit tests, API integration tests, migration checks and CI | Included |
-| ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |\n| NVIDIA Isaac Sim | Planned; not connected |
+| ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
+| NVIDIA Isaac Sim | Planned; not connected |
 | Live MQTT broker, OPC UA gateway and device identity | Not connected |
 | Physical robotics, drones and real facility integrations | Not connected |
 | Production OT deployment, certification and tamper-proof audit | Not claimed |
@@ -70,7 +73,17 @@ bari-pi
 | `GET /v1/twin/state` | Project stored observations into domain-aware risk states |
 | `POST /v1/simulations/scenarios/{scenario_name}` | Run and persist baseline, degraded or critical events across three domains |
 | `POST /v1/simulations/robot-navigation` | Plan and persist an A* grid route with battery reserve checks |
-| `GET /v1/simulations/robot-missions` | Retrieve simulated robot mission history |\n| `POST /v1/ros2/simulated-missions` | Queue a bounded, expiring `simulation_only=true` map-frame Nav2 goal |\n| `GET /v1/ros2/simulated-missions` | List queued and historical ROS 2 simulation mission states |\n| `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |\n| `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |\n| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |
+| `GET /v1/simulations/robot-missions` | Retrieve simulated robot mission history |
+| `POST /v1/ros2/simulated-missions` | Queue a bounded, expiring `simulation_only=true` map-frame Nav2 goal |
+| `GET /v1/ros2/simulated-missions` | List queued and historical ROS 2 simulation mission states |
+| `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |
+| `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |
+| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |
+| `POST /v1/ros2/simulated-missions` | Queue a bounded, expiring `simulation_only=true` map-frame Nav2 goal |
+| `GET /v1/ros2/simulated-missions` | List queued and historical ROS 2 simulation mission states |
+| `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |
+| `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |
+| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
@@ -101,7 +114,11 @@ flowchart TD
 - `src/bari_pi/digital_twin.py` and `scenarios.py`: rules-based telemetry projection and repeatable domain scenarios.
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
-- `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and HTTPS forwarding.\n- `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with a Nav2 `NavigateToPose` worker, authenticated BARI API client, strict mission contract, simulation launch and repeatable waypoint scenarios.\n- `migrations/versions/0004_ros2_missions.py`: persistent simulation-only ROS 2 mission queue and worker lifecycle.
+- `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and HTTPS forwarding.
+- `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with a Nav2 `NavigateToPose` worker, authenticated BARI API client, strict mission contract, Gazebo simulation launch and repeatable waypoint scenarios.
+- `migrations/versions/0004_ros2_missions.py`: persistent simulation-only ROS 2 mission queue and worker lifecycle.
+- `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with a Nav2 `NavigateToPose` worker, authenticated BARI API client, strict mission contract, simulation launch and repeatable waypoint scenarios.
+- `migrations/versions/0004_ros2_missions.py`: persistent simulation-only ROS 2 mission queue and worker lifecycle.
 
 See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and callback example, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
 
@@ -115,7 +132,8 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and call
 - Consequential simulation requests fail closed unless a supplied approval matches the exact action and target and has not expired. The current API does not authenticate the named approver or verify signed approval evidence.
 - API-key authentication is a shared prototype secret, not enterprise identity, per-user RBAC or device identity.
 - Database audit rows are application-level records, not tamper-proof or immutable evidence.
-- The ROS 2 worker's `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true` checks are configuration guards, not safety-rated physical interlocks. Isolate its ROS domain/network and never make a physical robot or production Nav2 action server discoverable.\n- No BARI API route directly controls physical devices. Emergency stops, safety PLCs, certified motion controllers and hardware interlocks remain independent.
+- The ROS 2 worker's `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true` checks are configuration guards, not safety-rated physical interlocks. Isolate its ROS domain/network and never make a physical robot or production Nav2 action server discoverable.
+- No BARI API route directly controls physical devices. Emergency stops, safety PLCs, certified motion controllers and hardware interlocks remain independent.
 - Simulation outputs and model detections are not proof of safe condition or operational readiness.
 - Use synthetic/reference data only. Do not submit customer, employee, site-security or production telemetry to this lab.
 
@@ -126,4 +144,5 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and call
 - [Safety case](SAFETY_CASE.md)
 - [Deployment runbook](DEPLOYMENT_RUNBOOK.md)
 - [MQTT edge contract](MQTT_EDGE_CONTRACT.md)
+- [ROS 2 / Nav2 / Gazebo simulation guide](ROS2_NAV2_SIMULATION.md)
 - [Roadmap](ROADMAP.md)
