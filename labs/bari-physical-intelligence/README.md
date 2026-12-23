@@ -18,7 +18,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
-| Domain-aware vision detection-result evaluation and inspection history | Implemented (detector-output adapter; no model inference) |
+| Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + optional local YOLO inference adapter; domain-trained weights not included) |
+| Optional local object-detection inference | Implemented (Ultralytics adapter; local approved weights required; no automatic model download) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
 | Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
 | Durable edge outbox | Implemented (SQLite persistence, capped queue, bounded exponential retry, dead-letter recovery and aggregate queue metrics; no built-in scheduler) |
@@ -45,6 +46,8 @@ export BARI_PI_API_KEY="replace-with-a-secret"
 export BARI_PI_DATABASE_URL="sqlite:///./bari-pi.db"
 bari-pi-api
 ```
+
+For optional local YOLO inference, install `python -m pip install -e ".[vision]"` and provide a trusted local `.pt` or `.onnx` model file. See [VISION_INFERENCE.md](VISION_INFERENCE.md). No model weights are packaged or downloaded automatically; domain-specific defect recognition requires approved custom weights and validation data.
 
 The service binds to `127.0.0.1:8000` by default. OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. All `/v1` routes require the `X-API-Key` header; `/health` is an unauthenticated readiness check.
 
@@ -141,6 +144,7 @@ flowchart TD
 - `src/bari_pi/digital_twin.py` and `scenarios.py`: rules-based telemetry projection and repeatable domain scenarios.
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
+- `src/bari_pi/vision_inference.py`: optional local Ultralytics YOLO adapter that converts local image inference outputs into BARI inspection frames without downloading weights.
 - `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and authenticated HTTPS forwarding.
 - `src/bari_pi/outbox.py`: durable SQLite event buffering, capped row count, retry/backoff, dead-letter review and fixed-cardinality Prometheus gauges for an external edge supervisor.
 - `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with the simulation-only Nav2 worker, authenticated API client, mission contract, feedback-to-telemetry adapter and waypoint scenarios.
@@ -168,6 +172,7 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and call
 ## Documentation
 
 - [Architecture](ARCHITECTURE.md)
+- [Local vision inference adapter](VISION_INFERENCE.md)
 - [Security and governance](SECURITY_AND_GOVERNANCE.md)
 - [Safety case](SAFETY_CASE.md)
 - [Deployment runbook](DEPLOYMENT_RUNBOOK.md)
