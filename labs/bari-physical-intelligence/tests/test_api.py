@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
@@ -358,6 +359,122 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         response = self.client.post("/v1/inspections/evaluate", json=payload, headers=self.headers)
         self.assertEqual(response.status_code, 201, response.text)
         self.assertEqual(response.json()["risk"], "unknown")
+
+    def _create_ros2_mission(self, mission_id=None, **overrides):
+        payload = {
+            "mission_id": mission_id or str(uuid.uuid4()),
+            "robot_id": "bari-tb3-sim-01",
+            "frame_id": "map",
+            "target_x": 0.5,
+            "target_y": 0.0,
+            "target_yaw": 0.0,
+            "simulation_only": True,
+            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+        }
+        payload.update(overrides)
+        return self.client.post(
+            "/v1/ros2/simulated-missions",
+            json=payload,
+            headers=self.headers,
+        )
+
+    def test_ros2_mission_requires_explicit_simulation_only_and_map_frame(self):
+        not_simulated = self._create_ros2_mission(simulation_only=False)
+        self.assertEqual(not_simulated.status_code, 422)
+        wrong_frame = self._create_ros2_mission(frame_id="odom")
+        self.assertEqual(wrong_frame.status_code, 422)
+        outside_bounds = self._create_ros2_mission(target_x=12.0)
+        self.assertEqual(outside_bounds.status_code, 422)
+
+    def test_ros2_mission_create_claim_and_status_lifecycle(self):
+        created = self._create_ros2_mission()
+        self.assertEqual(created.status_code, 201, created.text)
+        mission_id = created.json()["mission_id"]
+        self.assertEqual(created.json()["status"], "queued")
+        self.assertTrue(created.json()["simulation_only"])
+
+        queue = self.client.get(
+            "/v1/ros2/simulated-missions?status=queued&robot_id=bari-tb3-sim-01",
+            headers=self.headers,
+        )
+        self.assertEqual(queue.status_code, 200)
+        self.assertIn(mission_id, {item["mission_id"] for item in queue.json()})
+
+        claimed = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": "nav2-worker-01"},
+            headers=self.headers,
+        )
+        self.assertEqual(claimed.status_code, 200, claimed.text)
+        self.assertEqual(claimed.json()["status"], "claimed")
+
+        running = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": "nav2-worker-01", "status": "running", "result_message": "Nav2 goal accepted"},
+            headers=self.headers,
+        )
+        self.assertEqual(running.status_code, 200, running.text)
+        self.assertEqual(running.json()["status"], "running")
+
+        succeeded = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": "nav2-worker-01", "status": "succeeded", "result_message": "Nav2 goal reached"},
+            headers=self.headers,
+        )
+        self.assertEqual(succeeded.status_code, 200, succeeded.text)
+        self.assertEqual(succeeded.json()["status"], "succeeded")
+
+    def test_ros2_mission_is_claimed_once_and_worker_identity_is_bound(self):
+        created = self._create_ros2_mission()
+        mission_id = created.json()["mission_id"]
+        first = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": "worker-a"},
+            headers=self.headers,
+        )
+        second = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": "worker-b"},
+            headers=self.headers,
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 409)
+
+        wrong_worker = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": "worker-b", "status": "failed"},
+            headers=self.headers,
+        )
+        self.assertEqual(wrong_worker.status_code, 403)
+
+    def test_ros2_mission_status_transition_fails_closed(self):
+        created = self._create_ros2_mission()
+        mission_id = created.json()["mission_id"]
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": "worker-a"},
+            headers=self.headers,
+        )
+        terminal = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": "worker-a", "status": "succeeded"},
+            headers=self.headers,
+        )
+        self.assertEqual(terminal.status_code, 409)
+
+        invalid = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": "worker-a", "status": "queued"},
+            headers=self.headers,
+        )
+        self.assertEqual(invalid.status_code, 422)
+
+    def test_ros2_mission_duplicate_id_conflicts(self):
+        mission_id = str(uuid.uuid4())
+        first = self._create_ros2_mission(mission_id=mission_id)
+        second = self._create_ros2_mission(mission_id=mission_id)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 409)
 
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
