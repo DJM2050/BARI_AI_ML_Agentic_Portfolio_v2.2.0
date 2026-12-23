@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import signal
 import threading
 
 from .edge_mqtt import PahoMQTTEdgeSubscriber
@@ -49,6 +50,7 @@ def main() -> None:
     api_sink = HttpObservationSink(
         base_url=_required("BARI_PI_API_BASE_URL"),
         api_key=_required("BARI_PI_API_KEY"),
+        timeout_seconds=_float("BARI_PI_API_TIMEOUT_SECONDS", 5.0, 1.0, 10.0),
     )
     username = os.getenv("BARI_PI_MQTT_USERNAME")
     password = os.getenv("BARI_PI_MQTT_PASSWORD")
@@ -57,7 +59,7 @@ def main() -> None:
 
     outbox_path = _required("BARI_PI_EDGE_OUTBOX_PATH")
     max_events = _integer("BARI_PI_EDGE_OUTBOX_MAX_EVENTS", 100_000, 1, 1_000_000)
-    batch_size = _integer("BARI_PI_EDGE_FLUSH_BATCH_SIZE", 50, 1, 250)
+    batch_size = _integer("BARI_PI_EDGE_FLUSH_BATCH_SIZE", 10, 1, 10)
     max_attempts = _integer("BARI_PI_EDGE_FLUSH_MAX_ATTEMPTS", 8, 1, 20)
     flush_interval = _float("BARI_PI_EDGE_FLUSH_INTERVAL_SECONDS", 5.0, 0.5, 3600.0)
     host = _required("BARI_PI_MQTT_HOST")
@@ -86,32 +88,45 @@ def main() -> None:
 
         def flush_loop() -> None:
             while not stop.is_set():
-                report = outbox.flush(
-                    api_sink,
-                    batch_size=batch_size,
-                    max_attempts=max_attempts,
-                )
-                if report.attempted:
-                    logger.info(
-                        "edge outbox flush attempted=%d delivered=%d retried=%d dead_lettered=%d pending=%d dead_letters=%d",
-                        report.attempted, report.delivered, report.retried,
-                        report.dead_lettered, report.pending, report.dead_letter_count,
+                try:
+                    report = outbox.flush(
+                        api_sink,
+                        batch_size=batch_size,
+                        max_attempts=max_attempts,
                     )
+                    if report.attempted:
+                        logger.info(
+                            "edge outbox flush attempted=%d delivered=%d retried=%d dead_lettered=%d pending=%d dead_letters=%d",
+                            report.attempted, report.delivered, report.retried,
+                            report.dead_lettered, report.pending, report.dead_letter_count,
+                        )
+                except Exception as exc:
+                    logger.error("edge outbox flush failed (%s)", type(exc).__name__)
                 stop.wait(flush_interval)
 
         flusher = threading.Thread(
-            target=flush_loop, name="bari-pi-outbox-flusher", daemon=True
+            target=flush_loop, name="bari-pi-outbox-flusher", daemon=False
         )
         flusher.start()
+
+        def request_stop(_signum=None, _frame=None) -> None:
+            if not stop.is_set():
+                logger.info("BARI PI edge gateway stopping")
+                stop.set()
+                subscriber.disconnect()
+
+        signal.signal(signal.SIGTERM, request_stop)
+        signal.signal(signal.SIGINT, request_stop)
         logger.info("BARI PI edge gateway starting with TLS and durable local buffering")
         try:
             subscriber.run_forever()
         except KeyboardInterrupt:
-            logger.info("BARI PI edge gateway stopping on operator request")
+            request_stop()
         finally:
-            stop.set()
-            subscriber.disconnect()
-            flusher.join(timeout=max(5.0, flush_interval * 2))
+            request_stop()
+            # One in-flight HTTP request per outbox record is bounded to 10s,
+            # and the runner bounds the flush batch to ten records.
+            flusher.join()
             snapshot = subscriber.snapshot()
             status = outbox.status()
             logger.info(
