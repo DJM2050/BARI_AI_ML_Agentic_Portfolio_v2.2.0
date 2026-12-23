@@ -40,6 +40,7 @@ These controls protect a reference implementation; they are not a complete enter
 - Current database audit rows are application-level records, not cryptographically immutable or tamper-proof. Retention, access separation and independent audit export are not implemented.
 - A production approval path requires a trusted BARI ApprovalVerifier integrated with identity, authenticated human approval, signed and replay-protected evidence, policy versioning and independent audit.
 - The vision API records model ID/version supplied by the caller; it does not verify model signatures or attest the inference runtime.
+- The optional YOLO adapter loads only a local `.pt` or `.onnx` path and does not download weights. Local `.pt` checkpoints must be treated as trusted executable artifacts. The adapter hashes weight bytes for identification but does not verify signatures, provenance, training quality or runtime attestation.
 - Confidence thresholds and digital-twin limits require representative validation, calibration and approval by domain owners.
 - Data classification, retention, residency and customer tenancy controls must be defined before real customer data is used.
 - Change management and documented operational ownership are mandatory.
