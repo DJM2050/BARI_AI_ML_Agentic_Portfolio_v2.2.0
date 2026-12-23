@@ -1736,7 +1736,7 @@ def create_app(
         for status_name in known_statuses:
             lines.append(f'bari_pi_simulated_missions_by_status{{status="{status_name}"}} {status_counts.pop(status_name, 0)}')
         other_count = sum(status_counts.values())
-        lines.append(f'bari_pi_simulated_missions_by_status{{status="other"}} {other_count}")
+        lines.append(f'bari_pi_simulated_missions_by_status{{status="other"}} {other_count}')
         lines.extend([
             "# HELP bari_pi_nav2_telemetry_samples_total Persisted Nav2 telemetry samples for simulation missions.",
             "# TYPE bari_pi_nav2_telemetry_samples_total gauge",
