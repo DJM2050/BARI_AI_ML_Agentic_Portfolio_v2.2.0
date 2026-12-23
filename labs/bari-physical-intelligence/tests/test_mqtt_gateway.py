@@ -111,6 +111,9 @@ class HttpObservationSinkTests(unittest.TestCase):
                 return False
 
         for acknowledged_status in (201, 200):
+            # A new gateway models a distinct process/re-delivery attempt; the
+            # local in-memory dedupe cache must not suppress the HTTP retry test.
+            event_gateway = MQTTObservationGateway(lambda event: sink(event))
             with patch(
                 "bari_pi.mqtt_gateway.urlopen",
                 return_value=FakeResponse(acknowledged_status),
