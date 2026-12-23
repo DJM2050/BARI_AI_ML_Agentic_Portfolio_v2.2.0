@@ -18,7 +18,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
-| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement and application-level lifecycle history; no site-level RBAC or device identity) |
+| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
