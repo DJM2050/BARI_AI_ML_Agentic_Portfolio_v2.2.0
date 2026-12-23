@@ -25,7 +25,7 @@
 - Enterprise identity and trusted approval verification.
 
 ## Intelligence and analytics
-- Computer-vision inspection pipeline with labeled synthetic datasets.
+- Integrate actual computer-vision detector providers and labeled, representative datasets.\n- Calibrate confidence thresholds and evaluate precision/recall by asset, camera and operating condition.
 - Time-series anomaly detection and predictive maintenance.
 - Model evaluation, calibration, drift monitoring and human-reviewed recommendations.
 
