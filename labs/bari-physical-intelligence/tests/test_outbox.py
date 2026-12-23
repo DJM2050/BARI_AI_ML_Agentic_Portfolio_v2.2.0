@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from bari_pi.core import Domain, Observation
-from bari_pi.outbox import DurableObservationOutbox, OutboxConflictError
+from bari_pi.outbox import DurableObservationOutbox, OutboxConflictError, OutboxFullError
 
 
 class DurableObservationOutboxTests(unittest.TestCase):
@@ -123,6 +123,47 @@ class DurableObservationOutboxTests(unittest.TestCase):
                 outbox.flush(lambda _event: None, batch_size=0, now=now)
             with self.assertRaises(ValueError):
                 outbox.flush(lambda _event: None, max_attempts=21, now=now)
+
+    def test_outbox_capacity_fails_closed_until_dead_letter_is_discarded(self):
+        with DurableObservationOutbox(self.path, max_events=1) as outbox:
+            self.assertTrue(outbox.enqueue(self.event("capacity-1")))
+            with self.assertRaises(OutboxFullError):
+                outbox.enqueue(self.event("capacity-2"))
+            report = outbox.flush(
+                lambda _event: (_ for _ in ()).throw(ConnectionError()),
+                max_attempts=1,
+                now=datetime.now(timezone.utc) + timedelta(seconds=1),
+            )
+            self.assertEqual(report.dead_lettered, 1)
+            self.assertTrue(outbox.status()["capacity_reached"])
+            self.assertTrue(outbox.discard_dead_letter("capacity-1"))
+            self.assertFalse(outbox.status()["capacity_reached"])
+            self.assertTrue(outbox.enqueue(self.event("capacity-2")))
+
+    def test_local_prometheus_metrics_expose_only_bounded_queue_aggregates(self):
+        with DurableObservationOutbox(self.path, max_events=7) as outbox:
+            outbox.enqueue(self.event("private-event-reference"))
+            metrics = outbox.prometheus_metrics(
+                now=datetime.now(timezone.utc) + timedelta(seconds=30)
+            )
+            self.assertIn("bari_pi_edge_outbox_pending_events 1", metrics)
+            self.assertIn("bari_pi_edge_outbox_capacity_events 7", metrics)
+            self.assertIn("bari_pi_edge_outbox_oldest_pending_age_seconds", metrics)
+            self.assertNotIn("private-event-reference", metrics)
+            dead = outbox.flush(
+                lambda _event: (_ for _ in ()).throw(ConnectionError()),
+                max_attempts=1,
+                now=datetime.now(timezone.utc) + timedelta(seconds=31),
+            )
+            self.assertEqual(dead.dead_lettered, 1)
+            metrics = outbox.prometheus_metrics()
+            self.assertIn("bari_pi_edge_outbox_pending_events 0", metrics)
+            self.assertIn("bari_pi_edge_outbox_dead_letter_events 1", metrics)
+
+    def test_outbox_capacity_configuration_is_bounded(self):
+        for invalid in (0, -1, 1_000_001, True, 2.5):
+            with self.assertRaises(ValueError):
+                DurableObservationOutbox(self.path, max_events=invalid)
 
     def test_dead_letter_list_limit_is_bounded(self):
         with DurableObservationOutbox(self.path) as outbox:
