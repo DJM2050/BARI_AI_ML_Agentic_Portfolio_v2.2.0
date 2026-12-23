@@ -179,6 +179,20 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(len(states.json()), 3)
         self.assertTrue(all(item["risk_level"] == "warning" for item in states.json()))
 
+    def test_simulation_scenario_runs_all_three_domains_and_persists_events(self):
+        response = self.client.post("/v1/simulations/scenarios/degraded", headers=self.headers)
+        self.assertEqual(response.status_code, 201, response.text)
+        result = response.json()
+        self.assertEqual(result["generated_events"], 3)
+        self.assertEqual({item["domain"] for item in result["states"]}, {"robotics", "telecom", "facilities"})
+        self.assertTrue(all(item["risk_level"] == "warning" for item in result["states"]))
+        stored = self.client.get("/v1/observations", headers=self.headers)
+        self.assertEqual(len(stored.json()), 3)
+
+    def test_unknown_simulation_scenario_is_not_found(self):
+        response = self.client.post("/v1/simulations/scenarios/not-a-scenario", headers=self.headers)
+        self.assertEqual(response.status_code, 404)
+
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
             "event_id": "evt-naive",
