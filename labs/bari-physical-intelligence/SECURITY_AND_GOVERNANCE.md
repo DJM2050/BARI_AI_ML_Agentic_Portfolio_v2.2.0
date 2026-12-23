@@ -41,6 +41,7 @@ These controls protect a reference implementation; they are not a complete enter
 - A production approval path requires a trusted BARI ApprovalVerifier integrated with identity, authenticated human approval, signed and replay-protected evidence, policy versioning and independent audit.
 - The vision API records model ID/version supplied by the caller; it does not verify model signatures or attest the inference runtime.
 - The optional YOLO adapter loads only a local `.pt` or `.onnx` path and does not download weights. Local `.pt` checkpoints must be treated as trusted executable artifacts. The adapter hashes weight bytes for identification but does not verify signatures, provenance, training quality or runtime attestation.
+- The optional Ultralytics integration is not commercially cleared by this repository. The vendor identifies AGPL-3.0 whole-project compliance or an applicable Enterprise License as the routes for private/commercial use, and current Enterprise terms distinguish development from production activation. Do not use it in proprietary BARI work until legal review and any required written license/production scope are confirmed.
 - Confidence thresholds and digital-twin limits require representative validation, calibration and approval by domain owners.
 - Data classification, retention, residency and customer tenancy controls must be defined before real customer data is used.
 - Change management and documented operational ownership are mandatory.
