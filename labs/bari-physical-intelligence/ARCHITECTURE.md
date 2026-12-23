@@ -18,7 +18,8 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 4. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
 5. **Policy:** deterministic exact-action/exact-target approval check for consequential simulation requests.
 6. **Simulation:** allowed actions create a persistent SIMULATED execution record only.
-7. **Tests:** unit and API integration tests exercise cross-domain states, validation, duplicate events, authorization and audit behavior.
+7. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events for robotics, telecom and facilities in one API request.
+8. **Tests:** unit and API integration tests exercise cross-domain states, validation, duplicate events, authorization and audit behavior.
 
 ## Logical layers and future adapters
 
