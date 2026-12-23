@@ -8,7 +8,7 @@ Hybrid deployment is the target topology:
 - **Private platform:** authenticated API ingress, event persistence, digital-twin state projection, policy decisions, audit records and operational dashboards.
 - **Cloud (optional):** model training, fleet analytics, model registry and cross-site reporting using governed, minimized data.
 
-The current runnable service is a single-process FastAPI/SQLAlchemy reference implementation. SQLite is the local default; PostgreSQL is supported through the optional psycopg driver. No distributed event bus, HA deployment or cloud workload is connected yet.
+The current runnable service is a single-process FastAPI/SQLAlchemy reference implementation. SQLite is the local default; PostgreSQL is supported through the optional psycopg driver. Alembic provides a versioned initial schema migration; the container entrypoint applies it before API startup. No distributed event bus, HA deployment or cloud workload is connected yet.
 
 ## Implemented service slice
 
