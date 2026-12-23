@@ -49,6 +49,20 @@ class ExecutionRow(Base):
     created_at: Mapped[str] = mapped_column(String(40), index=True)
 
 
+class RobotMissionRow(Base):
+    __tablename__ = "robot_missions"
+
+    mission_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    robot_id: Mapped[str] = mapped_column(String(128), index=True)
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    distance_cells: Mapped[int] = mapped_column()
+    battery_start_percent: Mapped[float] = mapped_column(Float)
+    battery_remaining_estimate_percent: Mapped[float] = mapped_column(Float)
+    path_json: Mapped[str] = mapped_column(String(12000))
+    reason: Mapped[str] = mapped_column(String(512))
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
 def build_database(database_url: str):
     """Build a DB engine. PostgreSQL uses the optional psycopg driver."""
     kwargs = {"pool_pre_ping": True}
