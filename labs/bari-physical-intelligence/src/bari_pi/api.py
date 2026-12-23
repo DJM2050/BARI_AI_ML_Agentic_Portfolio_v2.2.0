@@ -2549,6 +2549,11 @@ def create_app(
     )
     def prometheus_metrics(session: Session = Depends(session_dependency)):
         """Expose bounded, read-only simulation aggregates for Prometheus scraping."""
+        asset_count = session.scalar(select(func.count(AssetRow.asset_id))) or 0
+        asset_domain_status_rows = session.execute(
+            select(AssetRow.domain, AssetRow.status, func.count(AssetRow.asset_id))
+            .group_by(AssetRow.domain, AssetRow.status)
+        ).all()
         observation_count = session.scalar(select(func.count(ObservationRow.event_id))) or 0
         observation_domain_rows = session.execute(
             select(ObservationRow.domain, func.count(ObservationRow.event_id))
@@ -2585,6 +2590,28 @@ def create_app(
         ).one()
         sample_count, max_recoveries, mean_position, max_position, mean_heading, max_heading = telemetry_stats
         lines = [
+            "# HELP bari_pi_assets_total Canonical registered assets across robotics, telecom and facilities.",
+            "# TYPE bari_pi_assets_total gauge",
+            f"bari_pi_assets_total {asset_count}",
+            "# HELP bari_pi_assets_by_domain_and_status Registered assets by fixed domain and lifecycle status.",
+            "# TYPE bari_pi_assets_by_domain_and_status gauge",
+        ]
+        known_asset_domains = ("robotics", "telecom", "facilities")
+        known_asset_statuses = ("active", "retired")
+        asset_counts = {
+            (str(domain), str(asset_status)): int(count)
+            for domain, asset_status, count in asset_domain_status_rows
+        }
+        for domain_name in known_asset_domains:
+            for asset_status in known_asset_statuses:
+                lines.append(
+                    f'bari_pi_assets_by_domain_and_status{{domain="{domain_name}",status="{asset_status}"}} '
+                    f'{asset_counts.pop((domain_name, asset_status), 0)}'
+                )
+        lines.append(
+            f'bari_pi_assets_by_domain_and_status{{domain="other",status="other"}} {sum(asset_counts.values())}'
+        )
+        lines.extend([
             "# HELP bari_pi_observations_total Persisted observations across robotics, telecom and facilities.",
             "# TYPE bari_pi_observations_total gauge",
             f"bari_pi_observations_total {observation_count}",
