@@ -46,7 +46,10 @@ class ObservationIn(BaseModel):
     def value_must_be_finite(cls, value):
         if isinstance(value, bool):
             raise ValueError("value must be numeric, not boolean")
-        numeric = float(value)
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("value must be numeric") from exc
         if not math.isfinite(numeric):
             raise ValueError("value must be finite")
         return numeric
@@ -66,6 +69,8 @@ class ObservationOut(ObservationIn):
 
 
 class ApprovalIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     approval_id: str = Field(min_length=1, max_length=128)
     action: str = Field(min_length=1, max_length=128)
     target_id: str = Field(min_length=1, max_length=128)
@@ -81,6 +86,8 @@ class ApprovalIn(BaseModel):
 
 
 class ActionIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     action: str = Field(min_length=1, max_length=128)
     target_id: str = Field(min_length=1, max_length=128)
     action_class: ActionClass
