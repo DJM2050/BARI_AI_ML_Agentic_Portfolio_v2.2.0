@@ -2,7 +2,7 @@
 
 ## Scope
 
-This contract defines how an MQTT client's message callback can normalize edge telemetry into the BARI PI observation API. The implementation is broker-independent: it does not create a broker client, subscribe to topics, provision certificates or configure ACLs.
+This contract defines the MQTT message shape and delivery boundary for BARI PI edge telemetry. The broker-independent `MQTTObservationGateway` validates topic/payload content. An optional `PahoMQTTEdgeSubscriber` provides a TLS-only MQTT 3.1.1 client, persistent session, resubscription on reconnect and manual acknowledgement after durable local outbox commit. Broker provisioning, trust roots, ACLs and device identity remain operator responsibilities.
 
 ## Topic format
 
@@ -48,33 +48,34 @@ from bari_pi.outbox import DurableObservationOutbox
 
 outbox = DurableObservationOutbox("/var/lib/bari-pi/edge-outbox.sqlite")
 gateway = MQTTObservationGateway(outbox.enqueue)
-
 sink = HttpObservationSink(
     base_url="https://bari-pi-api.example.internal",
     api_key=load_secret("BARI_PI_API_KEY"),
 )
 
 def on_message(client, userdata, message):
-    # Strictly validate and durably store the observation before returning from the callback.
-    gateway.ingest(message.topic, message.payload)
+    # Parse without a volatile dedupe cache; SQLite provides durable idempotency.
+    observation = gateway.parse(message.topic, message.payload)
+    outbox.enqueue(observation)
 
-# A separate supervised scheduler/reconnect loop calls this periodically.
-report = outbox.flush(sink, batch_size=50)
+# A separate supervised scheduler performs the authenticated HTTPS flush.
+report = outbox.flush(sink, batch_size=10)
 ```
 
-Register `on_message` with the selected MQTT client after its transport and identity controls are configured. Flush from a separate supervised scheduler; do not perform remote HTTP delivery inside the broker callback. This is an integration seam, not a complete subscriber deployment. See [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md).
+The callback example shows only the parsing/outbox hand-off. The actual Paho implementation is started with `bari-pi-edge-mqtt` after configuring TLS and credentials. See [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md) for the complete service and manual-ACK behavior.
 
 ## Delivery and duplicate handling
 
-- The gateway maintains a bounded process-local deduplication window for event IDs and concurrent in-flight forwarding.
+- The generic `MQTTObservationGateway.ingest()` path maintains a bounded process-local deduplication window. The Paho subscriber calls the side-effect-free `parse()` method and relies on the durable SQLite outbox for exact-content retry handling.
 - The API persists observations with a unique `event_id`; database uniqueness is the durable duplicate guard across process restarts.
 - `POST /v1/observations` returns HTTP 201 for a new event, HTTP 200 when an existing event ID is retried with identical normalized content, and HTTP 409 when that ID is reused with changed content.
 - `POST /v1/observations/batch` accepts 1–250 unique event IDs atomically. Identical replays do not create duplicate rows; any changed-content conflict rejects the complete batch.
 - The HTTP sink accepts 200 and 201 as successful acknowledgements. A changed-content 409 is surfaced as `DuplicateEventError` and must be investigated.
 - A sink failure does not mark the event as accepted in the process-local gateway.
 - The optional SQLite outbox persists validated events, retries with bounded exponential backoff and retains dead-letter metadata after the configured attempt limit. It is at-least-once delivery, not exactly-once transport.
-- The outbox has no scheduler, MQTT subscriber, automatic retention/TTL or byte-level disk quota. It enforces a configurable row capacity and exports fixed aggregate gauges, but integrators must supervise flush scheduling and monitor queue age and actual disk/WAL capacity.
-- QoS, retained-message policy, reconnect behavior, back-pressure, broker-side dead-letter storage and ordering guarantees must be selected for each environment.
+- The Paho subscriber uses MQTT QoS 1/2 manual acknowledgements and commits to SQLite before sending an acknowledgement. QoS 0 has no broker acknowledgement or redelivery guarantee.
+- The outbox library has no internal scheduler, automatic retention/TTL or byte-level disk quota. The optional edge runner supplies a supervised flusher, applies bounded request timeouts and has a hardened systemd reference unit. Operators must monitor queue age and actual disk/WAL capacity.
+- The edge client resubscribes on Paho reconnect; broker QoS, retained-message policy, session expiry, publisher-side QoS, per-device back-pressure, broker-side dead-letter storage and ordering guarantees must be selected for each environment.
 
 ## Required security controls before live broker use
 
@@ -90,6 +91,6 @@ The current sink requires HTTPS except for loopback development. The API key rem
 
 ## Implementation status
 
-Implemented: strict topic/payload validation, event normalization, bounded message size, process-local duplicate suppression, exact-content API idempotency, atomic batch ingestion, durable SQLite outbox with retry/dead-letter controls, and authenticated HTTPS forwarding.
+Implemented: strict topic/payload validation, event normalization, bounded message size, exact-content API idempotency, atomic batch ingestion, durable SQLite outbox with retry/dead-letter controls, authenticated HTTPS forwarding, and optional Paho TLS subscriber with persistent sessions, QoS 1/2 manual ACK-after-commit, reconnect resubscription and a supervised outbox flusher.
 
-Not implemented: broker connection, Paho client lifecycle, device mTLS, ACL provisioning, managed QoS/reconnect scheduling, production secrets integration or OT network deployment.
+Not implemented: site-specific broker provisioning/acceptance, ACL and credential lifecycle management, broker-side QoS/session policies, production secret-manager integration, byte-level storage quota/retention and OT network deployment. The Paho client supports optional mTLS certificate/key inputs, but these have not been validated against a site broker.
