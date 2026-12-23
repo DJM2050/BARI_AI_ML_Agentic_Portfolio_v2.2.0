@@ -21,8 +21,8 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 7. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
 8. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
 9. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
-10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.
-11. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
+10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.\n11. **Mission analytics:** read-only summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
+12. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
 
 ## Logical flow
 
@@ -48,7 +48,7 @@ The service does not expose physical actuator, drone, RAN, facility controller o
 
 ## ROS 2 deployment boundary
 
-The ROS 2 worker is an external optional package and does not add ROS dependencies to the FastAPI service. It emits a throttled sample from Nav2 feedback (pose, distance, elapsed/estimated time, recoveries and tracking errors) to an authenticated, worker-bound API endpoint; telemetry is best-effort observability data, not a control or safety signal. It uses the standard Nav2 action endpoint; therefore the operator must isolate the ROS domain and ensure only the Gazebo simulation action server is available. Hosted CI verifies source syntax, the package manifest and the pure mission/API contract tests; it does not prove a Gazebo runtime navigation result.
+The ROS 2 worker is an external optional package and does not add ROS dependencies to the FastAPI service. It emits a throttled sample from Nav2 feedback (pose, distance, elapsed/estimated time, recoveries and tracking errors) to an authenticated, worker-bound API endpoint; telemetry is best-effort observability data, not a control or safety signal. A separate read-only summary endpoint derives mission analytics from persisted samples and never feeds values back to the Nav2 worker. It uses the standard Nav2 action endpoint; therefore the operator must isolate the ROS domain and ensure only the Gazebo simulation action server is available. Hosted CI verifies source syntax, the package manifest and the pure mission/API contract tests; it does not prove a Gazebo runtime navigation result.
 
 ## Non-goals of this increment
 
