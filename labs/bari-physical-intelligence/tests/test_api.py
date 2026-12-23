@@ -490,6 +490,122 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(first.status_code, 201)
         self.assertEqual(second.status_code, 409)
 
+    def test_ros2_nav2_telemetry_is_persisted_ordered_and_idempotent(self):
+        created = self._create_ros2_mission()
+        self.assertEqual(created.status_code, 201, created.text)
+        mission_id = created.json()["mission_id"]
+        worker_id = "nav2-worker-telemetry"
+        claimed = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": worker_id},
+            headers=self.headers,
+        )
+        self.assertEqual(claimed.status_code, 200)
+        running = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": worker_id, "status": "running"},
+            headers=self.headers,
+        )
+        self.assertEqual(running.status_code, 200)
+
+        observed_at = datetime.now(timezone.utc).isoformat()
+        sample = {
+            "worker_id": worker_id,
+            "sequence": 1,
+            "observed_at": observed_at,
+            "distance_remaining_m": 2.75,
+            "estimated_time_remaining_s": 4.5,
+            "navigation_time_s": 10.25,
+            "number_of_recoveries": 1,
+            "current_x": 0.75,
+            "current_y": -0.25,
+            "current_yaw_rad": 0.5,
+            "position_tracking_error_m": 0.12,
+            "heading_tracking_error_rad": -0.08,
+        }
+        url = f"/v1/ros2/simulated-missions/{mission_id}/telemetry"
+        first = self.client.post(url, json=sample, headers=self.headers)
+        self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(first.json()["sequence"], 1)
+        self.assertEqual(first.json()["distance_remaining_m"], 2.75)
+
+        replay = self.client.post(url, json=sample, headers=self.headers)
+        self.assertEqual(replay.status_code, 201, replay.text)
+        self.assertEqual(replay.json()["telemetry_id"], first.json()["telemetry_id"])
+
+        conflict = dict(sample, distance_remaining_m=1.0)
+        duplicate_sequence = self.client.post(url, json=conflict, headers=self.headers)
+        self.assertEqual(duplicate_sequence.status_code, 409)
+
+        history = self.client.get(url, headers=self.headers)
+        self.assertEqual(history.status_code, 200, history.text)
+        self.assertEqual(len(history.json()), 1)
+        self.assertEqual(history.json()[0]["telemetry_id"], first.json()["telemetry_id"])
+
+    def test_ros2_nav2_telemetry_requires_running_mission_and_claimed_worker(self):
+        created = self._create_ros2_mission()
+        mission_id = created.json()["mission_id"]
+        url = f"/v1/ros2/simulated-missions/{mission_id}/telemetry"
+        sample = {
+            "worker_id": "worker-a",
+            "sequence": 1,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "distance_remaining_m": 1.0,
+        }
+        not_claimed = self.client.post(url, json=sample, headers=self.headers)
+        self.assertEqual(not_claimed.status_code, 403)
+
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": "worker-a"},
+            headers=self.headers,
+        )
+        claimed_but_not_running = self.client.post(url, json=sample, headers=self.headers)
+        self.assertEqual(claimed_but_not_running.status_code, 409)
+
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": "worker-a", "status": "running"},
+            headers=self.headers,
+        )
+        wrong_worker = self.client.post(
+            url, json=dict(sample, worker_id="worker-b", sequence=2), headers=self.headers
+        )
+        self.assertEqual(wrong_worker.status_code, 403)
+
+    def test_ros2_nav2_telemetry_rejects_empty_boolean_and_non_finite_samples(self):
+        created = self._create_ros2_mission()
+        mission_id = created.json()["mission_id"]
+        worker_id = "worker-validation"
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": worker_id},
+            headers=self.headers,
+        )
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": worker_id, "status": "running"},
+            headers=self.headers,
+        )
+        url = f"/v1/ros2/simulated-missions/{mission_id}/telemetry"
+        base = {
+            "worker_id": worker_id,
+            "sequence": 1,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        empty = self.client.post(url, json=base, headers=self.headers)
+        self.assertEqual(empty.status_code, 422)
+        boolean_metric = self.client.post(
+            url, json=dict(base, sequence=2, distance_remaining_m=True), headers=self.headers
+        )
+        self.assertEqual(boolean_metric.status_code, 422)
+        naive_time = self.client.post(
+            url,
+            json=dict(base, sequence=3, distance_remaining_m=1.0, observed_at="2026-12-23T10:00:00"),
+            headers=self.headers,
+        )
+        self.assertEqual(naive_time.status_code, 422)
+
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
             "event_id": "evt-naive",
