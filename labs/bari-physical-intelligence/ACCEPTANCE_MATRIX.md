@@ -1,0 +1,56 @@
+# BARI Physical Intelligence — Acceptance Matrix
+
+## Purpose
+
+This matrix separates software implementation, automated verification, local runtime acceptance and production authorization. Passing GitHub CI proves only the checks executed by the workflows; it does not imply that ROS 2/Gazebo, a real detector, an MQTT broker, customer infrastructure or physical hardware has been exercised.
+
+## Capability status
+
+| Capability | Software state | Automated evidence | Remaining verification |
+|---|---|---|---|
+| Domain contracts, FastAPI, persistence and migrations | Implemented | API/unit tests, migration checks and container build in CI | Performance, backup/restore and operational hardening on target infrastructure |
+| Rules-based digital twin and synthetic scenarios | Implemented | Normal/warning/critical and unknown/unit-mismatch tests | Site-specific calibration is intentionally not included |
+| A* grid navigation | Implemented | Deterministic planner tests and persisted simulation API tests | Not a physical navigation planner; no kinematics/safety proof |
+| ROS 2/Nav2 mission queue, worker and feedback telemetry | Implemented | ROS-independent protocol/client/telemetry tests and explicit launch-gate tests | Build and run against the documented ROS 2 Lyrical/Nav2/Gazebo Jetty environment |
+| Gazebo TurtleBot simulation | Launch profile and waypoint smoke scenarios implemented | Hosted CI checks ROS-independent code only | Local runtime smoke test, mission completion and telemetry capture remain pending |
+| Digital-twin historical replay and UTC time-series API | Implemented | API tests for chronology, filters, bounds, time ranges and aggregation | Validate query latency/retention at target data volumes |
+| Robust baseline anomaly review | Implemented as deterministic descriptive statistics | Tests for MAD/IQR behavior, quality filtering, zero dispersion, insufficient baselines and truncation | Domain validation and sensitivity calibration; not predictive maintenance |
+| Vision finding rules | Implemented | API and rules tests | Calibrate domain/camera-specific thresholds before operational review |
+| Local YOLO inference provider | Experimental adapter implemented | Fake-model tests exercise local file validation, output mapping and the rules boundary | Real approved weights/datasets, target hardware evaluation and vendor licensing review |
+| Single/batch event ingestion and durable edge outbox | Implemented | Idempotency, atomic batch, retry, persistence, dead-letter, capacity and metrics tests | Live MQTT broker, scheduler, TLS/mTLS, device identity, QoS and reconnect integration |
+| Prometheus exposition and Grafana dashboard | Implemented as aggregate exporter and importable dashboard artifact | API metric contract, cardinality, dashboard JSON and panel-expression tests | Live scrape proxy, Prometheus target and Grafana rendering/alert validation |
+| Docker/Compose reference deployment | Implemented | Configuration and image build checks | Target-host backup/restore, secrets, patching, network policy and resilience acceptance |
+| Enterprise identity, trusted approvals, tamper-proof audit and multi-tenancy | Not implemented | Prototype policy tests only | Requires separate architecture and security approval |
+| OPC UA, Isaac Sim, physical robots and facility/telecom controllers | Not connected | None | Requires separately approved scope, interfaces, hazard analysis and independent test facilities |
+
+## Local simulation acceptance sequence
+
+Run these steps on an isolated Ubuntu 26.04 host with the documented ROS 2 Lyrical, Nav2 and Gazebo Jetty binary-supported pairing:
+
+1. Install ROS 2 Desktop and dependencies using `scripts/install_ros2_lyrical_jetty_deps.sh`.
+2. Build and run ROS-independent package tests using `scripts/build_ros2_nav2_workspace.sh`.
+3. Start the BARI PI API and verify `/health` and authenticated mission-list access.
+4. Select a dedicated ROS domain ID and isolate DDS discovery/network routing from all physical and production ROS systems.
+5. Explicitly set `BARI_PI_SIMULATION_ONLY=1` and `ROS_DOMAIN_ID` in the supported range; run `scripts/preflight_bari_pi_nav2_simulation.sh` before bringing up Gazebo.
+6. Confirm the preflight sees no existing `NavigateToPose` action server, then start `scripts/launch_bari_nav2_simulation.sh`.
+7. Verify Gazebo, AMCL and Nav2 lifecycle readiness in the simulation, set the initial pose, and run `scripts/run_bari_nav2_scenarios.sh`.
+8. Confirm each scenario mission reaches `succeeded`, feedback samples are persisted, summaries return values, historical replay is ordered/read-only, and no external ROS domain is visible.
+9. Save sanitized run logs, software versions, scenario outcomes and any failures as the local runtime acceptance evidence.
+
+The preflight discovery check is not a safety interlock and cannot prove that a ROS domain is physically isolated. Network isolation and absence of physical/production action servers remain operator responsibilities.
+
+## Vision acceptance sequence
+
+1. Complete the legal/license decision for the optional Ultralytics provider before proprietary or commercial use. The repository does not include an Enterprise license or a statement that the entire BARI project is released under AGPL-3.0.
+2. Supply locally provisioned, provenance-tracked model artifacts and representative labeled datasets for each target asset class/camera.
+3. Validate precision, recall, class-wise confusion matrices, calibration, false-negative consequences, environmental robustness and drift.
+4. Review data handling, image retention, inference isolation, model rollback and human review.
+5. Only then enable a domain-specific inspection pilot. A model hash is an identifier, not proof of provenance or model quality.
+
+## Definition of completion
+
+The **simulation-first software foundation** is considered implemented when the API, digital-twin analytics, edge buffering, dashboard assets, ROS 2 adapter and safety gates are present; project documentation is aligned; and both CI workflows pass on the same branch head.
+
+The **local simulation integration** is complete only after the Lyrical/Jetty/Nav2 acceptance sequence above has been run and evidence retained. The **vision capability** is complete only after a license-cleared provider, approved weights and domain evaluation exist. A **physical pilot** is a separate gated project requiring a safety case, device identity, trusted authorization, independent safety controls, site approval and formal acceptance.
+
+Do not report the overall product as production-ready or safety-certified while any of those gates remain open.
