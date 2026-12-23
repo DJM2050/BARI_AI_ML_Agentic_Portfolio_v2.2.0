@@ -1238,6 +1238,11 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         response = self.client.get("/metrics", headers=self.headers)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("text/plain", response.headers["content-type"])
+        self.assertIn("bari_pi_assets_total 0", response.text)
+        self.assertIn(
+            'bari_pi_assets_by_domain_and_status{domain="facilities",status="active"} 0',
+            response.text,
+        )
         self.assertIn("bari_pi_observations_total 0", response.text)
         self.assertIn('bari_pi_observations_by_domain{domain="robotics"} 0', response.text)
         self.assertIn("bari_pi_inspection_runs_total 0", response.text)
@@ -1318,6 +1323,8 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         }
         expected = {
             "bari_pi_simulated_missions_total",
+            "bari_pi_assets_total",
+            "bari_pi_assets_by_domain_and_status",
             "bari_pi_observations_total",
             "bari_pi_observations_by_domain",
             "bari_pi_inspection_runs_total",
@@ -1335,8 +1342,8 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertNotIn("robot_id", serialized)
         self.assertNotIn("worker_id", serialized)
         self.assertNotIn("mission_id", serialized)
-        self.assertEqual(len(dashboard["panels"]), 10)
-        self.assertEqual(dashboard["version"], 2)
+        self.assertEqual(len(dashboard["panels"]), 12)
+        self.assertEqual(dashboard["version"], 3)
 
 
 if __name__ == "__main__":
