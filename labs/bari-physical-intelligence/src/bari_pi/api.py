@@ -744,6 +744,8 @@ def create_app(
             raise HTTPException(status_code=422, detail="start and end must include timezone offsets")
         range_start = range_start.astimezone(timezone.utc)
         range_end = range_end.astimezone(timezone.utc)
+        if range_end > now:
+            raise HTTPException(status_code=422, detail="end must not be in the future")
         if range_end <= range_start:
             raise HTTPException(status_code=422, detail="end must be after start")
         if range_end - range_start > timedelta(days=31):
@@ -887,6 +889,8 @@ def create_app(
             raise HTTPException(status_code=422, detail="start and end must include timezone offsets")
         range_start = range_start.astimezone(timezone.utc)
         range_end = range_end.astimezone(timezone.utc)
+        if range_end > now:
+            raise HTTPException(status_code=422, detail="end must not be in the future")
         if range_end <= range_start:
             raise HTTPException(status_code=422, detail="end must be after start")
         if range_end - range_start > timedelta(days=31):
