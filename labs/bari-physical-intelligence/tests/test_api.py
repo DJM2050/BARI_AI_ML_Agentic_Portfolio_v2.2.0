@@ -98,7 +98,7 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(queried.status_code, 200)
         self.assertEqual(queried.json()[0]["event_id"], "evt-api-1")
 
-    def test_duplicate_event_id_conflicts(self):
+    def test_duplicate_event_id_is_idempotent_but_content_conflict_is_rejected(self):
         payload = {
             "event_id": "evt-duplicate",
             "domain": "robotics",
@@ -110,8 +110,96 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         }
         first = self.client.post("/v1/observations", json=payload, headers=self.headers)
         second = self.client.post("/v1/observations", json=payload, headers=self.headers)
+        conflicting = self.client.post(
+            "/v1/observations", json={**payload, "value": 71}, headers=self.headers
+        )
         self.assertEqual(first.status_code, 201)
-        self.assertEqual(second.status_code, 409)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json()["event_id"], second.json()["event_id"])
+        self.assertEqual(conflicting.status_code, 409)
+
+    def test_observation_batch_create_retry_and_atomic_conflict(self):
+        unauthorized = self.client.post("/v1/observations/batch", json={"events": []})
+        self.assertEqual(unauthorized.status_code, 401)
+
+        now = datetime.now(timezone.utc)
+        events = [
+            {
+                "event_id": "batch-event-1",
+                "domain": "robotics",
+                "source_id": "robot-batch-01",
+                "metric": "battery",
+                "value": 83.0,
+                "unit": "percent",
+                "observed_at": now.isoformat(),
+            },
+            {
+                "event_id": "batch-event-2",
+                "domain": "telecom",
+                "source_id": "site-batch-01",
+                "metric": "cabinet_temperature",
+                "value": 39.5,
+                "unit": "celsius",
+                "observed_at": now.isoformat(),
+            },
+        ]
+        created = self.client.post(
+            "/v1/observations/batch", json={"events": events}, headers=self.headers
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertEqual(created.json()["received_count"], 2)
+        self.assertEqual(created.json()["created_count"], 2)
+        self.assertEqual(created.json()["duplicate_count"], 0)
+
+        retried = self.client.post(
+            "/v1/observations/batch", json={"events": events}, headers=self.headers
+        )
+        self.assertEqual(retried.status_code, 201, retried.text)
+        self.assertEqual(retried.json()["created_count"], 0)
+        self.assertEqual(retried.json()["duplicate_count"], 2)
+
+        conflicting_events = [
+            {**events[0], "value": 999.0},
+            {
+                "event_id": "batch-event-3",
+                "domain": "facilities",
+                "source_id": "rack-batch-01",
+                "metric": "inlet_temperature",
+                "value": 24.0,
+                "unit": "celsius",
+                "observed_at": now.isoformat(),
+            },
+        ]
+        conflict = self.client.post(
+            "/v1/observations/batch",
+            json={"events": conflicting_events},
+            headers=self.headers,
+        )
+        self.assertEqual(conflict.status_code, 409)
+        lookup = self.client.get(
+            "/v1/observations?domain=facilities", headers=self.headers
+        )
+        self.assertEqual(
+            [item["event_id"] for item in lookup.json()],
+            [],
+        )
+
+    def test_observation_batch_rejects_duplicate_ids_within_request(self):
+        event = {
+            "event_id": "batch-duplicate-id",
+            "domain": "robotics",
+            "source_id": "robot-batch-02",
+            "metric": "battery",
+            "value": 50.0,
+            "unit": "percent",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        response = self.client.post(
+            "/v1/observations/batch",
+            json={"events": [event, event]},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 422)
 
     def test_consequential_simulation_requires_exact_approval(self):
         rejected = self.client.post(
