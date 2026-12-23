@@ -15,6 +15,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 1. **API ingress:** FastAPI endpoints with explicitly configured shared API-key authentication.
 2. **MQTT event bridge:** broker-independent topic/payload validation and HTTPS forwarding into the observation API.
 3. **Edge durability:** optional local SQLite outbox stores validated events before forwarding, retries at least once and retains dead-letter metadata; single writes are idempotent and API batch ingestion is atomic.
+3a. **Broker subscriber:** optional Paho MQTT 3.1.1 TLS client subscribes to the BARI topic filter, uses a persistent session and acknowledges QoS 1/2 messages only after local outbox commit; a separate flusher forwards to the authenticated API.
 4. **Perception contract:** structured detector outputs are validated and mapped into domain-specific inspection findings; a model-neutral local ONNX Runtime provider and a separate experimental Ultralytics adapter can emit the shared normalized frame contract. Model training, weights provenance and domain validation remain external responsibilities; the Ultralytics path is license-gated.
 5. **Contracts:** typed domain observations, action classes, robot mission requests, detector results and bounded input validation.
 6. **Persistence:** observations, decision audits, simulated executions, robot mission records, inspection findings and ordered Nav2 mission telemetry.
