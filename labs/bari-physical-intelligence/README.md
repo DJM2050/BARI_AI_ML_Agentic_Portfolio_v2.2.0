@@ -16,7 +16,8 @@ This implementation is an additive platform lab within the canonical BARI Techno
 | API-key authentication and bounded request validation | Implemented |
 | Exact-scope approval gate for consequential simulated actions | Implemented |
 | Audit and simulated execution persistence | Implemented |
-| Automated unit and API integration tests | Included |
+| Rules-based cross-domain digital-twin state projection | Implemented |
+| Automated unit, digital-twin and API integration tests | Included |
 | ROS 2, Gazebo, Isaac Sim adapters | Planned; not connected |
 | Drone/robot hardware and real facility integrations | Not connected |
 | Production deployment, tamper-proof audit and certification | Not claimed |
@@ -53,6 +54,7 @@ All `/v1` endpoints require the `X-API-Key` header. `/health` is a minimal unaut
 |---|---|
 | `POST /v1/observations` | Validate and persist a domain observation |
 | `GET /v1/observations` | Filter observations by domain/source |
+| `GET /v1/twin/state` | Project stored observations into domain-aware risk states |
 | `POST /v1/actions/evaluate` | Evaluate policy and persist a decision audit |
 | `POST /v1/simulations/actions` | Execute an allowed action in the simulation ledger only |
 | `GET /v1/audit` | Read decision audit records |
@@ -64,6 +66,7 @@ All `/v1` endpoints require the `X-API-Key` header. `/health` is a minimal unaut
 flowchart TD
   A[Robotics / Telecom / Facilities adapters] --> B[Validated observation API]
   B --> C[(SQL persistence)]
+  C --> T[Digital-twin state projection]
   C --> D[Policy evaluation]
   D --> E{Exact policy outcome}
   E -->|Allowed| F[Simulation execution ledger]
@@ -77,11 +80,12 @@ flowchart TD
 - Sensor observations and agent messages are untrusted input.
 - Timestamps must be timezone-aware; event identifiers are unique and duplicate ingestion returns HTTP 409.
 - API requests require an explicitly configured API key; there is no built-in default credential.
-- Consequential actions fail closed unless an approval matches the exact action and target and has not expired.
+- Consequential actions fail closed unless a supplied approval matches the exact action and target and has not expired. The current API does not authenticate the named approver or verify signed approval evidence.
 - The API can write only a simulated execution record. It has no physical-device or vendor-control adapter.
 - The current approval envelope is caller-supplied; the named approver is not authenticated and the envelope is not signed or verified by an enterprise approval authority.
 - Database audit rows are application append-only, not cryptographically immutable or tamper-proof.
 - Physical safety functions remain independent: emergency stops, safety PLCs, certified motion controllers and hardware interlocks are outside this software's authority.
+- Digital-twin risk states use explicit sample thresholds; they are not trained models, calibrated site alarms, 3D physics simulation or evidence of physical safety.
 - Simulation results are not evidence of physical safety or operational readiness.
 - Synthetic fixtures only; do not place customer, employee, site-security or production telemetry in this lab.
 
