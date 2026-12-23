@@ -13,7 +13,7 @@ import os
 import uuid
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -264,7 +264,7 @@ class Ros2MissionCreate(BaseModel):
     target_x: float = Field(ge=-10.0, le=10.0)
     target_y: float = Field(ge=-10.0, le=10.0)
     target_yaw: float = Field(ge=-3.141593, le=3.141593)
-    simulation_only: bool
+    simulation_only: StrictBool
     expires_at: datetime
 
     @field_validator("mission_id")
