@@ -207,6 +207,7 @@ class MQTTObservationGateway:
             raise MQTTContractError(str(exc)) from exc
         if event.domain != topic_domain or event.source_id != topic_source:
             raise MQTTContractError("topic domain/source_id must match the payload")
+        return event
 
     def ingest(self, topic: str, payload: bytes | bytearray | str) -> Observation:
         """Validate, forward, then remember an event in the process-local cache."""
