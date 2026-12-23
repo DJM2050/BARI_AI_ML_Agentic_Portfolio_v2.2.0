@@ -306,7 +306,7 @@ class DurableObservationOutbox:
             "# TYPE bari_pi_edge_outbox_capacity_events gauge",
             f"bari_pi_edge_outbox_capacity_events {self.max_events}",
         ]
-        return "\\n".join(lines) + "\\n"
+        return "\n".join(lines) + "\n"
     def discard_dead_letter(self, event_id: str) -> bool:
         """Permanently discard a reviewed dead letter after external evidence retention."""
         if not isinstance(event_id, str) or not event_id.strip():
