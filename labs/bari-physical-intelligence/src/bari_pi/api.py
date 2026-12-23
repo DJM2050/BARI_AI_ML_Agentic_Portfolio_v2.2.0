@@ -403,6 +403,7 @@ class InspectionFindingOut(BaseModel):
 
 class InspectionOut(BaseModel):
     inspection_id: str
+    asset_id: str | None = None
     frame_id: str
     domain: str
     source_id: str
@@ -1143,6 +1144,9 @@ def create_app(
         response: Response,
         session: Session = Depends(session_dependency),
     ):
+        _resolve_active_asset(
+            session, payload.asset_id, domain=payload.domain, source_id=payload.source_id
+        )
         existing = session.get(ObservationRow, payload.event_id)
         if existing is not None:
             if _observation_payload_matches(existing, payload):
@@ -1152,6 +1156,7 @@ def create_app(
 
         row = ObservationRow(
             event_id=payload.event_id,
+            asset_id=payload.asset_id,
             domain=payload.domain.value,
             source_id=payload.source_id,
             metric=payload.metric,
@@ -1189,6 +1194,10 @@ def create_app(
         existing_rows = list(session.scalars(
             select(ObservationRow).where(ObservationRow.event_id.in_(identifiers))
         ))
+        for event in payload.events:
+            _resolve_active_asset(
+                session, event.asset_id, domain=event.domain, source_id=event.source_id
+            )
         existing_by_id = {row.event_id: row for row in existing_rows}
         conflicts = [
             event.event_id
@@ -1209,6 +1218,7 @@ def create_app(
                 continue
             new_rows.append(ObservationRow(
                 event_id=event.event_id,
+                asset_id=event.asset_id,
                 domain=event.domain.value,
                 source_id=event.source_id,
                 metric=event.metric,
@@ -1654,6 +1664,9 @@ def create_app(
         payload: InspectionIn,
         session: Session = Depends(session_dependency),
     ):
+        _resolve_active_asset(
+            session, payload.asset_id, domain=payload.domain, source_id=payload.source_id
+        )
         detections = tuple(
             Detection(
                 label=item.label,
@@ -1702,6 +1715,7 @@ def create_app(
         ]
         session.add(InspectionRunRow(
             inspection_id=inspection_id,
+            asset_id=payload.asset_id,
             frame_id=result.frame_id,
             domain=result.domain,
             source_id=result.source_id,
@@ -1716,6 +1730,7 @@ def create_app(
         session.commit()
         return InspectionOut(
             inspection_id=inspection_id,
+            asset_id=payload.asset_id,
             frame_id=result.frame_id,
             domain=result.domain,
             source_id=result.source_id,
@@ -1748,6 +1763,7 @@ def create_app(
         return [
             InspectionOut(
                 inspection_id=row.inspection_id,
+                asset_id=row.asset_id,
                 frame_id=row.frame_id,
                 domain=row.domain,
                 source_id=row.source_id,
