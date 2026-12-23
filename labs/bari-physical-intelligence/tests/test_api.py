@@ -610,6 +610,97 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         )
         self.assertEqual(naive_time.status_code, 422)
 
+    def test_ros2_nav2_mission_summary_calculates_progress_and_tracking_metrics(self):
+        created = self._create_ros2_mission()
+        self.assertEqual(created.status_code, 201, created.text)
+        mission_id = created.json()["mission_id"]
+        worker_id = "nav2-summary-worker"
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": worker_id},
+            headers=self.headers,
+        )
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": worker_id, "status": "running"},
+            headers=self.headers,
+        )
+
+        first_at = datetime.now(timezone.utc)
+        second_at = first_at + timedelta(seconds=3)
+        telemetry_url = f"/v1/ros2/simulated-missions/{mission_id}/telemetry"
+        samples = [
+            {
+                "worker_id": worker_id,
+                "sequence": 1,
+                "observed_at": first_at.isoformat(),
+                "distance_remaining_m": 5.0,
+                "number_of_recoveries": 1,
+                "current_x": 0.1,
+                "current_y": 0.2,
+                "current_yaw_rad": 0.3,
+                "position_tracking_error_m": 0.1,
+                "heading_tracking_error_rad": -0.04,
+            },
+            {
+                "worker_id": worker_id,
+                "sequence": 2,
+                "observed_at": second_at.isoformat(),
+                "distance_remaining_m": 2.0,
+                "number_of_recoveries": 2,
+                "current_x": 0.8,
+                "current_y": 0.9,
+                "current_yaw_rad": 0.7,
+                "position_tracking_error_m": 0.3,
+                "heading_tracking_error_rad": -0.08,
+            },
+        ]
+        for sample in samples:
+            response = self.client.post(telemetry_url, json=sample, headers=self.headers)
+            self.assertEqual(response.status_code, 201, response.text)
+
+        summary_response = self.client.get(
+            f"/v1/ros2/simulated-missions/{mission_id}/summary",
+            headers=self.headers,
+        )
+        self.assertEqual(summary_response.status_code, 200, summary_response.text)
+        summary = summary_response.json()
+        self.assertEqual(summary["mission_id"], mission_id)
+        self.assertEqual(summary["mission_status"], "running")
+        self.assertEqual(summary["telemetry_sample_count"], 2)
+        self.assertEqual(summary["first_sequence"], 1)
+        self.assertEqual(summary["last_sequence"], 2)
+        self.assertAlmostEqual(summary["telemetry_span_seconds"], 3.0)
+        self.assertEqual(summary["first_distance_remaining_m"], 5.0)
+        self.assertEqual(summary["latest_distance_remaining_m"], 2.0)
+        self.assertEqual(summary["distance_remaining_reduction_m"], 3.0)
+        self.assertEqual(summary["max_number_of_recoveries"], 2)
+        self.assertEqual(summary["latest_current_x"], 0.8)
+        self.assertEqual(summary["latest_current_y"], 0.9)
+        self.assertAlmostEqual(summary["mean_abs_position_tracking_error_m"], 0.2)
+        self.assertAlmostEqual(summary["max_abs_position_tracking_error_m"], 0.3)
+        self.assertAlmostEqual(summary["mean_abs_heading_tracking_error_rad"], 0.06)
+        self.assertAlmostEqual(summary["max_abs_heading_tracking_error_rad"], 0.08)
+
+    def test_ros2_nav2_mission_summary_handles_no_telemetry_and_unknown_mission(self):
+        created = self._create_ros2_mission()
+        mission_id = created.json()["mission_id"]
+        url = f"/v1/ros2/simulated-missions/{mission_id}/summary"
+        empty = self.client.get(url, headers=self.headers)
+        self.assertEqual(empty.status_code, 200, empty.text)
+        summary = empty.json()
+        self.assertEqual(summary["telemetry_sample_count"], 0)
+        self.assertIsNone(summary["first_sequence"])
+        self.assertIsNone(summary["last_sequence"])
+        self.assertIsNone(summary["telemetry_span_seconds"])
+        self.assertIsNone(summary["distance_remaining_reduction_m"])
+        self.assertIsNone(summary["mean_abs_position_tracking_error_m"])
+        missing = self.client.get(
+            "/v1/ros2/simulated-missions/00000000-0000-0000-0000-000000000000/summary",
+            headers=self.headers,
+        )
+        self.assertEqual(missing.status_code, 404)
+
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
             "event_id": "evt-naive",
