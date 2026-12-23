@@ -19,7 +19,7 @@ These controls protect a local reference implementation; they are not a complete
 - Signed software/model artifacts and controlled deployment promotion.
 - Secrets supplied at runtime through an approved secret manager; never committed.
 - Network segmentation between IT, OT, robotics and management planes.
-- Input validation, schema versioning, replay protection and bounded message sizes.
+- Input validation, schema versioning, replay protection and bounded message sizes.\n- MQTT callback integration must use broker-side TLS/mTLS, per-device credentials, topic ACLs and a defined QoS/reconnect policy before any live broker connection is enabled. The current gateway has process-local deduplication only.
 - Centralized security logging with sensitive telemetry minimization.
 - SBOM, dependency scanning, vulnerability triage and reproducible builds.
 - Rate limiting, request/body-size limits, abuse monitoring and controlled API ingress.
