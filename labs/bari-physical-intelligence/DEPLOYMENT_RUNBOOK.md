@@ -47,6 +47,12 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 - The container entrypoint applies Alembic migrations before starting the API. Review new migration scripts and back up the database before every upgrade.
 - Preserve audit exports in a separately controlled system before relying on them for regulated or contractual evidence.
 
+## Asset registry bootstrap
+
+Create assets through the authenticated `POST /v1/assets` API using a controlled catalogue import process. Asset tags are unique by domain and site; parent assets must be active and in the same domain/site. Link incoming telemetry and inspection records by supplying both the canonical `asset_id` and the registered `asset_tag` as `source_id`.
+
+The registry is not a site authorization system. Until identity-aware site permissions are implemented, keep the API private and restrict API keys to trusted operators and integration services. Use synthetic/reference catalogue data in the lab and do not put secrets or personal data in asset metadata. Review [ASSET_REGISTRY.md](ASSET_REGISTRY.md) before importing site catalogues.
+
 ## Live MQTT subscriber service
 
 Install the optional runtime dependency using `python -m pip install -e ".[api,edge-mqtt]"` and follow [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md). Configure a TLS broker endpoint, CA file, stable client ID, topic ACL, API key and protected outbox path through a secret manager or service environment. Add the client certificate and key only when mTLS is required by the broker.
