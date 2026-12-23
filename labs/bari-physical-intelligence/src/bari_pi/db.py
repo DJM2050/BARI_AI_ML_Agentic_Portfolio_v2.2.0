@@ -1,0 +1,61 @@
+"""SQLAlchemy persistence for observations, decision audits and simulated runs."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from sqlalchemy import Boolean, Float, String, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class ObservationRow(Base):
+    __tablename__ = "observations"
+
+    event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    domain: Mapped[str] = mapped_column(String(32), index=True)
+    source_id: Mapped[str] = mapped_column(String(128), index=True)
+    metric: Mapped[str] = mapped_column(String(128), index=True)
+    value: Mapped[float] = mapped_column(Float)
+    unit: Mapped[str] = mapped_column(String(32))
+    observed_at: Mapped[str] = mapped_column(String(40), index=True)
+    quality: Mapped[float] = mapped_column(Float)
+    received_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
+class AuditRow(Base):
+    __tablename__ = "decision_audit"
+
+    audit_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    action: Mapped[str] = mapped_column(String(128))
+    target_id: Mapped[str] = mapped_column(String(128), index=True)
+    action_class: Mapped[str] = mapped_column(String(32))
+    allowed: Mapped[bool] = mapped_column(Boolean)
+    reason: Mapped[str] = mapped_column(String(256))
+    audit_digest: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
+class ExecutionRow(Base):
+    __tablename__ = "simulated_executions"
+
+    execution_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    action: Mapped[str] = mapped_column(String(128))
+    target_id: Mapped[str] = mapped_column(String(128), index=True)
+    execution: Mapped[str] = mapped_column(String(24))
+    audit_id: Mapped[str] = mapped_column(String(36), index=True)
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
+def build_database(database_url: str):
+    """Build a DB engine. PostgreSQL uses the optional psycopg driver."""
+    kwargs = {"pool_pre_ping": True}
+    if database_url.startswith("sqlite"):
+        kwargs["connect_args"] = {"check_same_thread": False}
+        if database_url.endswith(":memory:") or database_url.endswith("/:memory:"):
+            kwargs["poolclass"] = StaticPool
+    engine = create_engine(database_url, **kwargs)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    return engine, factory
