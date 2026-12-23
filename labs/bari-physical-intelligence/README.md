@@ -13,7 +13,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Shared typed observation contracts and synthetic telemetry | Implemented |
 | FastAPI service and API-key protection | Implemented |
 | SQLAlchemy persistence: SQLite local / PostgreSQL option | Implemented |
-| Alembic versioned migrations: observations, inspections, robot and ROS 2 mission queues | Implemented |
+| Alembic versioned migrations: observations, inspections, robot, ROS 2 missions and Nav2 telemetry | Implemented |
 | Cross-domain digital-twin telemetry projection | Implemented (rules-based sample thresholds) |
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
@@ -21,7 +21,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (detector-output adapter; no model inference) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
 | ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
-| Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
+| Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |\n| Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
 | Non-root container and hardened local Compose template | Included |
 | Unit tests, API integration tests, migration checks and CI | Included |
 | ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
@@ -78,7 +78,7 @@ bari-pi
 | `GET /v1/ros2/simulated-missions` | List queued and historical ROS 2 simulation mission states |
 | `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |
 | `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |
-| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |
+| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |\n| `POST /v1/ros2/simulated-missions/{mission_id}/telemetry` | Append authenticated, sequence-keyed Nav2 progress feedback while the mission is running |\n| `GET /v1/ros2/simulated-missions/{mission_id}/telemetry` | Retrieve ordered navigation progress samples |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
@@ -110,10 +110,9 @@ flowchart TD
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
 - `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and HTTPS forwarding.
-- `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with a Nav2 `NavigateToPose` worker, authenticated BARI API client, strict mission contract, Gazebo simulation launch and repeatable waypoint scenarios.
-- `migrations/versions/0004_ros2_missions.py`: persistent simulation-only ROS 2 mission queue and worker lifecycle.
-- `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with a Nav2 `NavigateToPose` worker, authenticated BARI API client, strict mission contract, simulation launch and repeatable waypoint scenarios.
-- `migrations/versions/0004_ros2_missions.py`: persistent simulation-only ROS 2 mission queue and worker lifecycle.
+- `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with the simulation-only Nav2 worker, authenticated API client, mission contract, feedback-to-telemetry adapter and waypoint scenarios.
+- `ros2_ws/src/bari_pi_nav2_bridge/bari_pi_nav2_bridge/telemetry.py`: ROS-independent conversion of Nav2 pose, time, distance, recovery and tracking feedback.
+- `migrations/versions/0004_ros2_missions.py` and `0005_nav2_telemetry.py`: persistent mission queue, worker lifecycle and per-mission telemetry history.
 
 See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and callback example, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
 
@@ -127,7 +126,7 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and call
 - Consequential simulation requests fail closed unless a supplied approval matches the exact action and target and has not expired. The current API does not authenticate the named approver or verify signed approval evidence.
 - API-key authentication is a shared prototype secret, not enterprise identity, per-user RBAC or device identity.
 - Database audit rows are application-level records, not tamper-proof or immutable evidence.
-- The ROS 2 worker's `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true` checks are configuration guards, not safety-rated physical interlocks. Isolate its ROS domain/network and never make a physical robot or production Nav2 action server discoverable.
+- The ROS 2 worker's `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true` checks are configuration guards, not safety-rated physical interlocks. Isolate its ROS domain/network and never make a physical robot or production Nav2 action server discoverable. Nav2 progress samples are simulation telemetry only; feedback persistence is best-effort and never acts as a safety signal or control input.
 - No BARI API route directly controls physical devices. Emergency stops, safety PLCs, certified motion controllers and hardware interlocks remain independent.
 - Simulation outputs and model detections are not proof of safe condition or operational readiness.
 - Use synthetic/reference data only. Do not submit customer, employee, site-security or production telemetry to this lab.
