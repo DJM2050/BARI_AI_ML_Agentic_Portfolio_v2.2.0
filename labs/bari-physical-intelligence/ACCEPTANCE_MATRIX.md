@@ -9,7 +9,7 @@ This matrix separates software implementation, automated verification, local run
 | Capability | Software state | Automated evidence | Remaining verification |
 |---|---|---|---|
 | Domain contracts, FastAPI, persistence and migrations | Implemented | API/unit tests, migration checks and container build in CI | Performance, backup/restore and operational hardening on target infrastructure |
-| Canonical asset registry | Implemented | Uniqueness, hierarchy, parent/domain/site validation, cycle/depth guards, metadata bounds, soft retirement and telemetry/inspection linking tests | Site-level RBAC, catalogue reconciliation, device identity binding and target database acceptance |
+| Canonical asset registry | Implemented | Uniqueness, hierarchy, parent/domain/site validation, cycle/depth guards, metadata bounds, soft retirement, append-only application history and telemetry/inspection linking tests | Site-level RBAC, catalogue reconciliation, device identity binding, external audit retention and target database acceptance |
 | Rules-based digital twin and synthetic scenarios | Implemented | Normal/warning/critical and unknown/unit-mismatch tests | Site-specific calibration is intentionally not included |
 | A* grid navigation | Implemented | Deterministic planner tests and persisted simulation API tests | Not a physical navigation planner; no kinematics/safety proof |
 | ROS 2/Nav2 mission queue, worker and feedback telemetry | Implemented | ROS-independent protocol/client/telemetry tests and explicit launch-gate tests | Build and run against the documented ROS 2 Lyrical/Nav2/Gazebo Jetty environment |
