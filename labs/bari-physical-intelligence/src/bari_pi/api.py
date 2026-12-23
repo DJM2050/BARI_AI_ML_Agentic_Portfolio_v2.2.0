@@ -893,6 +893,245 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
+    def _validate_asset_parent(
+        parent_asset_id: str | None,
+        *,
+        domain: Domain,
+        site_id: str,
+        current_asset_id: str | None = None,
+        session: Session,
+    ) -> None:
+        if parent_asset_id is None:
+            return
+        visited = {current_asset_id} if current_asset_id else set()
+        cursor_id: str | None = parent_asset_id
+        depth = 0
+        while cursor_id is not None:
+            if cursor_id in visited:
+                raise HTTPException(status_code=409, detail="asset hierarchy cycle detected")
+            visited.add(cursor_id)
+            parent = session.get(AssetRow, cursor_id)
+            if parent is None:
+                raise HTTPException(status_code=404, detail="parent asset is not registered")
+            if parent.status != "active":
+                raise HTTPException(status_code=409, detail="parent asset must be active")
+            if parent.domain != domain.value or parent.site_id != site_id:
+                raise HTTPException(status_code=409, detail="parent asset must share the same domain and site")
+            cursor_id = parent.parent_asset_id
+            depth += 1
+            if depth > 50:
+                raise HTTPException(status_code=422, detail="asset hierarchy exceeds the 50-level limit")
+
+    @app.post(
+        "/v1/assets",
+        response_model=AssetOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def create_asset(payload: AssetCreateIn, session: Session = Depends(session_dependency)):
+        _validate_asset_parent(
+            payload.parent_asset_id,
+            domain=payload.domain,
+            site_id=payload.site_id,
+            session=session,
+        )
+        asset = AssetRow(
+            asset_id=str(uuid.uuid4()),
+            domain=payload.domain.value,
+            site_id=payload.site_id,
+            asset_tag=payload.asset_tag,
+            name=payload.name,
+            asset_type=payload.asset_type,
+            parent_asset_id=payload.parent_asset_id,
+            status="active",
+            location_json=json.dumps(payload.location, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+            metadata_json=json.dumps(payload.metadata, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+            created_at=_utc_now().isoformat(),
+            updated_at=_utc_now().isoformat(),
+            retired_at=None,
+            retirement_reason=None,
+        )
+        session.add(asset)
+        try:
+            session.commit()
+            session.refresh(asset)
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="asset tag already exists for this domain and site",
+            ) from exc
+        return _asset_out(asset)
+
+    @app.get(
+        "/v1/assets",
+        response_model=AssetListOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_assets(
+        domain: Domain | None = None,
+        site_id: str | None = Query(default=None, min_length=1, max_length=128),
+        asset_type: str | None = Query(default=None, min_length=1, max_length=64),
+        status_filter: str | None = Query(default="active", alias="status", pattern="^(active|retired)$"),
+        parent_asset_id: str | None = Query(default=None, min_length=36, max_length=36),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=100_000),
+        session: Session = Depends(session_dependency),
+    ):
+        statement = select(AssetRow)
+        count_statement = select(func.count(AssetRow.asset_id))
+        predicates = []
+        if domain is not None:
+            predicates.append(AssetRow.domain == domain.value)
+        if site_id is not None:
+            predicates.append(AssetRow.site_id == site_id)
+        if asset_type is not None:
+            predicates.append(AssetRow.asset_type == asset_type)
+        if status_filter is not None:
+            predicates.append(AssetRow.status == status_filter)
+        if parent_asset_id is not None:
+            predicates.append(AssetRow.parent_asset_id == parent_asset_id)
+        for predicate in predicates:
+            statement = statement.where(predicate)
+            count_statement = count_statement.where(predicate)
+        total = int(session.scalar(count_statement) or 0)
+        statement = statement.order_by(AssetRow.site_id, AssetRow.asset_tag).offset(offset).limit(limit)
+        rows = list(session.scalars(statement))
+        return AssetListOut(
+            total=total,
+            limit=limit,
+            offset=offset,
+            assets=[_asset_out(row) for row in rows],
+        )
+
+    @app.get(
+        "/v1/assets/{asset_id}",
+        response_model=AssetOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def get_asset(asset_id: str, session: Session = Depends(session_dependency)):
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        asset = session.get(AssetRow, normalized_id)
+        if asset is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        return _asset_out(asset)
+
+    @app.get(
+        "/v1/assets/{asset_id}/children",
+        response_model=AssetListOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_asset_children(
+        asset_id: str,
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=100_000),
+        status_filter: str | None = Query(default=None, alias="status", pattern="^(active|retired)$"),
+        session: Session = Depends(session_dependency),
+    ):
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        if session.get(AssetRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        statement = select(AssetRow).where(AssetRow.parent_asset_id == normalized_id)
+        count_statement = select(func.count(AssetRow.asset_id)).where(AssetRow.parent_asset_id == normalized_id)
+        if status_filter is not None:
+            statement = statement.where(AssetRow.status == status_filter)
+            count_statement = count_statement.where(AssetRow.status == status_filter)
+        total = int(session.scalar(count_statement) or 0)
+        rows = list(session.scalars(
+            statement.order_by(AssetRow.site_id, AssetRow.asset_tag).offset(offset).limit(limit)
+        ))
+        return AssetListOut(
+            total=total, limit=limit, offset=offset,
+            assets=[_asset_out(row) for row in rows],
+        )
+
+    @app.patch(
+        "/v1/assets/{asset_id}",
+        response_model=AssetOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def update_asset(asset_id: str, payload: AssetUpdateIn, session: Session = Depends(session_dependency)):
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        asset = session.get(AssetRow, normalized_id)
+        if asset is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        if asset.status != "active":
+            raise HTTPException(status_code=409, detail="retired assets cannot be modified")
+        supplied = payload.model_fields_set
+        if "name" in supplied:
+            if payload.name is None:
+                raise HTTPException(status_code=422, detail="name cannot be null")
+            asset.name = payload.name
+        if "asset_type" in supplied:
+            if payload.asset_type is None:
+                raise HTTPException(status_code=422, detail="asset_type cannot be null")
+            asset.asset_type = payload.asset_type
+        if "parent_asset_id" in supplied:
+            _validate_asset_parent(
+                payload.parent_asset_id,
+                domain=Domain(asset.domain),
+                site_id=asset.site_id,
+                current_asset_id=asset.asset_id,
+                session=session,
+            )
+            asset.parent_asset_id = payload.parent_asset_id
+        if "location" in supplied:
+            if payload.location is None:
+                raise HTTPException(status_code=422, detail="location must be a JSON object")
+            asset.location_json = json.dumps(payload.location, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        if "metadata" in supplied:
+            if payload.metadata is None:
+                raise HTTPException(status_code=422, detail="metadata must be a JSON object")
+            asset.metadata_json = json.dumps(payload.metadata, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        asset.updated_at = _utc_now().isoformat()
+        session.commit()
+        session.refresh(asset)
+        return _asset_out(asset)
+
+    @app.post(
+        "/v1/assets/{asset_id}/retire",
+        response_model=AssetOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def retire_asset(asset_id: str, payload: AssetRetireIn, session: Session = Depends(session_dependency)):
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        asset = session.get(AssetRow, normalized_id)
+        if asset is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        if asset.status == "retired":
+            raise HTTPException(status_code=409, detail="asset is already retired")
+        active_children = session.scalar(
+            select(func.count(AssetRow.asset_id)).where(
+                AssetRow.parent_asset_id == normalized_id,
+                AssetRow.status == "active",
+            )
+        ) or 0
+        if active_children:
+            raise HTTPException(
+                status_code=409,
+                detail="retire active child assets before retiring their parent",
+            )
+        retired_at = _utc_now().isoformat()
+        asset.status = "retired"
+        asset.updated_at = retired_at
+        asset.retired_at = retired_at
+        asset.retirement_reason = payload.reason
+        session.commit()
+        session.refresh(asset)
+        return _asset_out(asset)
+
     @app.post(
         "/v1/observations",
         response_model=ObservationOut,
