@@ -599,6 +599,10 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
             url, json=dict(base, sequence=2, distance_remaining_m=True), headers=self.headers
         )
         self.assertEqual(boolean_metric.status_code, 422)
+        non_finite = self.client.post(
+            url, json=dict(base, sequence=3, distance_remaining_m="NaN"), headers=self.headers
+        )
+        self.assertEqual(non_finite.status_code, 422)
         naive_time = self.client.post(
             url,
             json=dict(base, sequence=3, distance_remaining_m=1.0, observed_at="2026-12-23T10:00:00"),
