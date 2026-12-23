@@ -13,7 +13,7 @@ class Nav2SimulationSafetyGateTests(unittest.TestCase):
             "scripts/run_bari_nav2_scenarios.sh",
         ):
             content = (ROOT / relative).read_text(encoding="utf-8")
-            self.assertIn('BARI_PI_SIMULATION_ONLY:? ', content.replace('BARI_PI_SIMULATION_ONLY:? ', 'BARI_PI_SIMULATION_ONLY:? '))
+            self.assertIn('BARI_PI_SIMULATION_ONLY:?', content)
             self.assertIn('BARI_PI_SIMULATION_ONLY" != "1"', content)
             self.assertIn('ROS_DOMAIN_ID', content)
             self.assertNotIn('export BARI_PI_SIMULATION_ONLY=1', content)
