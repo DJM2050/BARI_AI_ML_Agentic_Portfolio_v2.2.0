@@ -14,7 +14,7 @@ Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/bari-pi/.venv/bin/bari-pi-edge-mqtt
 Restart=on-failure
 RestartSec=5
-TimeoutStopSec=20
+TimeoutStopSec=120
 UMask=0077
 StateDirectory=bari-pi-edge
 StateDirectoryMode=0700
