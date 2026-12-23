@@ -927,6 +927,75 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
 
 
+    def _ingest_analytics_observation(self, event_id, value, observed_at, *, quality=1.0):
+        return self.client.post(
+            "/v1/observations",
+            json={
+                "event_id": event_id,
+                "domain": "telecom",
+                "source_id": "site-analytics-01",
+                "metric": "cabinet_temperature",
+                "value": value,
+                "unit": "celsius",
+                "observed_at": observed_at.isoformat(),
+                "quality": quality,
+            },
+            headers=self.headers,
+        )
+
+    def test_anomaly_analytics_is_authenticated_and_explains_robust_deviation(self):
+        unauthorized = self.client.get("/v1/analytics/anomalies")
+        self.assertEqual(unauthorized.status_code, 401)
+
+        now = datetime.now(timezone.utc)
+        for index, value in enumerate((9.0, 9.5, 10.0, 10.5, 11.0)):
+            created = self._ingest_analytics_observation(
+                f"analytics-baseline-{index}", value, now - timedelta(hours=48 + index)
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+        spike = self._ingest_analytics_observation(
+            "analytics-spike", 18.0, now - timedelta(hours=1)
+        )
+        low_quality = self._ingest_analytics_observation(
+            "analytics-low-quality", 99.0, now - timedelta(minutes=30), quality=0.1
+        )
+        self.assertEqual(spike.status_code, 201)
+        self.assertEqual(low_quality.status_code, 201)
+
+        response = self.client.get(
+            "/v1/analytics/anomalies?domain=telecom&source_id=site-analytics-01"
+            "&metric=cabinet_temperature&window_hours=24&baseline_hours=168"
+            "&min_samples=5&threshold=3.5",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        report = response.json()
+        self.assertEqual(report["series_evaluated"], 1)
+        self.assertEqual(report["baseline_observations_considered"], 5)
+        self.assertEqual(report["evaluation_observations_considered"], 1)
+        self.assertEqual(report["anomaly_count"], 1)
+        finding = report["anomalies"][0]
+        self.assertEqual(finding["event_id"], "analytics-spike")
+        self.assertEqual(finding["severity"], "high")
+        self.assertEqual(finding["direction"], "above_baseline")
+        self.assertGreater(finding["robust_z_score"], 7.0)
+        self.assertIn("no control action", finding["action"])
+        self.assertIn("not alarms", report["interpretation"])
+
+    def test_anomaly_analytics_rejects_invalid_filters_and_bounds_output(self):
+        invalid = self.client.get(
+            "/v1/analytics/anomalies?window_hours=0", headers=self.headers
+        )
+        self.assertEqual(invalid.status_code, 422)
+        excessive_limit = self.client.get(
+            "/v1/analytics/anomalies?limit=501", headers=self.headers
+        )
+        self.assertEqual(excessive_limit.status_code, 422)
+        invalid_threshold = self.client.get(
+            "/v1/analytics/anomalies?threshold=99", headers=self.headers
+        )
+        self.assertEqual(invalid_threshold.status_code, 422)
+
     def test_prometheus_metrics_are_authenticated_bounded_and_read_only(self):
         unauthorized = self.client.get("/metrics")
         self.assertEqual(unauthorized.status_code, 401)
