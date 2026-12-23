@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import hmac
 import json
+from typing import Any
 import math
 import os
 import uuid
@@ -21,17 +22,122 @@ from sqlalchemy.orm import Session
 
 from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
+from .db import AssetRow, AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
 from .vision import BoundingBox, Detection, InspectionFrame, evaluate_inspection
 
 
+class AssetCreateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    domain: Domain
+    site_id: str = Field(min_length=1, max_length=128)
+    asset_tag: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=128)
+    asset_type: str = Field(min_length=1, max_length=64)
+    parent_asset_id: str | None = Field(default=None, min_length=36, max_length=36)
+    location: dict[str, Any] = Field(default_factory=dict)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("parent_asset_id")
+    @classmethod
+    def parent_id_must_be_uuid(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            return str(uuid.UUID(value))
+        except ValueError as exc:
+            raise ValueError("parent_asset_id must be a UUID") from exc
+
+    @field_validator("location")
+    @classmethod
+    def location_must_be_bounded_json(cls, value: dict[str, Any]) -> dict[str, Any]:
+        _validate_asset_json_object(value, 4096, "location")
+        return value
+
+    @field_validator("metadata")
+    @classmethod
+    def metadata_must_be_bounded_json(cls, value: dict[str, Any]) -> dict[str, Any]:
+        _validate_asset_json_object(value, 16384, "metadata")
+        return value
+
+
+class AssetUpdateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    asset_type: str | None = Field(default=None, min_length=1, max_length=64)
+    parent_asset_id: str | None = Field(default=None, min_length=36, max_length=36)
+    location: dict[str, Any] | None = None
+    metadata: dict[str, Any] | None = None
+
+    @field_validator("parent_asset_id")
+    @classmethod
+    def parent_id_must_be_uuid(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            return str(uuid.UUID(value))
+        except ValueError as exc:
+            raise ValueError("parent_asset_id must be a UUID") from exc
+
+    @field_validator("location")
+    @classmethod
+    def location_must_be_bounded_json(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is not None:
+            _validate_asset_json_object(value, 4096, "location")
+        return value
+
+    @field_validator("metadata")
+    @classmethod
+    def metadata_must_be_bounded_json(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is not None:
+            _validate_asset_json_object(value, 16384, "metadata")
+        return value
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self):
+        if not self.model_fields_set:
+            raise ValueError("at least one asset field must be provided")
+        return self
+
+
+class AssetRetireIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class AssetOut(BaseModel):
+    asset_id: str
+    domain: str
+    site_id: str
+    asset_tag: str
+    name: str
+    asset_type: str
+    parent_asset_id: str | None
+    status: str
+    location: dict[str, Any]
+    metadata: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+    retired_at: datetime | None
+    retirement_reason: str | None
+
+
+class AssetListOut(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    assets: list[AssetOut]
+
+
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     event_id: str = Field(min_length=1, max_length=128)
+    asset_id: str | None = Field(default=None, min_length=36, max_length=36)
     domain: Domain
     source_id: str = Field(min_length=1, max_length=128)
     metric: str = Field(min_length=1, max_length=128)
@@ -39,6 +145,16 @@ class ObservationIn(BaseModel):
     unit: str = Field(min_length=1, max_length=32)
     observed_at: datetime
     quality: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @field_validator("asset_id")
+    @classmethod
+    def asset_id_must_be_uuid(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            return str(uuid.UUID(value))
+        except ValueError as exc:
+            raise ValueError("asset_id must be a UUID") from exc
 
     @field_validator("observed_at")
     @classmethod
@@ -241,6 +357,7 @@ class InspectionIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     frame_id: str = Field(min_length=1, max_length=128)
+    asset_id: str | None = Field(default=None, min_length=36, max_length=36)
     domain: Domain
     source_id: str = Field(min_length=1, max_length=128)
     captured_at: datetime
@@ -250,6 +367,16 @@ class InspectionIn(BaseModel):
     model_version: str = Field(min_length=1, max_length=64)
     detections: list[DetectionIn] = Field(default_factory=list, max_length=500)
     minimum_confidence: float = Field(default=0.40, ge=0.0, le=1.0)
+
+    @field_validator("asset_id")
+    @classmethod
+    def inspection_asset_id_must_be_uuid(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            return str(uuid.UUID(value))
+        except ValueError as exc:
+            raise ValueError("asset_id must be a UUID") from exc
 
     @field_validator("captured_at")
     @classmethod
@@ -600,6 +727,57 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _validate_asset_json_object(value: dict[str, Any], max_bytes: int, field_name: str) -> None:
+    if not isinstance(value, dict):
+        raise ValueError(f"{field_name} must be a JSON object")
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field_name} must contain finite JSON-compatible values") from exc
+    if len(encoded.encode("utf-8")) > max_bytes:
+        raise ValueError(f"{field_name} exceeds the {max_bytes}-byte limit")
+
+
+def _asset_out(row: AssetRow) -> AssetOut:
+    return AssetOut(
+        asset_id=row.asset_id,
+        domain=row.domain,
+        site_id=row.site_id,
+        asset_tag=row.asset_tag,
+        name=row.name,
+        asset_type=row.asset_type,
+        parent_asset_id=row.parent_asset_id,
+        status=row.status,
+        location=json.loads(row.location_json or "{}"),
+        metadata=json.loads(row.metadata_json or "{}"),
+        created_at=datetime.fromisoformat(row.created_at),
+        updated_at=datetime.fromisoformat(row.updated_at),
+        retired_at=datetime.fromisoformat(row.retired_at) if row.retired_at else None,
+        retirement_reason=row.retirement_reason,
+    )
+
+
+def _resolve_active_asset(
+    session: Session,
+    asset_id: str | None,
+    *,
+    domain: Domain,
+    source_id: str,
+) -> AssetRow | None:
+    if asset_id is None:
+        return None
+    asset = session.get(AssetRow, asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="asset_id is not registered")
+    if asset.status != "active":
+        raise HTTPException(status_code=409, detail="retired assets cannot receive new observations or inspections")
+    if asset.domain != domain.value:
+        raise HTTPException(status_code=409, detail="asset domain does not match the event domain")
+    if asset.asset_tag != source_id:
+        raise HTTPException(status_code=409, detail="source_id must match the registered asset_tag")
+    return asset
+
+
 def _observation_payload_matches(row: ObservationRow, payload: ObservationIn) -> bool:
     """Return true only when an existing event ID has identical normalized content."""
     try:
@@ -609,7 +787,8 @@ def _observation_payload_matches(row: ObservationRow, payload: ObservationIn) ->
             return False
         same_time = stored_time.astimezone(timezone.utc) == incoming_time.astimezone(timezone.utc)
         return bool(
-            row.domain == payload.domain.value
+            row.asset_id == payload.asset_id
+            and row.domain == payload.domain.value
             and row.source_id == payload.source_id
             and row.metric == payload.metric
             and math.isclose(row.value, payload.value, rel_tol=1e-12, abs_tol=1e-12)
