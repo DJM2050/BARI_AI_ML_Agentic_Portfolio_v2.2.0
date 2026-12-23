@@ -1,7 +1,9 @@
+import json
 import os
 import tempfile
 import unittest
 import uuid
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
@@ -938,6 +940,37 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertNotIn("robot_id", response.text)
         self.assertNotIn("worker_id", response.text)
         self.assertNotIn("NaN", response.text)
+
+
+    def test_grafana_dashboard_uses_exported_bounded_metrics(self):
+        dashboard_path = (
+            Path(__file__).resolve().parents[1]
+            / "observability"
+            / "grafana"
+            / "dashboards"
+            / "bari-pi-simulation-fleet.json"
+        )
+        dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
+        expressions = {
+            target["expr"]
+            for panel in dashboard["panels"]
+            for target in panel.get("targets", [])
+        }
+        expected = {
+            "bari_pi_simulated_missions_total",
+            "bari_pi_nav2_telemetry_samples_total",
+            "bari_pi_nav2_max_recoveries",
+            "bari_pi_simulated_missions_by_status",
+            "bari_pi_nav2_position_tracking_error_mean_abs_meters",
+            "bari_pi_nav2_position_tracking_error_max_abs_meters",
+            "bari_pi_nav2_heading_tracking_error_mean_abs_radians",
+            "bari_pi_nav2_heading_tracking_error_max_abs_radians",
+        }
+        self.assertTrue(expected.issubset(expressions))
+        serialized = json.dumps(dashboard)
+        self.assertNotIn("robot_id", serialized)
+        self.assertNotIn("worker_id", serialized)
+        self.assertNotIn("mission_id", serialized)
 
 
 if __name__ == "__main__":
