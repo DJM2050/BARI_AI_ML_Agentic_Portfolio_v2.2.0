@@ -1,0 +1,169 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from fastapi.testclient import TestClient
+
+from bari_pi.api import create_app
+from bari_pi.core import (
+    ActionClass, Approval, Domain, Observation, PolicyEngine, SimulationExecutor
+)
+
+
+class PhysicalIntelligenceTests(unittest.TestCase):
+    def setUp(self):
+        self.policy = PolicyEngine()
+        self.now = datetime.now(timezone.utc)
+
+    def test_observation_requires_timezone(self):
+        event = Observation("e1", Domain.ROBOTICS, "r1", "battery", 80, "%", datetime.now())
+        with self.assertRaises(ValueError):
+            event.validate()
+
+    def test_quality_range_is_validated(self):
+        event = Observation("e1", Domain.ROBOTICS, "r1", "battery", 80, "%", self.now, 1.5)
+        with self.assertRaises(ValueError):
+            event.validate()
+
+    def test_non_consequential_action_allowed(self):
+        decision = self.policy.decide("record", "sensor-1", ActionClass.OBSERVE, now=self.now)
+        self.assertTrue(decision.allowed)
+
+    def test_consequential_action_denied_without_approval(self):
+        decision = self.policy.decide("move_robot", "robot-1", ActionClass.CONSEQUENTIAL, now=self.now)
+        self.assertFalse(decision.allowed)
+
+    def test_exact_scope_approval_allows_simulated_action(self):
+        approval = Approval("ap-1", "move_robot", "robot-1", "operator-1", self.now + timedelta(minutes=2))
+        decision = self.policy.decide("move_robot", "robot-1", ActionClass.CONSEQUENTIAL, approval, self.now)
+        self.assertTrue(decision.allowed)
+        self.assertEqual(SimulationExecutor().execute(decision)["execution"], "SIMULATED")
+
+    def test_wrong_target_approval_fails_closed(self):
+        approval = Approval("ap-1", "move_robot", "robot-2", "operator-1", self.now + timedelta(minutes=2))
+        decision = self.policy.decide("move_robot", "robot-1", ActionClass.CONSEQUENTIAL, approval, self.now)
+        self.assertFalse(decision.allowed)
+
+    def test_expired_approval_fails_closed(self):
+        approval = Approval("ap-1", "move_robot", "robot-1", "operator-1", self.now - timedelta(seconds=1))
+        decision = self.policy.decide("move_robot", "robot-1", ActionClass.CONSEQUENTIAL, approval, self.now)
+        self.assertFalse(decision.allowed)
+
+    def test_executor_rejects_denied_decision(self):
+        decision = self.policy.decide("move_robot", "robot-1", ActionClass.CONSEQUENTIAL, now=self.now)
+        with self.assertRaises(PermissionError):
+            SimulationExecutor().execute(decision)
+
+
+class PhysicalIntelligenceApiTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        db_path = os.path.join(self.temp_dir.name, "test.db")
+        self.app = create_app(f"sqlite:///{db_path}", "test-secret")
+        self.client = TestClient(self.app)
+        self.client.__enter__()
+        self.headers = {"X-API-Key": "test-secret"}
+
+    def tearDown(self):
+        self.client.__exit__(None, None, None)
+        self.temp_dir.cleanup()
+
+    def test_health_is_public_and_reports_ready(self):
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+
+    def test_api_rejects_missing_key(self):
+        response = self.client.get("/v1/observations")
+        self.assertEqual(response.status_code, 401)
+
+    def test_observation_ingest_and_query(self):
+        payload = {
+            "event_id": "evt-api-1",
+            "domain": "telecom",
+            "source_id": "site-lab-01",
+            "metric": "cabinet_temperature",
+            "value": 39.2,
+            "unit": "celsius",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "quality": 0.99,
+        }
+        created = self.client.post("/v1/observations", json=payload, headers=self.headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        queried = self.client.get("/v1/observations?domain=telecom", headers=self.headers)
+        self.assertEqual(queried.status_code, 200)
+        self.assertEqual(queried.json()[0]["event_id"], "evt-api-1")
+
+    def test_duplicate_event_id_conflicts(self):
+        payload = {
+            "event_id": "evt-duplicate",
+            "domain": "robotics",
+            "source_id": "robot-sim-01",
+            "metric": "battery",
+            "value": 70,
+            "unit": "percent",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        first = self.client.post("/v1/observations", json=payload, headers=self.headers)
+        second = self.client.post("/v1/observations", json=payload, headers=self.headers)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 409)
+
+    def test_consequential_simulation_requires_exact_approval(self):
+        rejected = self.client.post(
+            "/v1/simulations/actions",
+            json={"action": "dispatch_robot", "target_id": "robot-1", "action_class": "consequential"},
+            headers=self.headers,
+        )
+        self.assertEqual(rejected.status_code, 403)
+        expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        approved = self.client.post(
+            "/v1/simulations/actions",
+            json={
+                "action": "dispatch_robot",
+                "target_id": "robot-1",
+                "action_class": "consequential",
+                "approval": {
+                    "approval_id": "approval-1",
+                    "action": "dispatch_robot",
+                    "target_id": "robot-1",
+                    "approved_by": "operator-1",
+                    "expires_at": expiry,
+                },
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(approved.status_code, 201, approved.text)
+        self.assertEqual(approved.json()["execution"], "SIMULATED")
+
+    def test_non_consequential_action_is_simulated_and_audited(self):
+        response = self.client.post(
+            "/v1/simulations/actions",
+            json={"action": "record_sensor_snapshot", "target_id": "sensor-1", "action_class": "observe"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        audit = self.client.get("/v1/audit", headers=self.headers)
+        executions = self.client.get("/v1/simulations/executions", headers=self.headers)
+        self.assertEqual(audit.status_code, 200)
+        self.assertEqual(executions.status_code, 200)
+        self.assertEqual(len(audit.json()), 1)
+        self.assertEqual(len(executions.json()), 1)
+
+    def test_invalid_or_naive_timestamp_is_rejected(self):
+        payload = {
+            "event_id": "evt-naive",
+            "domain": "facilities",
+            "source_id": "rack-1",
+            "metric": "inlet_temp",
+            "value": 28,
+            "unit": "celsius",
+            "observed_at": "2026-12-23T10:00:00",
+        }
+        response = self.client.post("/v1/observations", json=payload, headers=self.headers)
+        self.assertEqual(response.status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()
