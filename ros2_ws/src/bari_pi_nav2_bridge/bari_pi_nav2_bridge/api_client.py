@@ -87,3 +87,16 @@ class BARIAPIClient:
             f"/v1/ros2/simulated-missions/{mission_id}/status",
             {"worker_id": worker_id, "status": status, "result_message": message[:512]},
         )
+
+    def record_telemetry(self, mission_id: str, payload: dict):
+        return self._request(
+            "POST",
+            f"/v1/ros2/simulated-missions/{mission_id}/telemetry",
+            payload,
+        )
+
+    def list_telemetry(self, mission_id: str, *, limit: int = 100):
+        return self._request(
+            "GET",
+            f"/v1/ros2/simulated-missions/{mission_id}/telemetry?" + urlencode({"limit": str(limit)}),
+        )
