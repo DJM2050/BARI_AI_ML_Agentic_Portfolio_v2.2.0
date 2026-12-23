@@ -8,7 +8,7 @@ Hybrid deployment is the target architecture:
 - **Private platform:** authenticated API ingress, validated events, PostgreSQL/SQLite persistence, digital-twin state projection, inspection evaluation, robot mission planning, policy decisions and audit records.
 - **Cloud (optional):** model training, fleet analytics, registry and cross-site reporting using governed, minimized data.
 
-The current runnable service is a single-process FastAPI/SQLAlchemy reference implementation. SQLite is the local default; PostgreSQL is available through the optional psycopg driver. Alembic provides versioned migrations for core events, robot missions, vision inspection records and the ROS 2/Nav2 simulation mission queue. A separate `ament_python` package polls and claims the queue, dispatches Nav2 `NavigateToPose` goals and records the result. No HA deployment, distributed event bus or cloud workload is connected.
+The current runnable service is a single-process FastAPI/SQLAlchemy reference implementation. SQLite is the local default; PostgreSQL is available through the optional psycopg driver. Alembic provides versioned migrations for core events, robot missions, vision inspection records and the ROS 2/Nav2 simulation mission queue. A separate `ament_python` package polls and claims the queue, dispatches Nav2 `NavigateToPose` goals, records the result and posts bounded, sequence-keyed feedback telemetry. No HA deployment, distributed event bus or cloud workload is connected.
 
 ## Implemented service slice
 
@@ -16,13 +16,13 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 2. **MQTT event bridge:** broker-independent topic/payload validation and HTTPS forwarding into the observation API.
 3. **Perception contract:** structured detector outputs are validated and mapped into domain-specific inspection findings; image loading and model inference remain external provider responsibilities.
 4. **Contracts:** typed domain observations, action classes, robot mission requests, detector results and bounded input validation.
-5. **Persistence:** observations, decision audits, simulated executions, robot mission records and inspection findings.
+5. **Persistence:** observations, decision audits, simulated executions, robot mission records, inspection findings and ordered Nav2 mission telemetry.
 6. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
 7. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
 8. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
 9. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
-10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client and persisted result lifecycle.
-11. **Validation:** API/unit tests, ROS-independent adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
+10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.
+11. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
 
 ## Logical flow
 
@@ -48,7 +48,7 @@ The service does not expose physical actuator, drone, RAN, facility controller o
 
 ## ROS 2 deployment boundary
 
-The ROS 2 worker is an external optional package and does not add ROS dependencies to the FastAPI service. It uses the standard Nav2 action endpoint; therefore the operator must isolate the ROS domain and ensure only the Gazebo simulation action server is available. Hosted CI verifies source syntax, the package manifest and the pure mission/API contract tests; it does not prove a Gazebo runtime navigation result.
+The ROS 2 worker is an external optional package and does not add ROS dependencies to the FastAPI service. It emits a throttled sample from Nav2 feedback (pose, distance, elapsed/estimated time, recoveries and tracking errors) to an authenticated, worker-bound API endpoint; telemetry is best-effort observability data, not a control or safety signal. It uses the standard Nav2 action endpoint; therefore the operator must isolate the ROS domain and ensure only the Gazebo simulation action server is available. Hosted CI verifies source syntax, the package manifest and the pure mission/API contract tests; it does not prove a Gazebo runtime navigation result.
 
 ## Non-goals of this increment
 
