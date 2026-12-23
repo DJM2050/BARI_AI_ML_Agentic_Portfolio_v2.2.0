@@ -1,6 +1,7 @@
 """Simulation-only ROS 2 worker that dispatches BARI API missions through Nav2."""
 from __future__ import annotations
 
+import math
 import os
 import socket
 
@@ -92,8 +93,8 @@ class BARI_PI_Nav2MissionWorker(Node):
         goal.pose.pose.position.z = 0.0
         goal.pose.pose.orientation.x = 0.0
         goal.pose.pose.orientation.y = 0.0
-        goal.pose.pose.orientation.z = __import__("math").sin(mission.target_yaw / 2.0)
-        goal.pose.pose.orientation.w = __import__("math").cos(mission.target_yaw / 2.0)
+        goal.pose.pose.orientation.z = math.sin(mission.target_yaw / 2.0)
+        goal.pose.pose.orientation.w = math.cos(mission.target_yaw / 2.0)
 
         self.active_mission_id = mission.mission_id
         self.get_logger().info(
