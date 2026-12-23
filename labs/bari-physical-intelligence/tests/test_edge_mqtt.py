@@ -187,6 +187,27 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
         self.assertTrue(self.client.loop_started)
         self.subscriber.disconnect()
 
+    def test_systemd_unit_and_environment_template_are_hardened_and_secret_free(self):
+        root = Path(__file__).resolve().parents[1]
+        unit = (root / "deploy/systemd/bari-pi-edge-mqtt.service").read_text(encoding="utf-8")
+        env_example = (root / "deploy/systemd/bari-pi-edge-mqtt.env.example").read_text(encoding="utf-8")
+        for required in (
+            "User=bari-pi-edge",
+            "NoNewPrivileges=true",
+            "ProtectSystem=strict",
+            "ProtectHome=true",
+            "PrivateTmp=true",
+            "CapabilityBoundingSet=",
+            "StateDirectory=bari-pi-edge",
+            "Restart=on-failure",
+        ):
+            self.assertIn(required, unit)
+        self.assertIn("BARI_PI_MQTT_CA_CERTS=", env_example)
+        self.assertIn("BARI_PI_EDGE_OUTBOX_PATH=/var/lib/bari-pi-edge/outbox.sqlite", env_example)
+        self.assertIn("replace-with-secret-from-approved-secret-manager", env_example)
+        self.assertNotIn("BEGIN PRIVATE KEY", env_example)
+        self.assertNotIn("BEGIN CERTIFICATE", env_example)
+
     def test_plaintext_insecure_auth_and_bad_certificate_configs_are_rejected(self):
         with self.assertRaises(ValueError):
             PahoMQTTEdgeSubscriber(
