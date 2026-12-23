@@ -23,13 +23,15 @@ class Nav2Mission:
     def from_api(cls, payload: Mapping[str, Any], now: datetime | None = None) -> "Nav2Mission":
         required = {
             "mission_id", "robot_id", "frame_id", "target_x", "target_y",
-            "target_yaw", "expires_at", "simulation_only",
+            "target_yaw", "expires_at", "simulation_only", "status",
         }
         missing = required - set(payload)
         if missing:
             raise ValueError(f"mission is missing required fields: {sorted(missing)}")
         if payload["simulation_only"] is not True:
             raise ValueError("mission is not explicitly simulation-only")
+        if payload["status"] != "claimed":
+            raise ValueError("Nav2 worker only accepts a mission claimed by its worker identity")
         mission_id = str(payload["mission_id"])
         try:
             mission_id = str(uuid.UUID(mission_id))
