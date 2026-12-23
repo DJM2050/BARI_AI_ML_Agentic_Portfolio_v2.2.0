@@ -18,6 +18,7 @@
 - Filtered fleet analytics with per-robot breakdowns and paginated, historical read-only telemetry replay.
 - Bounded, authenticated observation anomaly review using per-asset median/MAD statistics, quality filtering, minimum-baseline safeguards and explainable findings; no control actions.
 - Bounded, quality-filtered observation time-series aggregation with UTC buckets, descriptive statistics, a 31-day query window and explicit result truncation.
+- Historical digital-twin state replay in observation-time order with a bounded date window and explicit truncation.
 - Automated unit/API tests, ROS-independent ROS2 adapter tests, migration checks, Compose validation and CI.
 
 ## Simulation and digital-twin expansion
