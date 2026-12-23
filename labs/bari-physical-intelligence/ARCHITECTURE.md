@@ -25,6 +25,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 11. **Mission analytics:** read-only per-mission summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
 12. **Fleet analytics and replay:** filtered fleet/per-robot aggregates and paginated historical feedback replay; replay has no ROS publisher or mission mutation path.
 13. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
+14. **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
 
 ## Logical flow
 
