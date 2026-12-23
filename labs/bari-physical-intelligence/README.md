@@ -18,6 +18,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
+| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement; no site-level RBAC or device identity) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
@@ -77,8 +78,14 @@ bari-pi
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /v1/observations` | Validate and persist a domain observation; exact-content retries are idempotent (HTTP 200), changed-content event ID reuse conflicts (HTTP 409) |
-| `POST /v1/observations/batch` | Atomically ingest 1–250 unique observations with exact-content idempotency |
+| `POST /v1/assets` | Register a canonical site-scoped asset with domain, type, hierarchy, location and bounded metadata |
+| `GET /v1/assets` | Filter and page canonical assets by domain, site, type, status and parent |
+| `GET /v1/assets/{asset_id}` | Retrieve a canonical asset record |
+| `GET /v1/assets/{asset_id}/children` | List direct child assets |
+| `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
+| `POST /v1/assets/{asset_id}/retire` | Soft-retire an asset while preserving history; active children must be retired first |
+| `POST /v1/observations` | Validate and persist a domain observation with optional canonical `asset_id`; exact-content retries are idempotent (HTTP 200), changed-content event ID reuse conflicts (HTTP 409) |
+| `POST /v1/observations/batch` | Atomically ingest 1–250 unique observations with exact-content idempotency and optional asset links |
 | `GET /v1/observations` | Filter observations by domain/source |
 | `GET /v1/twin/state` | Project recent stored observations into domain-aware risk states |
 | `GET /v1/twin/history` | Replay historical rules-based digital-twin states in observation-time order over a bounded date range |
@@ -98,7 +105,7 @@ bari-pi
 | `GET /v1/ros2/fleet/summary` | Filtered fleet-wide and per-robot mission/telemetry aggregates (simulation missions only) |
 | `GET /v1/ros2/simulated-missions/{mission_id}/replay` | Paginated historical feedback replay; read-only and never dispatched to Nav2 |
 | `GET /metrics` | Authenticated Prometheus exposition for bounded observation, inspection and simulation-fleet aggregates; no operational entity labels |
-| `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
+| `POST /v1/inspections/evaluate` | Validate detector metadata, optionally link a canonical asset, and evaluate domain-specific findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
 | `POST /v1/simulations/actions` | Write an allowed simulation result only |
@@ -143,7 +150,7 @@ flowchart TD
 
 - `src/bari_pi/core.py`: typed observations, action classes, deterministic policy and simulation executor.
 - `src/bari_pi/api.py`: authenticated FastAPI service, inspection, scenario and robot mission endpoints.
-- `src/bari_pi/db.py` and `migrations/`: persisted observations, audits, simulated executions, robot missions and inspection results.
+- `src/bari_pi/db.py` and `migrations/`: persisted assets, optional observation/inspection asset links, observations, audits, simulated executions, robot missions and inspection results.
 - `src/bari_pi/digital_twin.py` and `scenarios.py`: rules-based telemetry projection and repeatable domain scenarios.
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
@@ -176,6 +183,7 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 
 ## Documentation
 
+- [Canonical asset registry](ASSET_REGISTRY.md)
 - [Acceptance matrix and remaining verification gates](ACCEPTANCE_MATRIX.md)
 
 - [Architecture](ARCHITECTURE.md)
