@@ -141,6 +141,16 @@ class TwinStateOut(BaseModel):
     evaluated_at: datetime
 
 
+class TwinHistoryReportOut(BaseModel):
+    generated_at: datetime
+    start: datetime
+    end: datetime
+    returned_count: int
+    truncated: bool
+    states: list[TwinStateOut]
+    interpretation: str
+
+
 class ScenarioRunOut(BaseModel):
     run_id: str
     scenario_name: str
@@ -580,7 +590,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.7.0",
+        version="0.8.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -851,6 +861,102 @@ def create_app(
                 evaluated_at=state.evaluated_at,
             ))
         return states
+
+    @app.get(
+        "/v1/twin/history",
+        response_model=TwinHistoryReportOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_twin_history(
+        domain: Domain | None = None,
+        source_id: str | None = Query(default=None, min_length=1, max_length=128),
+        metric: str | None = Query(default=None, min_length=1, max_length=128),
+        start: datetime | None = None,
+        end: datetime | None = None,
+        limit: int = Query(default=500, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        """Replay historical rules-based twin projections in observation-time order."""
+        now = _utc_now()
+        range_end = end or now
+        range_start = start or (range_end - timedelta(hours=24))
+        if (
+            range_start.tzinfo is None or range_start.utcoffset() is None
+            or range_end.tzinfo is None or range_end.utcoffset() is None
+        ):
+            raise HTTPException(status_code=422, detail="start and end must include timezone offsets")
+        range_start = range_start.astimezone(timezone.utc)
+        range_end = range_end.astimezone(timezone.utc)
+        if range_end <= range_start:
+            raise HTTPException(status_code=422, detail="end must be after start")
+        if range_end - range_start > timedelta(days=31):
+            raise HTTPException(status_code=422, detail="twin history range cannot exceed 31 days")
+
+        statement = (
+            select(ObservationRow)
+            .where(ObservationRow.received_at >= range_start.isoformat())
+            .order_by(ObservationRow.received_at.desc())
+            .limit(20_001)
+        )
+        if domain is not None:
+            statement = statement.where(ObservationRow.domain == domain.value)
+        if source_id is not None:
+            statement = statement.where(ObservationRow.source_id == source_id)
+        if metric is not None:
+            statement = statement.where(ObservationRow.metric == metric)
+
+        rows = list(session.scalars(statement))
+        was_truncated = len(rows) > 20_000
+        projector = DigitalTwinProjector()
+        history = []
+        for row in rows[:20_000]:
+            try:
+                observed_at = datetime.fromisoformat(row.observed_at)
+                if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+                    continue
+                observed_at = observed_at.astimezone(timezone.utc)
+                if not range_start <= observed_at < range_end:
+                    continue
+                event = Observation(
+                    event_id=row.event_id,
+                    domain=Domain(row.domain),
+                    source_id=row.source_id,
+                    metric=row.metric,
+                    value=row.value,
+                    unit=row.unit,
+                    observed_at=observed_at,
+                    quality=row.quality,
+                )
+                state = projector.project(event, now=now)
+                history.append(TwinStateOut(
+                    domain=state.domain,
+                    asset_id=state.asset_id,
+                    metric=state.metric,
+                    value=state.value,
+                    unit=state.unit,
+                    risk_level=state.risk_level.value,
+                    recommendation=state.recommendation,
+                    observed_at=state.observed_at,
+                    evaluated_at=state.evaluated_at,
+                ))
+            except (TypeError, ValueError):
+                continue
+
+        history.sort(key=lambda item: item.observed_at)
+        was_truncated = was_truncated or len(history) > limit
+        returned = history[:limit]
+        return TwinHistoryReportOut(
+            generated_at=now,
+            start=range_start,
+            end=range_end,
+            returned_count=len(returned),
+            truncated=was_truncated,
+            states=returned,
+            interpretation=(
+                "Historical rules-based projections from persisted observations. "
+                "Thresholds are illustrative and are not calibrated alarms or safety decisions."
+            ),
+        )
 
     @app.post(
         "/v1/simulations/scenarios/{scenario_name}",
