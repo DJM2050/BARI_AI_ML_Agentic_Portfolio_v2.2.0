@@ -56,6 +56,13 @@ Cybersecurity is a distinct BARI domain covering security architecture, Zero Tru
 
 [Brand guidelines](docs/BRAND_GUIDELINES.md) · [Portfolio architecture](docs/BRAND_ARCHITECTURE.md) · [Design tokens](assets/brand/design-tokens.json) · [Asset register](ASSET_REGISTER_BRAND.md) · [Brand implementation QA](docs/BRAND_IMPLEMENTATION_QA.md)
 
+## Physical AI & Intelligent Infrastructure
+
+BARI's simulation-first Physical AI initiative connects robotics, telecom infrastructure and data-center/industrial operations through shared perception, event intelligence, digital twins, governed orchestration and safety controls.
+
+- [BARI Physical Intelligence platform lab](labs/bari-physical-intelligence/) — architecture, runnable synthetic simulation, exact-scope approval gate, audit evidence, security baseline, safety case and CI.
+- Status is intentionally explicit: simulation-only; no physical hardware, ROS 2/Gazebo/Isaac deployment or production integration is claimed.
+
 ## Portfolio tracks
 
 | Track | What it demonstrates |
