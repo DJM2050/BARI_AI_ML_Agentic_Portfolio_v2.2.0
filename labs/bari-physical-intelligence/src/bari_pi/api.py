@@ -19,6 +19,8 @@ from sqlalchemy.orm import Session
 
 from .core import ActionClass, Approval, Domain, PolicyEngine
 from .db import AuditRow, ExecutionRow, ObservationRow, build_database
+from .digital_twin import DigitalTwinProjector
+from datetime import datetime
 
 
 class ObservationIn(BaseModel):
@@ -113,6 +115,18 @@ class ExecutionOut(BaseModel):
     execution: str
     audit_id: str
     created_at: datetime
+
+
+class TwinStateOut(BaseModel):
+    domain: str
+    asset_id: str
+    metric: str
+    value: float
+    unit: str
+    risk_level: str
+    recommendation: str
+    observed_at: datetime
+    evaluated_at: datetime
 
 
 def _utc_now() -> datetime:
@@ -254,6 +268,46 @@ def create_app(
         if source_id is not None:
             statement = statement.where(ObservationRow.source_id == source_id)
         return list(session.scalars(statement))
+
+    @app.get(
+        "/v1/twin/state",
+        response_model=list[TwinStateOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_twin_state(
+        domain: Domain | None = None,
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        statement = select(ObservationRow).order_by(ObservationRow.received_at.desc()).limit(limit)
+        if domain is not None:
+            statement = statement.where(ObservationRow.domain == domain.value)
+        projector = DigitalTwinProjector()
+        states = []
+        for row in session.scalars(statement):
+            event = __import__("bari_pi.core", fromlist=["Observation"]).Observation(
+                event_id=row.event_id,
+                domain=Domain(row.domain),
+                source_id=row.source_id,
+                metric=row.metric,
+                value=row.value,
+                unit=row.unit,
+                observed_at=datetime.fromisoformat(row.observed_at),
+                quality=row.quality,
+            )
+            state = projector.project(event)
+            states.append(TwinStateOut(
+                domain=state.domain,
+                asset_id=state.asset_id,
+                metric=state.metric,
+                value=state.value,
+                unit=state.unit,
+                risk_level=state.risk_level.value,
+                recommendation=state.recommendation,
+                observed_at=state.observed_at,
+                evaluated_at=state.evaluated_at,
+            ))
+        return states
 
     @app.post(
         "/v1/actions/evaluate",
