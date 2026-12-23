@@ -2,7 +2,7 @@
 
 ## Purpose and boundary
 
-The optional `YOLODetectorProvider` connects a locally provisioned Ultralytics YOLO object-detection model to the existing BARI PI `InspectionFrame` and `Detection` contracts. It loads a local `.pt` or `.onnx` file, runs inference on one local image, normalizes pixel boxes to 0–1 coordinates, records the full model-file SHA-256 and can enforce an expected digest pinned through trusted configuration and returns a validated frame for the existing inspection evaluator.
+The optional `YOLODetectorProvider` connects a locally provisioned Ultralytics YOLO object-detection model to the existing BARI PI `InspectionFrame` and `Detection` contracts. It loads a local `.pt` or `.onnx` file, runs inference on one local image, normalizes pixel boxes to 0–1 coordinates, records a compact 16-hex-character SHA-256 prefix in the inspection model-version field, retains the full model-file digest separately, and can enforce an expected digest pinned through trusted configuration and returns a validated frame for the existing inspection evaluator.
 
 This is an inference adapter, not a trained BARI defect model. No model weights or sample photos are bundled, no remote model/image URLs are accepted, and weights are never downloaded automatically. The detector class names must be mapped to BARI's domain labels (for example `cable_damage` → `damaged_cable`). An unrecognized class remains unclassified by the inspection rules; it must not be assumed safe.
 
@@ -60,7 +60,7 @@ The adapter does not upload the image or write the inspection result to the API.
 - Use a model trained and validated for the target domain and camera conditions. Generic pretrained COCO weights do not establish telecom cable damage, facility thermal faults or robotics restricted-zone performance.
 - Maintain a reviewed class mapping to BARI PI's rule labels. The adapter does not silently invent a mapping.
 - Preserve the model file's provenance, training dataset lineage, evaluation metrics, approval record and release version outside the model hash.
-- The adapter computes a full SHA-256 model identifier and can enforce an `expected_sha256` value pinned in trusted deployment configuration. The approved digest must be obtained through a separate trusted release process; a hash match alone does not prove vendor signature, provenance, training quality or runtime approval.
+- The adapter computes a full SHA-256 model digest (`model_sha256`) and can enforce an `expected_sha256` value pinned in trusted deployment configuration. The `InspectionFrame.model_version` field carries only a compact digest prefix to fit the shared frame contract. The approved digest must be obtained through a separate trusted release process; a hash match alone does not prove vendor signature, provenance, training quality or runtime approval.
 - Treat PyTorch `.pt` checkpoints as executable/trusted artifacts. Only load model files from an approved source with verified provenance. Prefer an approved ONNX artifact where the deployment runtime and validation support it.
 - Test precision, recall, false positives, false negatives, calibration, environmental robustness and class-specific failure modes before any operational use.
 
