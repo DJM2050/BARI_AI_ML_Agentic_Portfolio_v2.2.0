@@ -4,7 +4,7 @@
 
 - Shared domain observation and action contracts.
 - FastAPI service with API-key enforcement and SQLAlchemy persistence.
-- Alembic migrations for observations, audits, robot missions, inspection evaluations and ROS 2 mission queue.
+- Alembic migrations for observations, audits, robot missions, inspection evaluations, ROS 2 mission queue and Nav2 feedback telemetry.
 - Synthetic robotics, telecom and facilities telemetry.
 - Rules-based digital-twin state projection and baseline/degraded/critical scenarios.
 - A* grid-world robot navigation with obstacle and estimated battery-reserve checks.
@@ -12,7 +12,7 @@
 - Vendor-neutral vision detector-result contract and domain-specific finding evaluator.
 - Docker/Compose local hybrid reference stack, non-root API container and deployment runbook.
 - ROS 2 Lyrical/Nav2 `NavigateToPose` mission worker package, Gazebo TurtleBot launch profile and repeatable waypoint scenario runner.
-- API queue/claim/status lifecycle, bounded map goals, expiry and worker-bound status transitions.
+- API queue/claim/status lifecycle, bounded map goals, expiry and worker-bound status transitions.\n- Ordered, idempotent Nav2 telemetry persistence for progress, pose, timing, distance, recovery count and tracking-error feedback.
 - Automated unit/API tests, ROS-independent ROS2 adapter tests, migration checks, Compose validation and CI.
 
 ## Simulation and digital-twin expansion
