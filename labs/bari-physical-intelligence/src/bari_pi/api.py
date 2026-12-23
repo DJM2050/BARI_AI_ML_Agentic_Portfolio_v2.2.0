@@ -19,6 +19,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .analytics import detect_observation_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
 from .db import AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
@@ -309,6 +310,49 @@ class Ros2MissionCreate(BaseModel):
         return value
 
 
+class ObservationAnomalyOut(BaseModel):
+    event_id: str
+    domain: str
+    source_id: str
+    metric: str
+    value: float
+    unit: str
+    quality: float
+    observed_at: datetime
+    baseline_sample_count: int
+    baseline_median: float
+    baseline_mad: float
+    baseline_robust_scale: float
+    deviation_from_median: float
+    robust_z_score: float | None
+    direction: str
+    severity: str
+    explanation: str
+    action: str
+
+
+class ObservationAnomalyReportOut(BaseModel):
+    generated_at: datetime
+    baseline_start: datetime
+    evaluation_start: datetime
+    evaluation_end: datetime
+    baseline_hours: int
+    window_hours: int
+    minimum_baseline_samples: int
+    robust_score_threshold: float
+    minimum_quality: float
+    observations_considered: int
+    baseline_observations_considered: int
+    evaluation_observations_considered: int
+    series_evaluated: int
+    series_skipped_insufficient_baseline: int
+    anomaly_count: int
+    truncated: bool
+    returned_count: int
+    anomalies: list[ObservationAnomalyOut]
+    interpretation: str
+
+
 class Ros2MissionClaimIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     worker_id: str = Field(min_length=1, max_length=128)
@@ -508,7 +552,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.5.0",
+        version="0.6.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -634,6 +678,52 @@ def create_app(
         if source_id is not None:
             statement = statement.where(ObservationRow.source_id == source_id)
         return list(session.scalars(statement))
+
+    @app.get(
+        "/v1/analytics/anomalies",
+        response_model=ObservationAnomalyReportOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_observation_anomalies(
+        domain: Domain | None = None,
+        source_id: str | None = Query(default=None, min_length=1, max_length=128),
+        metric: str | None = Query(default=None, min_length=1, max_length=128),
+        window_hours: int = Query(default=24, ge=1, le=168),
+        baseline_hours: int = Query(default=168, ge=24, le=2160),
+        min_samples: int = Query(default=5, ge=3, le=100),
+        threshold: float = Query(default=3.5, ge=2.0, le=10.0),
+        min_quality: float = Query(default=0.5, ge=0.0, le=1.0),
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        """Return explainable robust-statistical deviations; never issue actions."""
+        now = _utc_now()
+        oldest = now - timedelta(hours=window_hours + baseline_hours)
+        statement = (
+            select(ObservationRow)
+            .where(ObservationRow.received_at >= oldest.isoformat())
+            .order_by(ObservationRow.received_at.desc())
+            .limit(20_001)
+        )
+        if domain is not None:
+            statement = statement.where(ObservationRow.domain == domain.value)
+        if source_id is not None:
+            statement = statement.where(ObservationRow.source_id == source_id)
+        if metric is not None:
+            statement = statement.where(ObservationRow.metric == metric)
+        rows = list(session.scalars(statement))
+        truncated = len(rows) > 20_000
+        return detect_observation_anomalies(
+            rows[:20_000],
+            now=now,
+            window_hours=window_hours,
+            baseline_hours=baseline_hours,
+            min_samples=min_samples,
+            threshold=threshold,
+            min_quality=min_quality,
+            limit=limit,
+            truncated=truncated,
+        )
 
     @app.get(
         "/v1/twin/state",
