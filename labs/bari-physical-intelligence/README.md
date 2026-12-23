@@ -21,7 +21,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (detector-output adapter; no model inference) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
 | ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
-| Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |\n| Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
+| Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
+| Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
 | Non-root container and hardened local Compose template | Included |
 | Unit tests, API integration tests, migration checks and CI | Included |
 | ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
@@ -78,7 +79,9 @@ bari-pi
 | `GET /v1/ros2/simulated-missions` | List queued and historical ROS 2 simulation mission states |
 | `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |
 | `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |
-| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |\n| `POST /v1/ros2/simulated-missions/{mission_id}/telemetry` | Append authenticated, sequence-keyed Nav2 progress feedback while the mission is running |\n| `GET /v1/ros2/simulated-missions/{mission_id}/telemetry` | Retrieve ordered navigation progress samples |
+| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |
+| `POST /v1/ros2/simulated-missions/{mission_id}/telemetry` | Append authenticated, sequence-keyed Nav2 progress feedback while the mission is running |
+| `GET /v1/ros2/simulated-missions/{mission_id}/telemetry` | Retrieve ordered navigation progress samples |
 | `GET /v1/ros2/simulated-missions/{mission_id}/summary` | Summarize mission progress, telemetry coverage, recovery count and tracking-error trends |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
