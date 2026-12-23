@@ -987,23 +987,24 @@ def create_app(
             retirement_reason=None,
         )
         session.add(asset)
-        _record_asset_change(
-            session,
-            asset,
-            "created",
-            {"snapshot": {
-                "domain": asset.domain,
-                "site_id": asset.site_id,
-                "asset_tag": asset.asset_tag,
-                "name": asset.name,
-                "asset_type": asset.asset_type,
-                "parent_asset_id": asset.parent_asset_id,
-                "status": asset.status,
-                "location": payload.location,
-                "metadata": payload.metadata,
-            }},
-        )
         try:
+            session.flush()
+            _record_asset_change(
+                session,
+                asset,
+                "created",
+                {"snapshot": {
+                    "domain": asset.domain,
+                    "site_id": asset.site_id,
+                    "asset_tag": asset.asset_tag,
+                    "name": asset.name,
+                    "asset_type": asset.asset_type,
+                    "parent_asset_id": asset.parent_asset_id,
+                    "status": asset.status,
+                    "location": payload.location,
+                    "metadata": payload.metadata,
+                }},
+            )
             session.commit()
             session.refresh(asset)
         except IntegrityError as exc:
