@@ -161,31 +161,39 @@ class MQTTObservationGateway:
             raise MQTTContractError(f"payload is missing required fields: {sorted(missing)}")
         if unknown:
             raise MQTTContractError(f"payload contains unsupported fields: {sorted(unknown)}")
-        if data["schema_version"] != 1:
+        if type(data["schema_version"]) is not int or data["schema_version"] != 1:
             raise MQTTContractError("unsupported observation schema_version")
+        for field, max_length in (
+            ("event_id", 128),
+            ("source_id", 128),
+            ("metric", 128),
+            ("unit", 32),
+            ("observed_at", 64),
+        ):
+            field_value = data[field]
+            if not isinstance(field_value, str) or not field_value.strip():
+                raise MQTTContractError(f"{field} must be a non-empty string")
+            if len(field_value) > max_length:
+                raise MQTTContractError(f"{field} exceeds the configured length limit")
+        if isinstance(data["value"], bool) or isinstance(data.get("quality", 1.0), bool):
+            raise MQTTContractError("value and quality must be numeric, not boolean")
         try:
             domain = Domain(data["domain"])
-            observed_at = datetime.fromisoformat(
-                str(data["observed_at"]).replace("Z", "+00:00")
-            )
+            observed_at = datetime.fromisoformat(data["observed_at"].replace("Z", "+00:00"))
             value = float(data["value"])
             quality = float(data.get("quality", 1.0))
         except (TypeError, ValueError) as exc:
             raise MQTTContractError("payload contains an invalid domain, timestamp or number") from exc
-        if isinstance(data["value"], bool):
-            raise MQTTContractError("observation value must be numeric, not boolean")
-        if isinstance(data.get("quality", 1.0), bool):
-            raise MQTTContractError("quality must be numeric, not boolean")
         if not math.isfinite(value) or not math.isfinite(quality):
             raise MQTTContractError("observation numbers must be finite")
 
         event = Observation(
-            event_id=str(data["event_id"]),
+            event_id=data["event_id"],
             domain=domain,
-            source_id=str(data["source_id"]),
-            metric=str(data["metric"]),
+            source_id=data["source_id"],
+            metric=data["metric"],
             value=value,
-            unit=str(data["unit"]),
+            unit=data["unit"],
             observed_at=observed_at,
             quality=quality,
         )
@@ -197,10 +205,19 @@ class MQTTObservationGateway:
             raise MQTTContractError("topic domain/source_id must match the payload")
 
         with self._lock:
-            if event.event_id in self._seen:
-                raise DuplicateEventError("event_id was already accepted by this gateway")
-            # Only mark accepted after the sink succeeds.
+            if event.event_id in self._seen or event.event_id in self._inflight:
+                raise DuplicateEventError("event_id was already accepted or is being forwarded")
+            self._inflight.add(event.event_id)
+
+        try:
             self.sink(event)
+        except Exception:
+            with self._lock:
+                self._inflight.discard(event.event_id)
+            raise
+
+        with self._lock:
+            self._inflight.discard(event.event_id)
             self._seen.add(event.event_id)
             self._recent.append(event.event_id)
             while len(self._recent) > self.deduplication_capacity:
