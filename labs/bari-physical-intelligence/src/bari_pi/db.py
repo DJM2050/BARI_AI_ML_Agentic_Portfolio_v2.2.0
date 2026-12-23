@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Float, ForeignKey, String, Text, create_engine
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -95,6 +95,31 @@ class Ros2MissionRow(Base):
     result_message: Mapped[str] = mapped_column(String(512), default="")
     created_at: Mapped[str] = mapped_column(String(40), index=True)
     updated_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
+class Nav2MissionTelemetryRow(Base):
+    __tablename__ = "nav2_mission_telemetry"
+    __table_args__ = (
+        UniqueConstraint("mission_id", "sequence", name="uq_nav2_telemetry_mission_sequence"),
+    )
+
+    telemetry_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    mission_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("ros2_simulated_missions.mission_id"), index=True
+    )
+    sequence: Mapped[int] = mapped_column(Integer)
+    worker_id: Mapped[str] = mapped_column(String(128), index=True)
+    observed_at: Mapped[str] = mapped_column(String(40), index=True)
+    distance_remaining_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    estimated_time_remaining_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    navigation_time_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    number_of_recoveries: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    current_x: Mapped[float | None] = mapped_column(Float, nullable=True)
+    current_y: Mapped[float | None] = mapped_column(Float, nullable=True)
+    current_yaw_rad: Mapped[float | None] = mapped_column(Float, nullable=True)
+    position_tracking_error_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    heading_tracking_error_rad: Mapped[float | None] = mapped_column(Float, nullable=True)
+    received_at: Mapped[str] = mapped_column(String(40), index=True)
 
 
 def build_database(database_url: str):
