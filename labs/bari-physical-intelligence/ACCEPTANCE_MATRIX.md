@@ -52,7 +52,7 @@ The preflight discovery check is not a safety interlock and cannot prove that a 
 
 ## Definition of completion
 
-The **simulation-first software foundation** is considered implemented when the API, digital-twin analytics, edge buffering, dashboard assets, ROS 2 adapter and safety gates are present; project documentation is aligned; and both CI workflows pass on the same branch head.
+The **simulation-first software foundation** is considered implemented when the API, canonical asset registry and telemetry links, digital-twin analytics, edge buffering, dashboard assets, ROS 2 adapter and safety gates are present; project documentation is aligned; and both CI workflows pass on the same branch head.
 
 The **local simulation integration** is complete only after the Lyrical/Jetty/Nav2 acceptance sequence above has been run and evidence retained. The **vision capability** is complete only after a license-cleared provider, approved weights and domain evaluation exist. A **physical pilot** is a separate gated project requiring a safety case, device identity, trusted authorization, independent safety controls, site approval and formal acceptance.
 
