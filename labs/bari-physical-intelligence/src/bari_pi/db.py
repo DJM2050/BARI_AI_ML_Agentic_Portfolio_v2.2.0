@@ -36,6 +36,22 @@ class AssetRow(Base):
     retirement_reason: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
 
+class AssetChangeRow(Base):
+    __tablename__ = "asset_change_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('created', 'updated', 'retired')",
+            name="ck_asset_change_event_type",
+        ),
+    )
+
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("assets.asset_id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(16), index=True)
+    occurred_at: Mapped[str] = mapped_column(String(40), index=True)
+    changes_json: Mapped[str] = mapped_column(Text)
+
+
 class ObservationRow(Base):
     __tablename__ = "observations"
 
