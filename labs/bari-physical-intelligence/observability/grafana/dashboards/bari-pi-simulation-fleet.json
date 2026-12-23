@@ -39,7 +39,7 @@
       }
     ]
   },
-  "description": "Read-only overview of BARI PI asset inventory, cross-domain observation and inspection activity, simulation fleet and persisted Nav2 feedback. Labels are bounded; no asset identifiers are exported.",
+  "description": "Read-only overview of canonical asset inventory, cross-domain observations and inspection activity, simulation fleet and persisted Nav2 feedback. Labels are bounded; no asset identifiers are exported.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -640,8 +640,8 @@
       "gridPos": {
         "h": 5,
         "w": 6,
-        "x": 6,
-        "y": 21
+        "x": 0,
+        "y": 29
       },
       "id": 11,
       "options": {
@@ -693,9 +693,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 24,
         "x": 0,
-        "y": 29
+        "y": 34
       },
       "id": 12,
       "options": {
@@ -743,7 +743,7 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "BARI PI — Simulation Fleet Overview",
+  "title": "BARI PI — Physical Intelligence Operations",
   "uid": "bari-pi-simulation-fleet",
   "version": 3,
   "weekStart": ""
