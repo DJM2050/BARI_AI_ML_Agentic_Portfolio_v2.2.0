@@ -2114,6 +2114,20 @@ def create_app(
     )
     def prometheus_metrics(session: Session = Depends(session_dependency)):
         """Expose bounded, read-only simulation aggregates for Prometheus scraping."""
+        observation_count = session.scalar(select(func.count(ObservationRow.event_id))) or 0
+        observation_domain_rows = session.execute(
+            select(ObservationRow.domain, func.count(ObservationRow.event_id))
+            .group_by(ObservationRow.domain)
+        ).all()
+        inspection_count = session.scalar(select(func.count(InspectionRunRow.inspection_id))) or 0
+        inspection_domain_risk_rows = session.execute(
+            select(
+                InspectionRunRow.domain,
+                InspectionRunRow.risk,
+                func.count(InspectionRunRow.inspection_id),
+            )
+            .group_by(InspectionRunRow.domain, InspectionRunRow.risk)
+        ).all()
         mission_count = session.scalar(
             select(func.count(Ros2MissionRow.mission_id)).where(Ros2MissionRow.simulation_only.is_(True))
         ) or 0
@@ -2136,6 +2150,46 @@ def create_app(
         ).one()
         sample_count, max_recoveries, mean_position, max_position, mean_heading, max_heading = telemetry_stats
         lines = [
+            "# HELP bari_pi_observations_total Persisted observations across robotics, telecom and facilities.",
+            "# TYPE bari_pi_observations_total gauge",
+            f"bari_pi_observations_total {observation_count}",
+            "# HELP bari_pi_observations_by_domain Persisted observations by fixed domain label.",
+            "# TYPE bari_pi_observations_by_domain gauge",
+        ]
+        known_domains = ("robotics", "telecom", "facilities")
+        observation_counts = {str(key): int(value) for key, value in observation_domain_rows}
+        for domain_name in known_domains:
+            lines.append(
+                f'bari_pi_observations_by_domain{{domain="{domain_name}"}} '
+                f'{observation_counts.pop(domain_name, 0)}'
+            )
+        lines.append(
+            f'bari_pi_observations_by_domain{{domain="other"}} {sum(observation_counts.values())}'
+        )
+        lines.extend([
+            "# HELP bari_pi_inspection_runs_total Persisted detector-result inspection evaluations.",
+            "# TYPE bari_pi_inspection_runs_total gauge",
+            f"bari_pi_inspection_runs_total {inspection_count}",
+            "# HELP bari_pi_inspection_runs_by_domain_and_risk Persisted inspection evaluations by bounded domain and risk.",
+            "# TYPE bari_pi_inspection_runs_by_domain_and_risk gauge",
+        ])
+        known_risks = ("normal", "warning", "critical", "unknown")
+        inspection_counts = {
+            (str(domain), str(risk)): int(count)
+            for domain, risk, count in inspection_domain_risk_rows
+        }
+        for domain_name in known_domains:
+            for risk_name in known_risks:
+                lines.append(
+                    f'bari_pi_inspection_runs_by_domain_and_risk{{domain="{domain_name}",risk="{risk_name}"}} '
+                    f'{inspection_counts.pop((domain_name, risk_name), 0)}'
+                )
+        other_inspection_count = sum(inspection_counts.values())
+        lines.append(
+            f'bari_pi_inspection_runs_by_domain_and_risk{{domain="other",risk="other"}} '
+            f'{other_inspection_count}'
+        )
+        lines.extend([
             "# HELP bari_pi_simulated_missions_total Persisted simulation-only ROS 2 missions.",
             "# TYPE bari_pi_simulated_missions_total gauge",
             f"bari_pi_simulated_missions_total {mission_count}",
