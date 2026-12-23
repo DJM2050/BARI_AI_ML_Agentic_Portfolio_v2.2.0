@@ -47,6 +47,10 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 - The container entrypoint applies Alembic migrations before starting the API. Review new migration scripts and back up the database before every upgrade.
 - Preserve audit exports in a separately controlled system before relying on them for regulated or contractual evidence.
 
+## ROS 2 simulation worker
+
+The ROS 2/Nav2 worker is not part of the API Compose stack. It must be installed and launched separately on a ROS 2 Lyrical + Gazebo Jetty host, following [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md). Do not attach it to a ROS domain containing physical robots or production Nav2 action servers.
+
 ## Known limitations
 
 - Local development/test mode uses SQLAlchemy metadata creation by default; Compose disables it and relies on the versioned Alembic migration.
@@ -55,6 +59,7 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 - Audit rows are not tamper-proof or immutable storage.
 - Single-instance service; high availability, horizontal scaling, distributed event streaming and disaster-recovery targets are not implemented.
 - The sample thresholds in the digital-twin projector are illustrative, not approved operating limits.
-- The ROS 2 package and Nav2/Gazebo launch profile are included, but the full Gazebo runtime has not been executed by the hosted CI. Complete the local runtime acceptance steps in [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) before treating the simulation integration as runtime-verified.\n- No physical hardware, live MQTT broker, OPC UA or Isaac Sim integration is connected.
+- The ROS 2 package and Nav2/Gazebo launch profile are included, but the full Gazebo runtime has not been executed by the hosted CI. Complete the local runtime acceptance steps in [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) before treating the simulation integration as runtime-verified.
+- No physical hardware, live MQTT broker, OPC UA or Isaac Sim integration is connected.
 
 Do not promote this stack to production OT or safety-critical use until the architecture, identity, authorization, audit, resilience, migrations, performance, threat model and domain-specific safety case have passed independent review.
