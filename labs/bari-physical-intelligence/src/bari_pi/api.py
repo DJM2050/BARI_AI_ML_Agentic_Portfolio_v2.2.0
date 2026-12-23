@@ -1144,9 +1144,6 @@ def create_app(
         response: Response,
         session: Session = Depends(session_dependency),
     ):
-        _resolve_active_asset(
-            session, payload.asset_id, domain=payload.domain, source_id=payload.source_id
-        )
         existing = session.get(ObservationRow, payload.event_id)
         if existing is not None:
             if _observation_payload_matches(existing, payload):
@@ -1154,6 +1151,9 @@ def create_app(
                 return existing
             raise HTTPException(status_code=409, detail="event_id already exists with different content")
 
+        _resolve_active_asset(
+            session, payload.asset_id, domain=payload.domain, source_id=payload.source_id
+        )
         row = ObservationRow(
             event_id=payload.event_id,
             asset_id=payload.asset_id,
@@ -1194,11 +1194,12 @@ def create_app(
         existing_rows = list(session.scalars(
             select(ObservationRow).where(ObservationRow.event_id.in_(identifiers))
         ))
-        for event in payload.events:
-            _resolve_active_asset(
-                session, event.asset_id, domain=event.domain, source_id=event.source_id
-            )
         existing_by_id = {row.event_id: row for row in existing_rows}
+        for event in payload.events:
+            if event.event_id not in existing_by_id:
+                _resolve_active_asset(
+                    session, event.asset_id, domain=event.domain, source_id=event.source_id
+                )
         conflicts = [
             event.event_id
             for event in payload.events
