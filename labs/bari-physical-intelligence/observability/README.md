@@ -4,6 +4,7 @@
 
 Import `grafana/dashboards/bari-pi-simulation-fleet.json` into Grafana and select the Prometheus datasource when prompted. The dashboard contains:
 
+- Canonical asset totals and inventory counts by fixed domain/status labels (robotics, telecom, facilities; active/retired).
 - Persisted observations overall and by fixed domain label (robotics, telecom, facilities).
 - Persisted detector-result inspection evaluations overall and by fixed domain/risk combination.
 - Total simulation-only ROS 2 missions.
@@ -28,6 +29,6 @@ Configure Prometheus to scrape that internal proxy endpoint. Do not remove API a
 
 ## Interpretation and limits
 
-All exported values are gauges representing snapshots of persisted observations, inspection results and simulation records. They are not counters suitable for `rate()` calculations, real-time robot state, SLA measurements, predictive maintenance evidence or safety signals. Sample values and thresholds are illustrative. Validate retention, scrape interval, database load and access controls before any shared deployment.
+All exported values are gauges representing snapshots of persisted assets, observations, inspection results and simulation records. They are not counters suitable for `rate()` calculations, real-time robot state, SLA measurements, predictive maintenance evidence or safety signals. Sample values and thresholds are illustrative. Validate retention, scrape interval, database load and access controls before any shared deployment.
 
 The dashboard does not imply that ROS 2/Nav2/Gazebo runtime navigation has been validated. The simulation-only configuration is not a safety-rated interlock.
