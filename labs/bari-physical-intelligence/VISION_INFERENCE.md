@@ -35,6 +35,7 @@ detector = YOLODetectorProvider(
         "missing_component": "missing_hardware",
         "rack_hotspot": "hot_spot",
     },
+    expected_sha256="replace-with-approved-64-character-sha256-digest",
     max_image_bytes=50 * 1024 * 1024,
 )
 
@@ -59,7 +60,7 @@ The adapter does not upload the image or write the inspection result to the API.
 - Use a model trained and validated for the target domain and camera conditions. Generic pretrained COCO weights do not establish telecom cable damage, facility thermal faults or robotics restricted-zone performance.
 - Maintain a reviewed class mapping to BARI PI's rule labels. The adapter does not silently invent a mapping.
 - Preserve the model file's provenance, training dataset lineage, evaluation metrics, approval record and release version outside the model hash.
-- The adapter's SHA-256-derived version identifies the exact weight bytes but does not prove authenticity, integrity at runtime, training quality or approval.
+- The adapter computes a full SHA-256 model identifier and can enforce an `expected_sha256` value pinned in trusted deployment configuration. The approved digest must be obtained through a separate trusted release process; a hash match alone does not prove vendor signature, provenance, training quality or runtime approval.
 - Treat PyTorch `.pt` checkpoints as executable/trusted artifacts. Only load model files from an approved source with verified provenance. Prefer an approved ONNX artifact where the deployment runtime and validation support it.
 - Test precision, recall, false positives, false negatives, calibration, environmental robustness and class-specific failure modes before any operational use.
 
