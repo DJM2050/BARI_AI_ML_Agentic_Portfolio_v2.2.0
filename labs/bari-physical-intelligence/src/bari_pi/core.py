@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import Any
 import hashlib
 import json
+import math
 
 
 class Domain(StrEnum):
@@ -37,11 +38,13 @@ class Observation:
             raise ValueError("event_id and source_id are required")
         if not self.metric.strip() or not self.unit.strip():
             raise ValueError("metric and unit are required")
-        if not isinstance(self.value, (int, float)):
+        if isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
             raise ValueError("value must be numeric")
-        if not 0.0 <= self.quality <= 1.0:
-            raise ValueError("quality must be between 0 and 1")
-        if self.observed_at.tzinfo is None:
+        if not math.isfinite(float(self.value)):
+            raise ValueError("value must be finite")
+        if not math.isfinite(float(self.quality)) or not 0.0 <= self.quality <= 1.0:
+            raise ValueError("quality must be finite and between 0 and 1")
+        if self.observed_at.tzinfo is None or self.observed_at.utcoffset() is None:
             raise ValueError("observed_at must be timezone-aware")
 
 
@@ -80,17 +83,27 @@ class PolicyEngine:
         now: datetime | None = None,
     ) -> Decision:
         current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("policy evaluation time must be timezone-aware")
+        if not action.strip() or not target_id.strip():
+            raise ValueError("action and target_id are required")
+
         allowed = action_class != ActionClass.CONSEQUENTIAL
         reason = "non-consequential simulation action"
 
         if action_class == ActionClass.CONSEQUENTIAL:
+            expiry_is_aware = bool(
+                approval
+                and approval.expires_at.tzinfo is not None
+                and approval.expires_at.utcoffset() is not None
+            )
             allowed = bool(
                 approval
                 and approval.approval_id.strip()
                 and approval.approved_by.strip()
                 and approval.action == action
                 and approval.target_id == target_id
-                and approval.expires_at.tzinfo is not None
+                and expiry_is_aware
                 and current < approval.expires_at
             )
             reason = "exact-scope approval accepted" if allowed else "approval missing, expired, or scope mismatch"
