@@ -23,13 +23,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: labs/bari-physical-intelligence/pyproject.toml
+      - name: Install API and test dependencies
+        run: python -m pip install -e ".[api,dev]"
       - name: Compile
         run: python -m compileall -q src tests
-      - name: Unit tests
-        env:
-          PYTHONPATH: src
+      - name: Unit and API integration tests
         run: python -m unittest discover -s tests -v
       - name: Run simulation
-        env:
-          PYTHONPATH: src
-        run: python -m bari_pi.cli
+        run: bari-pi
+      - name: Check API import
+        run: python -c "from bari_pi.api import create_app; print('BARI PI API import OK')"
