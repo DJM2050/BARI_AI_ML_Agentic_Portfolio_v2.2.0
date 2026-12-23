@@ -79,11 +79,6 @@ bari-pi
 | `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |
 | `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |
 | `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |
-| `POST /v1/ros2/simulated-missions` | Queue a bounded, expiring `simulation_only=true` map-frame Nav2 goal |
-| `GET /v1/ros2/simulated-missions` | List queued and historical ROS 2 simulation mission states |
-| `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |
-| `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |
-| `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
