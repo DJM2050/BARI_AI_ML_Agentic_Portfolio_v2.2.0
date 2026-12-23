@@ -63,6 +63,22 @@ class RobotMissionRow(Base):
     created_at: Mapped[str] = mapped_column(String(40), index=True)
 
 
+class InspectionRunRow(Base):
+    __tablename__ = "inspection_runs"
+
+    inspection_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    frame_id: Mapped[str] = mapped_column(String(128), index=True)
+    domain: Mapped[str] = mapped_column(String(32), index=True)
+    source_id: Mapped[str] = mapped_column(String(128), index=True)
+    model_id: Mapped[str] = mapped_column(String(128))
+    model_version: Mapped[str] = mapped_column(String(64))
+    risk: Mapped[str] = mapped_column(String(32), index=True)
+    findings_json: Mapped[str] = mapped_column(Text)
+    explanation: Mapped[str] = mapped_column(String(512))
+    evaluated_at: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
 def build_database(database_url: str):
     """Build a DB engine. PostgreSQL uses the optional psycopg driver."""
     kwargs = {"pool_pre_ping": True}
