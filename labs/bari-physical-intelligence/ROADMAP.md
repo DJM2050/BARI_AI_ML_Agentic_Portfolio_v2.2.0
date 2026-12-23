@@ -15,13 +15,14 @@
 - API queue/claim/status lifecycle, bounded map goals, expiry and worker-bound status transitions.
 - Ordered, idempotent Nav2 telemetry persistence for progress, pose, timing, distance, recovery count and tracking-error feedback.
 - Read-only per-mission analytics endpoint with progress delta, telemetry span, latest pose and aggregate tracking-error metrics.
+- Filtered fleet analytics with per-robot breakdowns and paginated, historical read-only telemetry replay.
 - Automated unit/API tests, ROS-independent ROS2 adapter tests, migration checks, Compose validation and CI.
 
 ## Simulation and digital-twin expansion
 
 - ROS 2/Nav2 mission adapter prototype using the current mission contract.
 - Gazebo and Isaac Sim integration evaluation.
-- 3D asset/state model, spatial context, event replay and digital-twin visualization.
+- 3D asset/state model, spatial context, visualization of historical replay and digital-twin state evolution.
 - Scenario library for robot navigation, tower inspection and data-center environmental conditions.
 - Hardware-in-the-loop testing using an isolated test rig only after safety review.
 
