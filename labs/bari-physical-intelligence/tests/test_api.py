@@ -701,6 +701,203 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         )
         self.assertEqual(missing.status_code, 404)
 
+    def test_ros2_fleet_summary_aggregates_missions_and_telemetry_by_robot(self):
+        first = self._create_ros2_mission(robot_id="bari-tb3-sim-01")
+        second = self._create_ros2_mission(robot_id="bari-tb3-sim-02")
+        third = self._create_ros2_mission(robot_id="bari-tb3-sim-02")
+        self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(second.status_code, 201, second.text)
+        self.assertEqual(third.status_code, 201, third.text)
+
+        mission_a = first.json()["mission_id"]
+        mission_b = second.json()["mission_id"]
+        worker_a = "fleet-worker-a"
+        worker_b = "fleet-worker-b"
+
+        for mission_id, worker_id in ((mission_a, worker_a), (mission_b, worker_b)):
+            claimed = self.client.post(
+                f"/v1/ros2/simulated-missions/{mission_id}/claim",
+                json={"worker_id": worker_id},
+                headers=self.headers,
+            )
+            self.assertEqual(claimed.status_code, 200, claimed.text)
+            running = self.client.post(
+                f"/v1/ros2/simulated-missions/{mission_id}/status",
+                json={"worker_id": worker_id, "status": "running"},
+                headers=self.headers,
+            )
+            self.assertEqual(running.status_code, 200, running.text)
+
+        now = datetime.now(timezone.utc)
+        for sequence, distance, position_error, heading_error, recoveries in (
+            (1, 5.0, 0.1, -0.04, 1),
+            (2, 2.0, 0.3, -0.08, 2),
+        ):
+            sample = {
+                "worker_id": worker_a,
+                "sequence": sequence,
+                "observed_at": (now + timedelta(seconds=sequence)).isoformat(),
+                "distance_remaining_m": distance,
+                "number_of_recoveries": recoveries,
+                "position_tracking_error_m": position_error,
+                "heading_tracking_error_rad": heading_error,
+            }
+            response = self.client.post(
+                f"/v1/ros2/simulated-missions/{mission_a}/telemetry",
+                json=sample,
+                headers=self.headers,
+            )
+            self.assertEqual(response.status_code, 201, response.text)
+
+        completed = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_a}/status",
+            json={"worker_id": worker_a, "status": "succeeded"},
+            headers=self.headers,
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
+        failed = self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_b}/status",
+            json={"worker_id": worker_b, "status": "failed", "result_message": "synthetic test failure"},
+            headers=self.headers,
+        )
+        self.assertEqual(failed.status_code, 200, failed.text)
+
+        fleet_response = self.client.get("/v1/ros2/fleet/summary", headers=self.headers)
+        self.assertEqual(fleet_response.status_code, 200, fleet_response.text)
+        fleet = fleet_response.json()
+        self.assertTrue(fleet["simulation_only"])
+        self.assertEqual(fleet["total_missions"], 3)
+        self.assertEqual(fleet["unique_robot_count"], 2)
+        self.assertEqual(fleet["missions_with_telemetry"], 1)
+        self.assertEqual(fleet["telemetry_sample_count"], 2)
+        self.assertEqual(fleet["status_counts"]["succeeded"], 1)
+        self.assertEqual(fleet["status_counts"]["failed"], 1)
+        self.assertEqual(fleet["status_counts"]["queued"], 1)
+        self.assertAlmostEqual(fleet["mean_abs_position_tracking_error_m"], 0.2)
+        self.assertAlmostEqual(fleet["max_abs_position_tracking_error_m"], 0.3)
+        self.assertAlmostEqual(fleet["mean_abs_heading_tracking_error_rad"], 0.06)
+        self.assertAlmostEqual(fleet["max_abs_heading_tracking_error_rad"], 0.08)
+        self.assertEqual(len(fleet["robots"]), 2)
+        robot_a = next(item for item in fleet["robots"] if item["robot_id"] == "bari-tb3-sim-01")
+        self.assertEqual(robot_a["mission_count"], 1)
+        self.assertEqual(robot_a["telemetry_sample_count"], 2)
+        self.assertEqual(robot_a["succeeded_missions"], 1)
+        self.assertAlmostEqual(robot_a["mean_abs_position_tracking_error_m"], 0.2)
+
+        filtered = self.client.get(
+            "/v1/ros2/fleet/summary?robot_id=bari-tb3-sim-01&status=succeeded",
+            headers=self.headers,
+        )
+        self.assertEqual(filtered.status_code, 200, filtered.text)
+        self.assertEqual(filtered.json()["total_missions"], 1)
+        self.assertEqual(filtered.json()["unique_robot_count"], 1)
+        self.assertEqual(filtered.json()["robot_id_filter"], "bari-tb3-sim-01")
+        self.assertEqual(filtered.json()["status_filter"], "succeeded")
+
+    def test_ros2_fleet_summary_rejects_invalid_filters_and_handles_empty_result(self):
+        invalid_status = self.client.get(
+            "/v1/ros2/fleet/summary?status=unknown", headers=self.headers
+        )
+        self.assertEqual(invalid_status.status_code, 422)
+        naive_time = self.client.get(
+            "/v1/ros2/fleet/summary?created_after=2026-12-23T10:00:00",
+            headers=self.headers,
+        )
+        self.assertEqual(naive_time.status_code, 422)
+        reversed_window = self.client.get(
+            "/v1/ros2/fleet/summary?created_after=2026-12-23T10:00:00Z&created_before=2026-12-22T10:00:00Z",
+            headers=self.headers,
+        )
+        self.assertEqual(reversed_window.status_code, 422)
+
+        empty = self.client.get(
+            "/v1/ros2/fleet/summary?robot_id=missing-simulation-robot",
+            headers=self.headers,
+        )
+        self.assertEqual(empty.status_code, 200, empty.text)
+        self.assertEqual(empty.json()["total_missions"], 0)
+        self.assertEqual(empty.json()["unique_robot_count"], 0)
+        self.assertEqual(empty.json()["telemetry_sample_count"], 0)
+        self.assertIsNone(empty.json()["mean_abs_position_tracking_error_m"])
+
+    def test_ros2_mission_replay_is_ordered_read_only_and_paginated(self):
+        created = self._create_ros2_mission()
+        self.assertEqual(created.status_code, 201, created.text)
+        mission_id = created.json()["mission_id"]
+        worker_id = "replay-worker"
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/claim",
+            json={"worker_id": worker_id},
+            headers=self.headers,
+        )
+        self.client.post(
+            f"/v1/ros2/simulated-missions/{mission_id}/status",
+            json={"worker_id": worker_id, "status": "running"},
+            headers=self.headers,
+        )
+        telemetry_url = f"/v1/ros2/simulated-missions/{mission_id}/telemetry"
+        for sequence, distance in ((1, 4.0), (2, 2.0), (3, 0.5)):
+            response = self.client.post(
+                telemetry_url,
+                json={
+                    "worker_id": worker_id,
+                    "sequence": sequence,
+                    "observed_at": (datetime.now(timezone.utc) + timedelta(seconds=sequence)).isoformat(),
+                    "distance_remaining_m": distance,
+                },
+                headers=self.headers,
+            )
+            self.assertEqual(response.status_code, 201, response.text)
+
+        first_page = self.client.get(
+            f"/v1/ros2/simulated-missions/{mission_id}/replay?limit=2",
+            headers=self.headers,
+        )
+        self.assertEqual(first_page.status_code, 200, first_page.text)
+        replay = first_page.json()
+        self.assertTrue(replay["read_only"])
+        self.assertEqual(replay["replay_mode"], "historical_read_only")
+        self.assertEqual(replay["source"], "persisted_nav2_feedback")
+        self.assertEqual(replay["sample_count"], 2)
+        self.assertEqual([row["sequence"] for row in replay["samples"]], [1, 2])
+        self.assertTrue(replay["has_more"])
+        self.assertEqual(replay["next_start_sequence"], 3)
+
+        second_page = self.client.get(
+            f"/v1/ros2/simulated-missions/{mission_id}/replay?start_sequence=3&limit=2",
+            headers=self.headers,
+        )
+        self.assertEqual(second_page.status_code, 200, second_page.text)
+        self.assertEqual([row["sequence"] for row in second_page.json()["samples"]], [3])
+        self.assertFalse(second_page.json()["has_more"])
+        self.assertIsNone(second_page.json()["next_start_sequence"])
+
+        bounded = self.client.get(
+            f"/v1/ros2/simulated-missions/{mission_id}/replay?start_sequence=1&end_sequence=2",
+            headers=self.headers,
+        )
+        self.assertEqual([row["sequence"] for row in bounded.json()["samples"]], [1, 2])
+
+        mission_after = self.client.get(
+            f"/v1/ros2/simulated-missions/{mission_id}", headers=self.headers
+        )
+        self.assertEqual(mission_after.json()["status"], "running")
+        self.assertEqual(mission_after.json()["claimed_by"], worker_id)
+
+    def test_ros2_mission_replay_rejects_invalid_ranges_and_unknown_mission(self):
+        mission = self._create_ros2_mission()
+        mission_id = mission.json()["mission_id"]
+        reversed_range = self.client.get(
+            f"/v1/ros2/simulated-missions/{mission_id}/replay?start_sequence=5&end_sequence=2",
+            headers=self.headers,
+        )
+        self.assertEqual(reversed_range.status_code, 422)
+        missing = self.client.get(
+            "/v1/ros2/simulated-missions/00000000-0000-0000-0000-000000000000/replay",
+            headers=self.headers,
+        )
+        self.assertEqual(missing.status_code, 404)
+
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
             "event_id": "evt-naive",
