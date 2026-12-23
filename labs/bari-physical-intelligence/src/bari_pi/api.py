@@ -19,7 +19,8 @@ from sqlalchemy.orm import Session
 
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
 from .db import AuditRow, ExecutionRow, ObservationRow, build_database
-from .digital_twin import DigitalTwinProjector\n
+from .digital_twin import DigitalTwinProjector
+
 
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
