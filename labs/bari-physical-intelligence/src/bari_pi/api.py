@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hmac
+import json
 import math
 import os
 import uuid
@@ -18,9 +19,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AuditRow, ExecutionRow, ObservationRow, build_database
+from .db import AuditRow, ExecutionRow, ObservationRow, RobotMissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
+from .robotics_sim import GridPoint, MissionStatus, plan_navigation
 
 
 class ObservationIn(BaseModel):
@@ -141,6 +143,44 @@ class ScenarioRunOut(BaseModel):
     scenario_name: str
     generated_events: int
     states: list[TwinStateOut]
+    created_at: datetime
+
+
+class GridPointIn(BaseModel):
+    x: int = Field(ge=0, le=199)
+    y: int = Field(ge=0, le=199)
+
+
+class RobotNavigationIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    robot_id: str = Field(min_length=1, max_length=128)
+    width: int = Field(ge=1, le=200)
+    height: int = Field(ge=1, le=200)
+    start: GridPointIn
+    goal: GridPointIn
+    obstacles: list[GridPointIn] = Field(default_factory=list, max_length=5000)
+    battery_percent: float = Field(default=100.0, ge=0.0, le=100.0)
+    reserve_percent: float = Field(default=15.0, ge=0.0, le=100.0)
+    drain_per_cell_percent: float = Field(default=0.4, ge=0.0, le=100.0)
+
+    @field_validator("battery_percent", "reserve_percent", "drain_per_cell_percent")
+    @classmethod
+    def numeric_values_must_be_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("numeric mission parameters must be finite")
+        return value
+
+
+class RobotNavigationOut(BaseModel):
+    mission_id: str
+    robot_id: str
+    status: str
+    path: list[GridPointIn]
+    distance_cells: int
+    battery_start_percent: float
+    battery_remaining_estimate_percent: float
+    reason: str
     created_at: datetime
 
 
@@ -381,6 +421,90 @@ def create_app(
             states=states,
             created_at=created_at,
         )
+
+    @app.post(
+        "/v1/simulations/robot-navigation",
+        response_model=RobotNavigationOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def simulate_robot_navigation(
+        payload: RobotNavigationIn,
+        session: Session = Depends(session_dependency),
+    ):
+        start = GridPoint(payload.start.x, payload.start.y)
+        goal = GridPoint(payload.goal.x, payload.goal.y)
+        obstacles = {GridPoint(point.x, point.y) for point in payload.obstacles}
+        try:
+            plan = plan_navigation(
+                robot_id=payload.robot_id,
+                width=payload.width,
+                height=payload.height,
+                start=start,
+                goal=goal,
+                obstacles=obstacles,
+                battery_percent=payload.battery_percent,
+                reserve_percent=payload.reserve_percent,
+                drain_per_cell_percent=payload.drain_per_cell_percent,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        mission_id = str(uuid.uuid4())
+        created_at = _utc_now()
+        path_points = [{"x": point.x, "y": point.y} for point in plan.path]
+        session.add(RobotMissionRow(
+            mission_id=mission_id,
+            robot_id=payload.robot_id,
+            status=plan.status.value,
+            distance_cells=plan.distance_cells,
+            battery_start_percent=plan.battery_start_percent,
+            battery_remaining_estimate_percent=plan.battery_remaining_estimate_percent,
+            path_json=json.dumps(path_points, separators=(",", ":")),
+            reason=plan.reason,
+            created_at=created_at.isoformat(),
+        ))
+        session.commit()
+        return RobotNavigationOut(
+            mission_id=mission_id,
+            robot_id=payload.robot_id,
+            status=plan.status.value,
+            path=path_points,
+            distance_cells=plan.distance_cells,
+            battery_start_percent=plan.battery_start_percent,
+            battery_remaining_estimate_percent=plan.battery_remaining_estimate_percent,
+            reason=plan.reason,
+            created_at=created_at,
+        )
+
+    @app.get(
+        "/v1/simulations/robot-missions",
+        response_model=list[RobotNavigationOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_robot_missions(
+        robot_id: str | None = Query(default=None, min_length=1, max_length=128),
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        statement = select(RobotMissionRow).order_by(RobotMissionRow.created_at.desc()).limit(limit)
+        if robot_id is not None:
+            statement = statement.where(RobotMissionRow.robot_id == robot_id)
+        rows = list(session.scalars(statement))
+        return [
+            RobotNavigationOut(
+                mission_id=row.mission_id,
+                robot_id=row.robot_id,
+                status=row.status,
+                path=json.loads(row.path_json),
+                distance_cells=row.distance_cells,
+                battery_start_percent=row.battery_start_percent,
+                battery_remaining_estimate_percent=row.battery_remaining_estimate_percent,
+                reason=row.reason,
+                created_at=datetime.fromisoformat(row.created_at),
+            )
+            for row in rows
+        ]
 
     @app.post(
         "/v1/actions/evaluate",
