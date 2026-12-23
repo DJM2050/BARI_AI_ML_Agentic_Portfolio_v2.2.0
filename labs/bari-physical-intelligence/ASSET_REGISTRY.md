@@ -54,6 +54,12 @@ Retirement is a soft lifecycle transition, not deletion. The record, its relatio
 
 The registry does not yet implement asset transfer between sites, replacement/supersession graph, ownership approval, physical-device identity binding, configuration baselines, maintenance work orders or a versioned asset-change event ledger.
 
+## Lifecycle change history
+
+Every asset creation, effective descriptive update and retirement writes an append-only `asset_change_events` row in the same database transaction. The history endpoint is read-only and supports a bounded result limit. Events include before/after values for changed fields and the initial descriptive snapshot on creation. No actor identity is recorded because the current API authenticates a shared prototype key rather than an individual operator identity.
+
+This is an application-level append-only pattern, not an immutable or tamper-proof ledger. A database administrator can alter or delete rows; production evidence retention requires separate database permissions, external audit export and integrity controls.
+
 ## Data and security limitations
 
 - Site IDs and tags are catalogue fields, not authorization boundaries. An authenticated API caller can currently query multiple sites if they know the IDs.
