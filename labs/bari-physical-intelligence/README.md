@@ -2,28 +2,30 @@
 
 **BARI Technologies** · Physical AI, Autonomous Systems & Intelligent Infrastructure
 
-BARI PI is a hybrid, simulation-first reference platform connecting robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared event intelligence, governed decisions, audit evidence and digital-twin-ready contracts.
+BARI PI is a hybrid, simulation-first reference platform connecting robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared perception contracts, event intelligence, digital-twin state, governed decisions and audit evidence.
 
-This implementation is an additive platform lab within the canonical BARI Technologies portfolio. It does not replace or duplicate existing AI, telecom, cybersecurity or infrastructure projects.
+This is an additive engineering lab inside the canonical BARI Technologies portfolio. It preserves the BARI master brand and complements the existing AI/ML, telecom, cybersecurity and infrastructure work.
 
-## Current implementation status
+## Implementation status
 
 | Capability | Status |
 |---|---|
-| Shared observation contracts and synthetic telemetry | Implemented |
-| FastAPI observation, decision, audit and simulation endpoints | Implemented |
-| SQLAlchemy persistence (SQLite local; PostgreSQL driver optional) | Implemented |
-| Alembic versioned schema migration | Implemented |
-| API-key authentication and bounded request validation | Implemented |
-| Exact-scope approval gate for consequential simulated actions | Implemented |
-| Audit and simulated execution persistence | Implemented |
-| Rules-based cross-domain digital-twin state projection | Implemented |
-| Persisted baseline/degraded/critical scenario runner | Implemented |
-| Automated unit, digital-twin and API integration tests | Included |
-| Non-root container and private PostgreSQL Compose template | Included |
-| ROS 2, Gazebo, Isaac Sim adapters | Planned; not connected |
-| Drone/robot hardware and real facility integrations | Not connected |
-| Production deployment, tamper-proof audit and certification | Not claimed |
+| Shared typed observation contracts and synthetic telemetry | Implemented |
+| FastAPI service and API-key protection | Implemented |
+| SQLAlchemy persistence: SQLite local / PostgreSQL option | Implemented |
+| Alembic versioned migrations: core, robot missions, inspections | Implemented |
+| Cross-domain digital-twin telemetry projection | Implemented (rules-based sample thresholds) |
+| Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
+| A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
+| Persistent simulated robot mission history | Implemented |
+| Domain-aware vision detection-result evaluation and inspection history | Implemented (detector-output adapter; no model inference) |
+| MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented (broker independent) |
+| Non-root container and hardened local Compose template | Included |
+| Unit tests, API integration tests, migration checks and CI | Included |
+| ROS 2 / Nav2 / Gazebo / Isaac Sim integration | Planned; not connected |
+| Live MQTT broker, OPC UA gateway and device identity | Not connected |
+| Physical robotics, drones and real facility integrations | Not connected |
+| Production OT deployment, certification and tamper-proof audit | Not claimed |
 
 ## Quick start
 
@@ -33,18 +35,26 @@ Requires Python 3.11+.
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[api,dev]"
-export BARI_PI_API_KEY="replace-with-a-secret-from-your-secret-manager"
+export BARI_PI_API_KEY="replace-with-a-secret"
 export BARI_PI_DATABASE_URL="sqlite:///./bari-pi.db"
 bari-pi-api
 ```
 
-OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. The API binds to localhost by default. Set `BARI_PI_HOST` and `BARI_PI_PORT` explicitly for a controlled deployment.
+The service binds to `127.0.0.1:8000` by default. OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. All `/v1` routes require the `X-API-Key` header; `/health` is an unauthenticated readiness check.
 
-For PostgreSQL, install `python -m pip install -e ".[api,postgres,dev]"` and use a URL such as `postgresql+psycopg://user:password@db-host:5432/bari_pi`. Supply credentials through a secret manager or protected environment; do not commit secrets.
+For PostgreSQL, install `python -m pip install -e ".[api,postgres,dev]"` and configure `BARI_PI_DATABASE_URL` with a `postgresql+psycopg://` URL. Supply credentials through a secret manager or protected environment; do not commit secrets.
 
-For a local containerized hybrid reference stack, copy `.env.example` to `.env`, set its secrets, then run `docker compose up --build -d`. The container entrypoint applies Alembic migrations before starting the API. See the [deployment runbook](DEPLOYMENT_RUNBOOK.md). The sample publishes the API on host loopback and keeps PostgreSQL off host ports.
+For the local containerized hybrid reference stack, copy `.env.example` to `.env`, replace all placeholders, then run:
 
-Run tests and the synthetic CLI:
+```bash
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps
+```
+
+The Compose template keeps PostgreSQL on a private Docker network, publishes the API only on host loopback, runs the API as a non-root user, drops Linux capabilities and applies Alembic migrations before API startup. See [DEPLOYMENT_RUNBOOK.md](DEPLOYMENT_RUNBOOK.md).
+
+Run tests and the deterministic demos:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -53,16 +63,18 @@ bari-pi
 
 ## API surface
 
-All `/v1` endpoints require the `X-API-Key` header. `/health` is a minimal unauthenticated readiness check.
-
 | Endpoint | Purpose |
 |---|---|
 | `POST /v1/observations` | Validate and persist a domain observation |
 | `GET /v1/observations` | Filter observations by domain/source |
 | `GET /v1/twin/state` | Project stored observations into domain-aware risk states |
-| `POST /v1/simulations/scenarios/{scenario_name}` | Run baseline, degraded or critical synthetic events across all three domains and persist them |
-| `POST /v1/actions/evaluate` | Evaluate policy and persist a decision audit |
-| `POST /v1/simulations/actions` | Execute an allowed action in the simulation ledger only |
+| `POST /v1/simulations/scenarios/{scenario_name}` | Run and persist baseline, degraded or critical events across three domains |
+| `POST /v1/simulations/robot-navigation` | Plan and persist an A* grid route with battery reserve checks |
+| `GET /v1/simulations/robot-missions` | Retrieve simulated robot mission history |
+| `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
+| `GET /v1/inspections` | Retrieve stored inspection evaluations |
+| `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
+| `POST /v1/simulations/actions` | Write an allowed simulation result only |
 | `GET /v1/audit` | Read decision audit records |
 | `GET /v1/simulations/executions` | Read simulated execution records |
 
@@ -70,30 +82,42 @@ All `/v1` endpoints require the `X-API-Key` header. `/health` is a minimal unaut
 
 ```mermaid
 flowchart TD
-  A[Robotics / Telecom / Facilities adapters] --> B[Validated observation API]
-  B --> C[(SQL persistence)]
-  C --> T[Digital-twin state projection]
-  C --> D[Policy evaluation]
-  D --> E{Exact policy outcome}
-  E -->|Allowed| F[Simulation execution ledger]
-  E -->|Denied| G[Audit only]
-  D --> H[(Decision audit)]
-  F --> H
+  A[Robotics / Telecom / Facilities] --> B[Edge event and perception adapters]
+  B --> C[Validated API contracts]
+  C --> D[(PostgreSQL / SQLite)]
+  D --> E[Digital-twin state and inspection findings]
+  E --> F[Policy and approval boundary]
+  F -->|Allowed| G[Simulation-only planner / executor]
+  F -->|Denied or uncertain| H[Review and audit]
+  G --> H
+  B -. MQTT topic/payload contract .-> C
 ```
 
-## Design and safety boundaries
+## Current engineering modules
 
-- Sensor observations and agent messages are untrusted input.
-- Timestamps must be timezone-aware; event identifiers are unique and duplicate ingestion returns HTTP 409.
-- API requests require an explicitly configured API key; there is no built-in default credential.
-- Consequential actions fail closed unless a supplied approval matches the exact action and target and has not expired. The current API does not authenticate the named approver or verify signed approval evidence.
-- The API can write only a simulated execution record. It has no physical-device or vendor-control adapter.
-- The current approval envelope is caller-supplied; the named approver is not authenticated and the envelope is not signed or verified by an enterprise approval authority.
-- Database audit rows are application append-only, not cryptographically immutable or tamper-proof.
-- Physical safety functions remain independent: emergency stops, safety PLCs, certified motion controllers and hardware interlocks are outside this software's authority.
-- Digital-twin risk states use explicit sample thresholds; they are not trained models, calibrated site alarms, 3D physics simulation or evidence of physical safety.
-- Simulation results are not evidence of physical safety or operational readiness.
-- Synthetic fixtures only; do not place customer, employee, site-security or production telemetry in this lab.
+- `src/bari_pi/core.py`: typed observations, action classes, deterministic policy and simulation executor.
+- `src/bari_pi/api.py`: authenticated FastAPI service, inspection, scenario and robot mission endpoints.
+- `src/bari_pi/db.py` and `migrations/`: persisted observations, audits, simulated executions, robot missions and inspection results.
+- `src/bari_pi/digital_twin.py` and `scenarios.py`: rules-based telemetry projection and repeatable domain scenarios.
+- `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
+- `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
+- `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and HTTPS forwarding.
+
+See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema and callback example.
+
+## Design, security and safety boundaries
+
+- Sensor observations, MQTT messages and detector results are untrusted input.
+- MQTT source messages are validated against topic domain/source, a versioned schema and a bounded payload size. The adapter does not authenticate the MQTT publisher; live use requires broker TLS/mTLS, per-device identity, ACLs and a tested QoS/reconnect policy.
+- Vision inspection accepts detector metadata (label, confidence and normalized bounding box). It does not load images or execute YOLO, OpenCV or another trained vision model. Supplied model ID/version metadata is not cryptographically attested.
+- Vision rules and digital-twin thresholds are illustrative. They require calibration against representative sites, cameras, asset classes and operating conditions.
+- The robot planner is a grid-world A* simulation. It is not a ROS 2 navigation stack, physics simulation, motion controller or safety-rated collision avoidance system.
+- Consequential simulation requests fail closed unless a supplied approval matches the exact action and target and has not expired. The current API does not authenticate the named approver or verify signed approval evidence.
+- API-key authentication is a shared prototype secret, not enterprise identity, per-user RBAC or device identity.
+- Database audit rows are application-level records, not tamper-proof or immutable evidence.
+- No API route can control physical devices. Emergency stops, safety PLCs, certified motion controllers and hardware interlocks remain independent.
+- Simulation outputs and model detections are not proof of safe condition or operational readiness.
+- Use synthetic/reference data only. Do not submit customer, employee, site-security or production telemetry to this lab.
 
 ## Documentation
 
@@ -101,4 +125,5 @@ flowchart TD
 - [Security and governance](SECURITY_AND_GOVERNANCE.md)
 - [Safety case](SAFETY_CASE.md)
 - [Deployment runbook](DEPLOYMENT_RUNBOOK.md)
+- [MQTT edge contract](MQTT_EDGE_CONTRACT.md)
 - [Roadmap](ROADMAP.md)
