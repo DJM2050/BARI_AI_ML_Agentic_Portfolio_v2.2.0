@@ -74,7 +74,7 @@ class HttpObservationSink:
         )
         try:
             with urlopen(request, timeout=self.timeout_seconds) as response:
-                if response.status != 201:
+                if response.status not in {200, 201}:
                     raise RuntimeError(f"BARI PI API returned unexpected status {response.status}")
         except HTTPError as exc:
             if exc.code == 409:
