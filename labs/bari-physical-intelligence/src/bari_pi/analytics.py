@@ -6,6 +6,7 @@ make control decisions, issue commands, or certify asset condition.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import math
 from statistics import median
 from typing import Iterable
 
@@ -61,6 +62,8 @@ def detect_observation_anomalies(
             quality = float(row.quality)
             value = float(row.value)
         except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        if not math.isfinite(value) or not math.isfinite(quality):
             continue
         if observed_at > now_utc or quality < min_quality:
             continue
@@ -169,5 +172,87 @@ def detect_observation_anomalies(
         "interpretation": (
             "Statistical review signals only. Results depend on data quality and the selected "
             "baseline; they are not alarms, diagnoses, maintenance instructions or safety decisions."
+        ),
+    }
+
+
+def aggregate_observation_timeseries(
+    observations: Iterable[object],
+    *,
+    start: datetime,
+    end: datetime,
+    bucket_minutes: int = 60,
+    min_quality: float = 0.5,
+    limit: int = 5000,
+    truncated: bool = False,
+) -> dict:
+    """Aggregate persisted observations into bounded UTC time buckets."""
+    start_utc = _as_utc(start)
+    end_utc = _as_utc(end)
+    if end_utc <= start_utc:
+        raise ValueError("end must be after start")
+
+    bucket_seconds = bucket_minutes * 60
+    buckets: dict[tuple[str, str, str, str, int], dict] = {}
+    series_keys: set[tuple[str, str, str, str]] = set()
+    observations_considered = 0
+
+    for row in observations:
+        try:
+            observed_at = _as_utc(row.observed_at)
+            quality = float(row.quality)
+            value = float(row.value)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            continue
+        if not math.isfinite(value) or not math.isfinite(quality) or quality < min_quality:
+            continue
+        if not start_utc <= observed_at < end_utc:
+            continue
+        identity = (row.domain, row.source_id, row.metric, row.unit)
+        if not all(isinstance(part, str) and part for part in identity):
+            continue
+        bucket_epoch = int(observed_at.timestamp()) // bucket_seconds * bucket_seconds
+        key = (*identity, bucket_epoch)
+        group = buckets.setdefault(key, {"values": [], "latest": (observed_at, value)})
+        group["values"].append(value)
+        if observed_at >= group["latest"][0]:
+            group["latest"] = (observed_at, value)
+        series_keys.add(identity)
+        observations_considered += 1
+
+    points = []
+    for (domain, source_id, metric, unit, bucket_epoch), aggregate in buckets.items():
+        values = aggregate["values"]
+        points.append({
+            "domain": domain,
+            "source_id": source_id,
+            "metric": metric,
+            "unit": unit,
+            "bucket_start": datetime.fromtimestamp(bucket_epoch, tz=timezone.utc),
+            "sample_count": len(values),
+            "minimum": min(values),
+            "maximum": max(values),
+            "mean": sum(values) / len(values),
+            "latest_value": aggregate["latest"][1],
+        })
+    points.sort(key=lambda item: (
+        item["domain"], item["source_id"], item["metric"], item["unit"], item["bucket_start"]
+    ))
+    was_truncated = bool(truncated or len(points) > limit)
+    return {
+        "generated_at": datetime.now(timezone.utc),
+        "start": start_utc,
+        "end": end_utc,
+        "bucket_minutes": bucket_minutes,
+        "minimum_quality": min_quality,
+        "observations_considered": observations_considered,
+        "series_count": len(series_keys),
+        "point_count": len(points),
+        "returned_count": min(len(points), limit),
+        "truncated": was_truncated,
+        "points": points[:limit],
+        "interpretation": (
+            "Descriptive aggregates of persisted observations. Buckets are UTC and start-inclusive, "
+            "end-exclusive. They are not forecasts, calibrated alarms or safety signals."
         ),
     }
