@@ -43,15 +43,34 @@ export BARI_PI_API_BASE_URL="http://127.0.0.1:8000"
 
 The mission API requires authentication. It accepts only the `map` frame, bounded map coordinates, a short expiry and `simulation_only=true`.
 
-## 3. Start Gazebo, Nav2 and the BARI mission worker
+## 3. Establish an isolated simulation domain and preflight
+
+Choose a dedicated DDS domain ID for the simulation host. The ID must be isolated at the network/DDS discovery level; selecting a different integer alone does not guarantee that physical devices are unreachable. Do not bridge DDS discovery, multicast or routing between this test network and physical robot or production ROS networks.
+
+```bash
+export ROS_DOMAIN_ID=42
+export BARI_PI_SIMULATION_ONLY=1
+export BARI_PI_API_KEY="your-local-simulation-api-key"
+export BARI_PI_API_BASE_URL="http://127.0.0.1:8000"
+
+bash scripts/preflight_bari_pi_nav2_simulation.sh
+```
+
+The preflight verifies the API, required ROS packages and that no `NavigateToPose` action server is already visible before launching the simulation. It is a fail-closed discovery check, not proof of physical network isolation or a safety-rated interlock. Investigate and isolate any visible action server before proceeding.
+
+## 4. Start Gazebo, Nav2 and the BARI mission worker
+
+Only after the isolation and preflight checks pass:
 
 ```bash
 bash scripts/launch_bari_nav2_simulation.sh
 ```
 
+The launcher refuses to run unless `BARI_PI_SIMULATION_ONLY=1` and a dedicated numeric `ROS_DOMAIN_ID` are already set. The ROS launch description no longer sets the simulation flag implicitly; direct launches also inherit the explicit environment requirement.
+
 The launch includes Nav2's `tb3_simulation_launch.py` and starts the BARI worker with simulated time. By default, the Gazebo and RViz interfaces are enabled. Wait for Gazebo, AMCL and Nav2 to finish starting. In RViz, set the approximate initial pose with **2D Pose Estimate**; activate Navigation through the Nav2 lifecycle startup control if it has not autostarted. Nav2's own quickstart documents this initial-pose and lifecycle readiness step.
 
-## 4. Run repeatable scenarios
+## 5. Run repeatable scenarios
 
 In a second terminal with the ROS workspace sourced and the same API key:
 
@@ -67,7 +86,7 @@ The `smoke` scenario set submits three sequential map-frame goals:
 
 The runner waits for the mission record to reach `succeeded`. An aborted, canceled or timed-out goal fails the scenario run. Each mission remains in the BARI API with worker identity, status and result message.
 
-## 5. API contract
+## 6. API contract
 
 Create a simulation mission:
 
@@ -135,7 +154,7 @@ not a navigation-quality guarantee or a safety threshold.
 
 The field mapping follows the [Nav2 Lyrical `NavigateToPose` action contract](https://api.nav2.org/actions/lyrical/navigatetopose.html).
 
-## 7. Fleet analytics and historical replay
+## 8. Fleet analytics and historical replay
 
 Read a bounded fleet summary across simulation missions:
 
@@ -169,7 +188,7 @@ status or invoke the mission worker. It is an inspection/export interface,
 not a time-stepped simulator.
 
 
-## 8. Tests
+## 9. Tests
 
 The main BARI Physical Intelligence CI compiles the ROS package source and runs ROS-independent mission protocol/API-client tests. It does not install ROS, run colcon or launch Gazebo. On a Lyrical host, run:
 
@@ -184,10 +203,11 @@ The checked-in CI does not claim to have launched Gazebo. Runtime navigation mus
 
 ## Operational and safety boundaries
 
-- The worker has a hard environment gate: `BARI_PI_SIMULATION_ONLY=1`.
+- The worker requires an explicit environment gate: `BARI_PI_SIMULATION_ONLY=1`; the launcher and scenario runner do not silently set it.
 - The worker requires `use_sim_time=true`; the included launch sets it.
 - Only bounded `map`-frame goals are accepted; this is a sample simulation map, not a customer/site coordinate interface.
 - The API queue has a short expiry and conditional single-worker claim.
 - The worker uses Nav2's `NavigateToPose` action. It does not publish `cmd_vel` directly.
+- The launcher, worker and scenario runner also require an explicit `ROS_DOMAIN_ID` in the supported range. This is namespace segmentation only; the operator must isolate DDS/network discovery and prove no physical/production action server is reachable.
 - Keep this worker disconnected from physical robots, drones and production ROS domains. Do not bridge production DDS discovery into this simulation network.
 - No certified safety, localization accuracy, navigation performance or physical-device integration is claimed.
