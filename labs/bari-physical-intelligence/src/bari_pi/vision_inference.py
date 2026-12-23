@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from hashlib import sha256
 import math
+import numbers
 from pathlib import Path
 import uuid
 from typing import Any, Callable
@@ -141,11 +142,14 @@ class YOLODetectorProvider:
             raise ValueError("model result is missing original image dimensions") from exc
         if (
             isinstance(image_width, bool) or isinstance(image_height, bool)
-            or not isinstance(image_width, int) or not isinstance(image_height, int)
-            or not 1 <= image_width <= 20_000 or not 1 <= image_height <= 20_000
+            or not isinstance(image_width, numbers.Integral)
+            or not isinstance(image_height, numbers.Integral)
+            or not 1 <= int(image_width) <= 20_000 or not 1 <= int(image_height) <= 20_000
         ):
             raise ValueError("model returned unsupported image dimensions")
 
+        image_width = int(image_width)
+        image_height = int(image_height)
         boxes = getattr(result, "boxes", None)
         detections: list[Detection] = []
         if boxes is not None:
@@ -163,7 +167,10 @@ class YOLODetectorProvider:
                 try:
                     x_min, y_min, x_max, y_max = (float(value) for value in xyxy)
                     score = float(confidence)
-                    class_number = int(class_value)
+                    class_numeric = float(class_value)
+                    if not math.isfinite(class_numeric) or not class_numeric.is_integer():
+                        raise ValueError("model returned a non-integer class ID")
+                    class_number = int(class_numeric)
                 except (TypeError, ValueError, OverflowError) as exc:
                     raise ValueError("model returned non-numeric detection output") from exc
                 if not math.isfinite(score) or not all(
