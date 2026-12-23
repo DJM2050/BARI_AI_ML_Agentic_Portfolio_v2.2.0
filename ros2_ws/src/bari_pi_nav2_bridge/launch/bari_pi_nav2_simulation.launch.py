@@ -1,5 +1,5 @@
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, SetEnvironmentVariable
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -40,7 +40,6 @@ def generate_launch_description():
         DeclareLaunchArgument("headless", default_value="False"),
         DeclareLaunchArgument("api_base_url", default_value="http://127.0.0.1:8000"),
         DeclareLaunchArgument("robot_id", default_value="bari-tb3-sim-01"),
-        SetEnvironmentVariable("BARI_PI_SIMULATION_ONLY", "1"),
         nav2_simulation,
         mission_worker,
     ])
