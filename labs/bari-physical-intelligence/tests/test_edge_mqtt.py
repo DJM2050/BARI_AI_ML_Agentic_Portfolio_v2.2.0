@@ -101,14 +101,14 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
             "metric": "cabinet_temperature",
             "value": value,
             "unit": "celsius",
-            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "observed_at": "2026-12-23T12:00:00+00:00",
             "quality": 0.99,
         }).encode()
 
-    def message(self, payload=None, *, qos=1, mid=17):
+    def message(self, payload=None, *, value=41.5, qos=1, mid=17):
         return SimpleNamespace(
             topic="bari/v1/observations/telecom/site-01",
-            payload=payload if payload is not None else self.payload(),
+            payload=payload if payload is not None else self.payload(value=value),
             qos=qos,
             mid=mid,
         )
