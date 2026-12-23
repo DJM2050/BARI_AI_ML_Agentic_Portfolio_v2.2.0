@@ -71,6 +71,9 @@ class BARIAPIClient:
             query["robot_id"] = robot_id
         return self._request("GET", "/v1/ros2/simulated-missions?" + urlencode(query))
 
+    def get_mission(self, mission_id: str):
+        return self._request("GET", f"/v1/ros2/simulated-missions/{mission_id}")
+
     def claim_mission(self, mission_id: str, worker_id: str):
         return self._request(
             "POST",
