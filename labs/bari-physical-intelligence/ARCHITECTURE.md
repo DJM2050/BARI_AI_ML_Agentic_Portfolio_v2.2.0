@@ -14,6 +14,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 
 1. **API ingress:** FastAPI endpoints with explicitly configured shared API-key authentication.
 2. **MQTT event bridge:** broker-independent topic/payload validation and HTTPS forwarding into the observation API.
+2a. **Edge durability:** optional local SQLite outbox stores validated events before forwarding, retries at least once and retains dead-letter metadata; single writes are idempotent and API batch ingestion is atomic.
 3. **Perception contract:** structured detector outputs are validated and mapped into domain-specific inspection findings; image loading and model inference remain external provider responsibilities.
 4. **Contracts:** typed domain observations, action classes, robot mission requests, detector results and bounded input validation.
 5. **Persistence:** observations, decision audits, simulated executions, robot mission records, inspection findings and ordered Nav2 mission telemetry.
