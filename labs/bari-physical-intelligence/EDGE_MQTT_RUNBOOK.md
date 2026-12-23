@@ -12,6 +12,37 @@ Official implementation references: [Eclipse Paho Python client documentation](h
 python -m pip install -e ".[api,edge-mqtt]"
 ```
 
+## Hardened systemd installation
+
+The repository includes a hardened reference unit at `deploy/systemd/bari-pi-edge-mqtt.service` and a secret-free environment template at `deploy/systemd/bari-pi-edge-mqtt.env.example`.
+
+Install the package into a dedicated virtual environment, then prepare the service account and protected directories:
+
+```bash
+sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin bari-pi-edge
+sudo install -d -o root -g root -m 0750 /etc/bari-pi
+sudo install -d -o root -g root -m 0750 /etc/bari-pi/certs
+sudo install -d -o bari-pi-edge -g bari-pi-edge -m 0700 /var/lib/bari-pi-edge
+sudo install -m 0640 -o root -g bari-pi-edge \
+  deploy/systemd/bari-pi-edge-mqtt.env.example \
+  /etc/bari-pi/bari-pi-edge-mqtt.env
+```
+
+Replace all example values using the approved secret process. Protect the CA/client certificate and key files, and ensure the service account can read only the necessary trust material and can write only its state directory.
+
+Install the unit and start it only after the broker endpoint, ACLs, CA, API key and egress policy have been approved:
+
+```bash
+sudo install -m 0644 deploy/systemd/bari-pi-edge-mqtt.service \
+  /etc/systemd/system/bari-pi-edge-mqtt.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now bari-pi-edge-mqtt.service
+sudo systemctl status bari-pi-edge-mqtt.service
+sudo journalctl -u bari-pi-edge-mqtt.service -f
+```
+
+Validate the systemd sandbox against the target distribution before production deployment. The unit is a hardened starting point, not a substitute for host hardening, egress allowlists, broker ACLs, secrets management, monitoring or disaster-recovery procedures.
+
 ## Configure
 
 Set the following values in a protected service environment or secret manager. Do not commit `.env` files containing credentials.
