@@ -753,7 +753,7 @@ def _record_asset_change(
     event_type: str,
     changes: dict[str, Any],
 ) -> None:
-    _validate_asset_json_object(changes, 32768, "asset change event")
+    _validate_asset_json_object(changes, 65536, "asset change event")
     session.add(AssetChangeRow(
         event_id=str(uuid.uuid4()),
         asset_id=asset.asset_id,
@@ -999,6 +999,8 @@ def create_app(
                 "asset_type": asset.asset_type,
                 "parent_asset_id": asset.parent_asset_id,
                 "status": asset.status,
+                "location": payload.location,
+                "metadata": payload.metadata,
             }},
         )
         try:
@@ -1230,6 +1232,7 @@ def create_app(
             {
                 "status": {"before": "active", "after": "retired"},
                 "retirement_reason": payload.reason,
+                "retired_at": retired_at,
             },
         )
         session.commit()
