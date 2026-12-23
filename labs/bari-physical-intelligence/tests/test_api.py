@@ -784,6 +784,19 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(robot_a["succeeded_missions"], 1)
         self.assertAlmostEqual(robot_a["mean_abs_position_tracking_error_m"], 0.2)
 
+        date_filtered = self.client.get(
+            "/v1/ros2/fleet/summary"
+            f"?created_after={(datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()}"
+            f"&created_before={(datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()}",
+            headers=self.headers,
+        )
+        self.assertEqual(date_filtered.status_code, 200, date_filtered.text)
+        self.assertEqual(date_filtered.json()["total_missions"], 3)
+        capped = self.client.get(
+            "/v1/ros2/fleet/summary?limit=501", headers=self.headers
+        )
+        self.assertEqual(capped.status_code, 422)
+
         filtered = self.client.get(
             "/v1/ros2/fleet/summary?robot_id=bari-tb3-sim-01&status=succeeded",
             headers=self.headers,
