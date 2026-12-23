@@ -12,6 +12,7 @@ import math
 import os
 import uuid
 
+from fastapi.responses import PlainTextResponse
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from sqlalchemy import func, select, text, update
@@ -1694,6 +1695,71 @@ def create_app(
     ):
         statement = select(ExecutionRow).order_by(ExecutionRow.created_at.desc()).limit(limit)
         return list(session.scalars(statement))
+
+    @app.get(
+        "/metrics",
+        response_class=PlainTextResponse,
+        dependencies=[Depends(require_api_key)],
+    )
+    def prometheus_metrics(session: Session = Depends(session_dependency)):
+        """Expose bounded, read-only simulation aggregates for Prometheus scraping."""
+        mission_count = session.scalar(
+            select(func.count(Ros2MissionRow.mission_id)).where(Ros2MissionRow.simulation_only.is_(True))
+        ) or 0
+        status_rows = session.execute(
+            select(Ros2MissionRow.status, func.count(Ros2MissionRow.mission_id))
+            .where(Ros2MissionRow.simulation_only.is_(True))
+            .group_by(Ros2MissionRow.status)
+        ).all()
+        telemetry_stats = session.execute(
+            select(
+                func.count(Nav2MissionTelemetryRow.telemetry_id),
+                func.max(Nav2MissionTelemetryRow.number_of_recoveries),
+                func.avg(func.abs(Nav2MissionTelemetryRow.position_tracking_error_m)),
+                func.max(func.abs(Nav2MissionTelemetryRow.position_tracking_error_m)),
+                func.avg(func.abs(Nav2MissionTelemetryRow.heading_tracking_error_rad)),
+                func.max(func.abs(Nav2MissionTelemetryRow.heading_tracking_error_rad)),
+            )
+            .join(Ros2MissionRow, Ros2MissionRow.mission_id == Nav2MissionTelemetryRow.mission_id)
+            .where(Ros2MissionRow.simulation_only.is_(True))
+        ).one()
+        sample_count, max_recoveries, mean_position, max_position, mean_heading, max_heading = telemetry_stats
+        lines = [
+            "# HELP bari_pi_simulated_missions_total Persisted simulation-only ROS 2 missions.",
+            "# TYPE bari_pi_simulated_missions_total gauge",
+            f"bari_pi_simulated_missions_total {mission_count}",
+            "# HELP bari_pi_simulated_missions_by_status Persisted simulation-only missions by bounded status.",
+            "# TYPE bari_pi_simulated_missions_by_status gauge",
+        ]
+        known_statuses = ("queued", "claimed", "running", "succeeded", "failed", "canceled", "expired")
+        status_counts = {str(key): int(value) for key, value in status_rows}
+        for status_name in known_statuses:
+            lines.append(f'bari_pi_simulated_missions_by_status{{status="{status_name}"}} {status_counts.pop(status_name, 0)}')
+        other_count = sum(status_counts.values())
+        lines.append(f'bari_pi_simulated_missions_by_status{{status="other"}} {other_count}")
+        lines.extend([
+            "# HELP bari_pi_nav2_telemetry_samples_total Persisted Nav2 telemetry samples for simulation missions.",
+            "# TYPE bari_pi_nav2_telemetry_samples_total gauge",
+            f"bari_pi_nav2_telemetry_samples_total {sample_count or 0}",
+            "# HELP bari_pi_nav2_max_recoveries Maximum observed Nav2 recovery count across simulation telemetry.",
+            "# TYPE bari_pi_nav2_max_recoveries gauge",
+            f"bari_pi_nav2_max_recoveries {max_recoveries or 0}",
+        ])
+        optional_metrics = (
+            ("bari_pi_nav2_position_tracking_error_mean_abs_meters", mean_position,
+             "Mean absolute Nav2 position tracking error in meters."),
+            ("bari_pi_nav2_position_tracking_error_max_abs_meters", max_position,
+             "Maximum absolute Nav2 position tracking error in meters."),
+            ("bari_pi_nav2_heading_tracking_error_mean_abs_radians", mean_heading,
+             "Mean absolute Nav2 heading tracking error in radians."),
+            ("bari_pi_nav2_heading_tracking_error_max_abs_radians", max_heading,
+             "Maximum absolute Nav2 heading tracking error in radians."),
+        )
+        for metric_name, metric_value, help_text in optional_metrics:
+            lines.extend([f"# HELP {metric_name} {help_text}", f"# TYPE {metric_name} gauge"])
+            if metric_value is not None:
+                lines.append(f"{metric_name} {float(metric_value):.12g}")
+        return PlainTextResponse("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4; charset=utf-8")
 
     return app
 
