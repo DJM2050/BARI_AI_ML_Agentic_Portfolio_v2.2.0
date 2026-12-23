@@ -925,5 +925,20 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
 
 
+    def test_prometheus_metrics_are_authenticated_bounded_and_read_only(self):
+        unauthorized = self.client.get("/metrics")
+        self.assertEqual(unauthorized.status_code, 401)
+
+        response = self.client.get("/metrics", headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("text/plain", response.headers["content-type"])
+        self.assertIn("bari_pi_simulated_missions_total 0", response.text)
+        self.assertIn('bari_pi_simulated_missions_by_status{status="queued"} 0', response.text)
+        self.assertIn("bari_pi_nav2_telemetry_samples_total 0", response.text)
+        self.assertNotIn("robot_id", response.text)
+        self.assertNotIn("worker_id", response.text)
+        self.assertNotIn("NaN", response.text)
+
+
 if __name__ == "__main__":
     unittest.main()
