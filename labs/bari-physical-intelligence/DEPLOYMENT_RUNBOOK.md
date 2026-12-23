@@ -47,6 +47,12 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 - The container entrypoint applies Alembic migrations before starting the API. Review new migration scripts and back up the database before every upgrade.
 - Preserve audit exports in a separately controlled system before relying on them for regulated or contractual evidence.
 
+## Live MQTT subscriber service
+
+Install the optional runtime dependency using `python -m pip install -e ".[api,edge-mqtt]"` and follow [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md). Configure a TLS broker endpoint, CA file, stable client ID, topic ACL, API key and protected outbox path through a secret manager or service environment. Add the client certificate and key only when mTLS is required by the broker.
+
+Run `bari-pi-edge-mqtt` under a dedicated non-root service account and a supervisor such as systemd or the approved container orchestrator. The service uses manual acknowledgement for QoS 1/2, persists each accepted event in SQLite, and flushes from a separate thread. Do not use an unencrypted broker or public test broker for customer/site telemetry. CI uses a mock Paho client; live broker acceptance is a separate site prerequisite.
+
 ## Edge gateway outbox
 
 The optional edge outbox is a separate local SQLite component; it is not part of the API/PostgreSQL Compose service. Install the package on the edge host, create a protected persistent directory for the SQLite database, and run the callback and flusher from a supervised gateway process. Follow [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) and [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md).
