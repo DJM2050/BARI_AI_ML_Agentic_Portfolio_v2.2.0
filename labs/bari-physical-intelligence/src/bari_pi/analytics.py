@@ -48,6 +48,15 @@ def detect_observation_anomalies(
     excluded. A zero-dispersion baseline yields a review finding without
     inventing a normalized score.
     """
+    if not 1 <= window_hours <= 168 or not 24 <= baseline_hours <= 2160:
+        raise ValueError("window and baseline hours are outside supported bounds")
+    if not 3 <= min_samples <= 100 or not 1 <= limit <= 500:
+        raise ValueError("sample count and result limit are outside supported bounds")
+    if not math.isfinite(threshold) or not 2.0 <= threshold <= 10.0:
+        raise ValueError("threshold must be finite and between 2 and 10")
+    if not math.isfinite(min_quality) or not 0.0 <= min_quality <= 1.0:
+        raise ValueError("minimum quality must be between 0 and 1")
+
     now_utc = _as_utc(now)
     current_start = now_utc - timedelta(hours=window_hours)
     baseline_start = current_start - timedelta(hours=baseline_hours)
@@ -187,6 +196,12 @@ def aggregate_observation_timeseries(
     truncated: bool = False,
 ) -> dict:
     """Aggregate persisted observations into bounded UTC time buckets."""
+    if not 1 <= bucket_minutes <= 1440:
+        raise ValueError("bucket_minutes must be between 1 and 1440")
+    if not math.isfinite(min_quality) or not 0.0 <= min_quality <= 1.0:
+        raise ValueError("minimum quality must be between 0 and 1")
+    if not 1 <= limit <= 5000:
+        raise ValueError("time-series limit must be between 1 and 5000")
     start_utc = _as_utc(start)
     end_utc = _as_utc(end)
     if end_utc <= start_utc:
