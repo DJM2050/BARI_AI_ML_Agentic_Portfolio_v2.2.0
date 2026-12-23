@@ -20,7 +20,8 @@ The current BARI PI service has no physical actuator or vendor-control interface
 - The current API approval envelope contains caller-supplied approver data. It does not authenticate the named person or verify signed approval evidence, so it must not authorize any physical action.
 - The MQTT adapter validates topic and payload consistency but does not authenticate the publisher. Live telemetry requires broker authentication, TLS/mTLS, device identity, topic ACLs and network segmentation.
 - The vision evaluator consumes detector metadata; it does not execute inference. Model confidence may be uncalibrated, and sample severity thresholds are not approved operating limits.
-- The grid-world robot planner uses four-direction movement and synthetic per-cell battery drain. It does not model kinematics, localization uncertainty, dynamics, collision envelopes, sensor latency, braking distance or physical battery behavior.\n- The ROS 2 worker requires `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true`, but these are configuration guards, not hardware safety interlocks. Because it uses the standard Nav2 action, it could address any compatible action server discoverable in its ROS domain. Keep that domain and network isolated from physical robots and production navigation systems.
+- The grid-world robot planner uses four-direction movement and synthetic per-cell battery drain. It does not model kinematics, localization uncertainty, dynamics, collision envelopes, sensor latency, braking distance or physical battery behavior.
+- The ROS 2 worker requires `BARI_PI_SIMULATION_ONLY=1` and `use_sim_time=true`, but these are configuration guards, not hardware safety interlocks. Because it uses the standard Nav2 action, it could address any compatible action server discoverable in its ROS domain. Keep that domain and network isolated from physical robots and production navigation systems.
 - The digital-twin projector uses illustrative sample thresholds rather than calibrated site alarms.
 
 ## Hazard controls required before physical pilots
@@ -34,6 +35,8 @@ The current BARI PI service has no physical actuator or vendor-control interface
 | Network loss | Local safe state, watchdogs and deterministic fallback |
 | Model error | Non-AI safety envelope, domain validation, monitoring and rollback |
 | Unauthorized command | Mutual authentication, least privilege, replay protection and signed commands |
+
+The Nav2 worker submits goals to a standard `NavigateToPose` action server. The simulation-only environment and ROS simulated-time checks do not cryptographically or physically prove the endpoint is Gazebo. ROS domain isolation and absence of physical/production action servers are mandatory deployment conditions.
 
 ## Release gate
 
