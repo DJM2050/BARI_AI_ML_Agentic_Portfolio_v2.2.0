@@ -19,7 +19,7 @@ api = [
   "alembic>=1.13,<2",
 ]
 postgres = ["psycopg[binary]>=3.2,<4"]
-vision = ["ultralytics>=8.3,<10"]
+vision-ultralytics-experimental = ["ultralytics>=8.3,<10"]
 dev = [
   "httpx>=0.27,<1",
   "pytest>=8,<9",
