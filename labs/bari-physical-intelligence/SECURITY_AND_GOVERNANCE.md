@@ -6,6 +6,8 @@
 - Observation and detector payloads have bounded schemas, identifier lengths, numeric ranges and timezone-aware timestamps.
 - Duplicate observation identifiers are rejected by the database.
 - MQTT envelopes enforce topic/domain/source consistency, schema version, payload size and process-local duplicate suppression.
+- Observation ingestion is idempotent only when the event ID and normalized content match; changed-content reuse returns HTTP 409. Batch ingestion rejects the entire batch on a conflict.
+- The optional local SQLite outbox stores event payloads at rest. Operators must restrict file permissions, protect the directory and WAL/SHM files, apply host disk encryption where required, define retention/disk quotas and supervise retries/dead letters.
 - The MQTT HTTP sink requires HTTPS except for loopback development and sends the API key in a header.
 - Consequential simulated actions fail closed unless the supplied approval envelope matches the exact action and target and has not expired.
 - Decision, simulated execution, robot mission and inspection records are persisted for review.
