@@ -60,8 +60,8 @@ Cybersecurity is a distinct BARI domain covering security architecture, Zero Tru
 
 BARI's simulation-first Physical AI initiative connects robotics, telecom infrastructure and data-center/industrial operations through shared perception, event intelligence, digital twins, governed orchestration and safety controls.
 
-- [BARI Physical Intelligence platform lab](labs/bari-physical-intelligence/) — FastAPI service, SQLAlchemy persistence, Alembic migrations, cross-domain synthetic simulation, persisted scenario runner, battery-aware robot navigation planning, MQTT event validation and forwarding, domain-aware vision finding evaluation, rules-based twin telemetry projection, exact-scope approval checks, audit records, hardened Compose template, security baseline, safety case and CI.
-- The current service is a reference implementation: SQLite local mode with optional PostgreSQL, shared API-key authentication and simulation-only execution. No physical hardware, ROS 2/Gazebo/Isaac deployment or production OT integration is claimed.
+- [BARI Physical Intelligence platform lab](labs/bari-physical-intelligence/) — FastAPI, SQLAlchemy/Alembic, cross-domain digital-twin scenarios, A* robot planning, vision finding evaluation, MQTT validation/forwarding, and a ROS 2 Lyrical/Nav2 mission queue with a Gazebo Jetty TurtleBot simulation launch profile.
+- The ROS worker dispatches bounded `NavigateToPose` goals through an isolated simulation profile and records mission results. Protocol/API tests are automated; full Gazebo runtime execution remains a local acceptance step. No physical-device integration or production OT readiness is claimed.
 
 ## Portfolio tracks
 
