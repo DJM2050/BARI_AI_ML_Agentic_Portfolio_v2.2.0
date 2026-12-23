@@ -4,7 +4,7 @@
 
 - API-key authentication is required for every `/v1` endpoint; no built-in credential is provided.
 - Observation and detector payloads have bounded schemas, identifier lengths, numeric ranges and timezone-aware timestamps.
-- Duplicate observation identifiers are rejected by the database.
+- Exact-content observation retries are idempotently acknowledged; reusing an event ID with changed content is rejected by the database/API.
 - MQTT envelopes enforce topic/domain/source consistency, schema version, payload size and process-local duplicate suppression.
 - Observation ingestion is idempotent only when the event ID and normalized content match; changed-content reuse returns HTTP 409. Batch ingestion rejects the entire batch on a conflict.
 - The optional local SQLite outbox stores event payloads at rest, enforces a configurable row cap and exposes aggregate queue metrics without event IDs. Operators must restrict file permissions, protect the directory and WAL/SHM files, apply host disk encryption where required, define retention/byte-level disk limits and supervise retries/dead letters. Dead-letter deletion requires explicit operator review and external evidence retention.
@@ -40,6 +40,7 @@ These controls protect a reference implementation; they are not a complete enter
 - Current database audit rows are application-level records, not cryptographically immutable or tamper-proof. Retention, access separation and independent audit export are not implemented.
 - A production approval path requires a trusted BARI ApprovalVerifier integrated with identity, authenticated human approval, signed and replay-protected evidence, policy versioning and independent audit.
 - The vision API records model ID/version supplied by the caller; it does not verify model signatures or attest the inference runtime.
+- The preferred optional ONNX Runtime provider accepts local `.onnx` files and local images only, supports a full expected SHA-256 pin, and has no automatic model download. The runtime is MIT-licensed by its upstream repository, but every model, training framework, dataset and label asset requires independent license/provenance review. A digest pin does not prove publisher authenticity or model quality.
 - The optional YOLO adapter loads only a local `.pt` or `.onnx` path and does not download weights. Local `.pt` checkpoints must be treated as trusted executable artifacts. The adapter hashes weight bytes for identification but does not verify signatures, provenance, training quality or runtime attestation.
 - The optional Ultralytics integration is not commercially cleared by this repository. The vendor identifies AGPL-3.0 whole-project compliance or an applicable Enterprise License as the routes for private/commercial use, and current Enterprise terms distinguish development from production activation. Do not use it in proprietary BARI work until legal review and any required written license/production scope are confirmed.
 - Confidence thresholds and digital-twin limits require representative validation, calibration and approval by domain owners.
