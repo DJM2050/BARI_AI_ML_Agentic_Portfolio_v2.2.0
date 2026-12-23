@@ -469,6 +469,18 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         )
         self.assertEqual(invalid.status_code, 422)
 
+    def test_ros2_mission_status_can_be_retrieved_by_id(self):
+        created = self._create_ros2_mission()
+        self.assertEqual(created.status_code, 201)
+        mission_id = created.json()["mission_id"]
+        retrieved = self.client.get(
+            f"/v1/ros2/simulated-missions/{mission_id}",
+            headers=self.headers,
+        )
+        self.assertEqual(retrieved.status_code, 200)
+        self.assertEqual(retrieved.json()["mission_id"], mission_id)
+        self.assertEqual(retrieved.json()["status"], "queued")
+
     def test_ros2_mission_duplicate_id_conflicts(self):
         mission_id = str(uuid.uuid4())
         first = self._create_ros2_mission(mission_id=mission_id)
