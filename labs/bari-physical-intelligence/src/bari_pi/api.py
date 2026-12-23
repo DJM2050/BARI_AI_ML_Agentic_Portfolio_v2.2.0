@@ -1,0 +1,334 @@
+"""BARI PI HTTP API.
+
+The API persists observations and decisions, but only exposes an in-memory
+simulation executor. No route can address physical hardware.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hmac
+import math
+import os
+import uuid
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .core import ActionClass, Approval, Domain, PolicyEngine
+from .db import AuditRow, ExecutionRow, ObservationRow, build_database
+
+
+class ObservationIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    event_id: str = Field(min_length=1, max_length=128)
+    domain: Domain
+    source_id: str = Field(min_length=1, max_length=128)
+    metric: str = Field(min_length=1, max_length=128)
+    value: float
+    unit: str = Field(min_length=1, max_length=32)
+    observed_at: datetime
+    quality: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @field_validator("observed_at")
+    @classmethod
+    def timestamp_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone offset")
+        return value
+
+    @field_validator("value")
+    @classmethod
+    def value_must_be_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("value must be finite")
+        return value
+
+
+class ObservationOut(ObservationIn):
+    received_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ApprovalIn(BaseModel):
+    approval_id: str = Field(min_length=1, max_length=128)
+    action: str = Field(min_length=1, max_length=128)
+    target_id: str = Field(min_length=1, max_length=128)
+    approved_by: str = Field(min_length=1, max_length=128)
+    expires_at: datetime
+
+    @field_validator("expires_at")
+    @classmethod
+    def expiry_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must include a timezone offset")
+        return value
+
+
+class ActionIn(BaseModel):
+    action: str = Field(min_length=1, max_length=128)
+    target_id: str = Field(min_length=1, max_length=128)
+    action_class: ActionClass
+    approval: ApprovalIn | None = None
+
+
+class DecisionOut(BaseModel):
+    allowed: bool
+    reason: str
+    action: str
+    target_id: str
+    audit_digest: str
+    audit_id: str
+
+
+class AuditOut(BaseModel):
+    audit_id: str
+    action: str
+    target_id: str
+    action_class: str
+    allowed: bool
+    reason: str
+    audit_digest: str
+    created_at: datetime
+
+
+class ExecutionOut(BaseModel):
+    execution_id: str
+    action: str
+    target_id: str
+    execution: str
+    audit_id: str
+    created_at: datetime
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def create_app(
+    database_url: str | None = None,
+    api_key: str | None = None,
+) -> FastAPI:
+    """Create an API instance; configuration defaults to environment variables."""
+    db_url = database_url or os.getenv("BARI_PI_DATABASE_URL", "sqlite:///./bari-pi.db")
+    configured_key = api_key if api_key is not None else os.getenv("BARI_PI_API_KEY")
+    engine, session_factory = build_database(db_url)
+
+    app = FastAPI(
+        title="BARI Physical Intelligence API",
+        version="0.2.0",
+        description="Governed observation, decision and simulation API. No physical actuation.",
+    )
+    app.state.engine = engine
+    app.state.session_factory = session_factory
+    app.state.api_key = configured_key
+
+    @app.on_event("startup")
+    def startup() -> None:
+        from .db import Base
+        Base.metadata.create_all(bind=app.state.engine)
+
+    @app.on_event("shutdown")
+    def shutdown() -> None:
+        app.state.engine.dispose()
+
+    def session_dependency(request: Request):
+        session = request.app.state.session_factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    def require_api_key(
+        request: Request,
+        x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    ) -> None:
+        expected = request.app.state.api_key
+        if not expected:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="API authentication is not configured; set BARI_PI_API_KEY",
+            )
+        if not x_api_key or not hmac.compare_digest(x_api_key, expected):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API key")
+
+    def persist_decision(
+        session: Session,
+        action: str,
+        target_id: str,
+        action_class: ActionClass,
+        approval: ApprovalIn | None,
+    ):
+        approval_value = None
+        if approval is not None:
+            approval_value = Approval(
+                approval_id=approval.approval_id,
+                action=approval.action,
+                target_id=approval.target_id,
+                approved_by=approval.approved_by,
+                expires_at=approval.expires_at,
+            )
+        decision = PolicyEngine().decide(
+            action=action,
+            target_id=target_id,
+            action_class=action_class,
+            approval=approval_value,
+        )
+        audit_id = str(uuid.uuid4())
+        session.add(AuditRow(
+            audit_id=audit_id,
+            action=action,
+            target_id=target_id,
+            action_class=action_class.value,
+            allowed=decision.allowed,
+            reason=decision.reason,
+            audit_digest=decision.audit_digest,
+            created_at=_utc_now().isoformat(),
+        ))
+        session.commit()
+        return decision, audit_id
+
+    @app.get("/health")
+    def health(session: Session = Depends(session_dependency)):
+        try:
+            session.execute(text("SELECT 1"))
+            return {"status": "ok", "service": "bari-physical-intelligence-api"}
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Database unavailable") from exc
+
+    @app.post(
+        "/v1/observations",
+        response_model=ObservationOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def ingest_observation(payload: ObservationIn, session: Session = Depends(session_dependency)):
+        row = ObservationRow(
+            event_id=payload.event_id,
+            domain=payload.domain.value,
+            source_id=payload.source_id,
+            metric=payload.metric,
+            value=payload.value,
+            unit=payload.unit,
+            observed_at=payload.observed_at.isoformat(),
+            quality=payload.quality,
+            received_at=_utc_now().isoformat(),
+        )
+        session.add(row)
+        try:
+            session.commit()
+            session.refresh(row)
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="event_id already exists") from exc
+        return row
+
+    @app.get(
+        "/v1/observations",
+        response_model=list[ObservationOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_observations(
+        domain: Domain | None = None,
+        source_id: str | None = Query(default=None, min_length=1, max_length=128),
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        statement = select(ObservationRow).order_by(ObservationRow.received_at.desc()).limit(limit)
+        if domain is not None:
+            statement = statement.where(ObservationRow.domain == domain.value)
+        if source_id is not None:
+            statement = statement.where(ObservationRow.source_id == source_id)
+        return list(session.scalars(statement))
+
+    @app.post(
+        "/v1/actions/evaluate",
+        response_model=DecisionOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def evaluate_action(payload: ActionIn, session: Session = Depends(session_dependency)):
+        decision, audit_id = persist_decision(
+            session, payload.action, payload.target_id, payload.action_class, payload.approval
+        )
+        return DecisionOut(
+            allowed=decision.allowed,
+            reason=decision.reason,
+            action=decision.action,
+            target_id=decision.target_id,
+            audit_digest=decision.audit_digest,
+            audit_id=audit_id,
+        )
+
+    @app.post(
+        "/v1/simulations/actions",
+        response_model=ExecutionOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def execute_simulated_action(payload: ActionIn, session: Session = Depends(session_dependency)):
+        decision, audit_id = persist_decision(
+            session, payload.action, payload.target_id, payload.action_class, payload.approval
+        )
+        if not decision.allowed:
+            raise HTTPException(status_code=403, detail=decision.reason)
+
+        execution_id = str(uuid.uuid4())
+        created_at = _utc_now().isoformat()
+        row = ExecutionRow(
+            execution_id=execution_id,
+            action=payload.action,
+            target_id=payload.target_id,
+            execution="SIMULATED",
+            audit_id=audit_id,
+            created_at=created_at,
+        )
+        session.add(row)
+        session.commit()
+        return ExecutionOut(
+            execution_id=execution_id,
+            action=payload.action,
+            target_id=payload.target_id,
+            execution="SIMULATED",
+            audit_id=audit_id,
+            created_at=created_at,
+        )
+
+    @app.get(
+        "/v1/audit",
+        response_model=list[AuditOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_audit(
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        statement = select(AuditRow).order_by(AuditRow.created_at.desc()).limit(limit)
+        return list(session.scalars(statement))
+
+    @app.get(
+        "/v1/simulations/executions",
+        response_model=list[ExecutionOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_executions(
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        statement = select(ExecutionRow).order_by(ExecutionRow.created_at.desc()).limit(limit)
+        return list(session.scalars(statement))
+
+    return app
+
+
+def run() -> None:
+    import uvicorn
+    uvicorn.run(
+        "bari_pi.api:create_app",
+        factory=True,
+        host=os.getenv("BARI_PI_HOST", "127.0.0.1"),
+        port=int(os.getenv("BARI_PI_PORT", "8000")),
+    )
