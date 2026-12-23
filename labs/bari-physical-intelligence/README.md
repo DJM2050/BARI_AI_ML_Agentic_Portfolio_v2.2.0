@@ -72,6 +72,7 @@ bari-pi
 | `POST /v1/observations` | Validate and persist a domain observation |
 | `GET /v1/observations` | Filter observations by domain/source |
 | `GET /v1/twin/state` | Project recent stored observations into domain-aware risk states |
+| `GET /v1/twin/history` | Replay historical rules-based digital-twin states in observation-time order over a bounded date range |
 | `GET /v1/analytics/anomalies` | Identify explainable deviations from per-asset historical baselines using robust statistics; read-only and bounded |
 | `GET /v1/analytics/timeseries` | Return quality-filtered UTC time buckets with count, minimum, maximum, mean and latest value; read-only and bounded |
 | `POST /v1/simulations/scenarios/{scenario_name}` | Run and persist baseline, degraded or critical events across three domains |
@@ -100,6 +101,10 @@ bari-pi
 The authenticated `GET /v1/analytics/anomalies` endpoint compares a recent evaluation window with a non-overlapping historical baseline for each domain/source/metric/unit series. It uses the median and median absolute deviation (MAD), with an interquartile-range fallback when needed. Quality filtering, minimum baseline samples, sensitivity threshold and response limit are configurable within bounded ranges. Zero-dispersion baselines produce an explicit review finding without inventing a normalized score. The query is capped at 20,000 recently ingested observations, and the response reports truncation. The companion `GET /v1/analytics/timeseries` endpoint aggregates observations into UTC buckets over a maximum 31-day range, with a 20,000-row query cap and 5,000-point response cap. Buckets include sample count, min/max/mean and latest value; the end of each range is exclusive.
 
 These are statistical review signals, not calibrated alarms, diagnoses, predictive-maintenance decisions or safety functions. Results should be interpreted with operating context and reviewed by a qualified domain owner. No action or mission is created by this endpoint.
+
+Historical twin state is available from `GET /v1/twin/history`. It re-evaluates each stored observation using the same deterministic domain rules and returns the sequence in observation-time order. Queries require timezone-aware boundaries, are limited to 31 days and at most 500 returned states, and report truncation. This is a historical projection, not a persisted state-event ledger or a calibrated operational alarm history.
+
+See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and interpretation guidance.
 
 ## Observability
 
