@@ -25,6 +25,6 @@ The current BARI PI lab cannot command physical hardware. Its only execution tar
 
 The current API approval envelope contains caller-supplied approver data and does not authenticate the named person or verify signed approval evidence. It must not be accepted as trusted authorization for a physical action.
 
-## Release gate
+The MQTT adapter validates event shape and topic/payload consistency but does not authenticate the publisher. The transport operator must enforce broker authentication, TLS/mTLS, topic ACLs, network segmentation and device identity before live telemetry is trusted.\n\n## Release gate
 
 No physical actuator adapter may be enabled until a domain-specific hazard analysis, safety requirements, independent verification, operational procedures, hardware interlocks and customer/site authorization have been reviewed and approved.
