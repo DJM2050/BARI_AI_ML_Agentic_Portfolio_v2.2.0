@@ -2,71 +2,91 @@
 
 **BARI Technologies** · Physical AI, Autonomous Systems & Intelligent Infrastructure
 
-BARI PI is a hybrid, simulation-first reference platform connecting three operational domains through shared perception, event intelligence, policy enforcement, orchestration and observability:
+BARI PI is a hybrid, simulation-first reference platform connecting robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared event intelligence, governed decisions, audit evidence and digital-twin-ready contracts.
 
-1. Robotics and autonomous systems
-2. Telecom infrastructure
-3. Data-center and industrial facilities
-
-This implementation is an additive platform lab within the canonical BARI Technologies portfolio. It does not replace or duplicate the portfolio's existing AI, telecom, cybersecurity or infrastructure projects.
+This implementation is an additive platform lab within the canonical BARI Technologies portfolio. It does not replace or duplicate existing AI, telecom, cybersecurity or infrastructure projects.
 
 ## Current implementation status
 
 | Capability | Status |
 |---|---|
-| Domain-neutral physical observation/event model | Implemented |
-| Deterministic synthetic telemetry simulator | Implemented |
-| Risk classification and policy decision | Implemented |
-| Human-approval gate for consequential actions | Implemented |
-| Safe-action execution boundary (simulation only) | Implemented |
-| Unit tests and GitHub Actions CI | Included |
+| Shared observation contracts and synthetic telemetry | Implemented |
+| FastAPI observation, decision, audit and simulation endpoints | Implemented |
+| SQLAlchemy persistence (SQLite local; PostgreSQL driver optional) | Implemented |
+| API-key authentication and bounded request validation | Implemented |
+| Exact-scope approval gate for consequential simulated actions | Implemented |
+| Audit and simulated execution persistence | Implemented |
+| Automated unit and API integration tests | Included |
 | ROS 2, Gazebo, Isaac Sim adapters | Planned; not connected |
 | Drone/robot hardware and real facility integrations | Not connected |
-| Production deployment and certification | Not claimed |
+| Production deployment, tamper-proof audit and certification | Not claimed |
 
 ## Quick start
 
 Requires Python 3.11+.
 
 ```bash
-python -m unittest discover -s tests -v
-PYTHONPATH=src python -m bari_pi.cli
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[api,dev]"
+export BARI_PI_API_KEY="replace-with-a-secret-from-your-secret-manager"
+export BARI_PI_DATABASE_URL="sqlite:///./bari-pi.db"
+bari-pi-api
 ```
 
-No external services, hardware, cloud account or network access are required.
+OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. The API binds to localhost by default. Set `BARI_PI_HOST` and `BARI_PI_PORT` explicitly for a controlled deployment.
+
+For PostgreSQL, install `python -m pip install -e ".[api,postgres,dev]"` and use a URL such as `postgresql+psycopg://user:password@db-host:5432/bari_pi`. Supply credentials through a secret manager or protected environment; do not commit secrets.
+
+Run tests and the synthetic CLI:
+
+```bash
+python -m unittest discover -s tests -v
+bari-pi
+```
+
+## API surface
+
+All `/v1` endpoints require the `X-API-Key` header. `/health` is a minimal unauthenticated readiness check.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/observations` | Validate and persist a domain observation |
+| `GET /v1/observations` | Filter observations by domain/source |
+| `POST /v1/actions/evaluate` | Evaluate policy and persist a decision audit |
+| `POST /v1/simulations/actions` | Execute an allowed action in the simulation ledger only |
+| `GET /v1/audit` | Read decision audit records |
+| `GET /v1/simulations/executions` | Read simulated execution records |
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-  A[Simulated robots / telecom / facilities] --> B[Observation contract]
-  B --> C[Event normalization]
-  C --> D[Deterministic risk and policy engine]
-  D --> E{Action class}
-  E -->|Observe / recommend| F[Simulation action]
-  E -->|Consequential| G[Human approval required]
-  G -->|Approved exact scope| F
-  G -->|Missing / invalid| H[Deny and audit]
-  F --> I[Execution ledger]
-  H --> I
+  A[Robotics / Telecom / Facilities adapters] --> B[Validated observation API]
+  B --> C[(SQL persistence)]
+  C --> D[Policy evaluation]
+  D --> E{Exact policy outcome}
+  E -->|Allowed| F[Simulation execution ledger]
+  E -->|Denied| G[Audit only]
+  D --> H[(Decision audit)]
+  F --> H
 ```
 
-## Design boundaries
+## Design and safety boundaries
 
-- Sensor observations are untrusted input; validate ranges, timestamps and identifiers.
-- AI-generated outputs are recommendations, never authority to actuate.
-- Consequential operations fail closed unless an approval matches the exact action and target.
+- Sensor observations and agent messages are untrusted input.
+- Timestamps must be timezone-aware; event identifiers are unique and duplicate ingestion returns HTTP 409.
+- API requests require an explicitly configured API key; there is no built-in default credential.
+- Consequential actions fail closed unless an approval matches the exact action and target and has not expired.
+- The API can write only a simulated execution record. It has no physical-device or vendor-control adapter.
+- Database audit rows are application append-only, not cryptographically immutable or tamper-proof.
 - Physical safety functions remain independent: emergency stops, safety PLCs, certified motion controllers and hardware interlocks are outside this software's authority.
 - Simulation results are not evidence of physical safety or operational readiness.
 - Synthetic fixtures only; do not place customer, employee, site-security or production telemetry in this lab.
 
-## Domain modules
+## Documentation
 
-- `robotics`: simulated mobile robot status and mission events.
-- `telecom`: simulated site power, temperature and equipment health.
-- `facilities`: simulated rack/environment observations.
-- Shared contracts and policy live in `bari_pi`; domain adapters must map vendor protocols into these contracts.
-
-## Roadmap
-
-See [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY_AND_GOVERNANCE.md](SECURITY_AND_GOVERNANCE.md), [SAFETY_CASE.md](SAFETY_CASE.md) and [ROADMAP.md](ROADMAP.md).
+- [Architecture](ARCHITECTURE.md)
+- [Security and governance](SECURITY_AND_GOVERNANCE.md)
+- [Safety case](SAFETY_CASE.md)
+- [Roadmap](ROADMAP.md)
