@@ -99,6 +99,8 @@ Prometheus-compatible metrics are available at `GET /metrics` with the same `X-A
 
 For deployment, configure the Prometheus scrape path or a trusted scrape proxy to send the required `X-API-Key` header from a protected secret store. Do not expose the endpoint publicly or weaken API authentication to accommodate a scraper.
 
+A Grafana dashboard is provided at [observability/grafana/dashboards/bari-pi-simulation-fleet.json](observability/grafana/dashboards/bari-pi-simulation-fleet.json). Import it and select the Prometheus datasource. The [observability guide](observability/README.md) documents the private scrape-proxy pattern, dashboard panels and metric interpretation limits.
+
 
 ## Architecture
 
