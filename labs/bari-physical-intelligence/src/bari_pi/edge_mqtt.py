@@ -8,12 +8,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
-import math
-import os
 from pathlib import Path
 import ssl
 import threading
-from typing import Any, Callable
+from typing import Any
 
 from .mqtt_gateway import MQTTObservationGateway
 from .outbox import DurableObservationOutbox
@@ -53,20 +51,20 @@ class PahoMQTTEdgeSubscriber:
         mqtt_module: Any | None = None,
         logger: logging.Logger | None = None,
     ):
-        if not isinstance(host, str) or not host.strip() or any(c in host for c in "/?#@ "):
+        if not isinstance(host, str) or not host.strip() or any(c in host for c in "/?#@") or any(c.isspace() for c in host):
             raise ValueError("host must be a DNS name or IP address, not a URL")
         if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
             raise ValueError("port must be an integer between 1 and 65535")
         if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 128:
             raise ValueError("client_id must be a unique non-empty value up to 128 characters")
-        if topic_filter != "bari/v1/observations/+/+" or qos not in {1, 2}:
+        if topic_filter != "bari/v1/observations/+/+" or isinstance(qos, bool) or not isinstance(qos, int) or qos not in {1, 2}:
             raise ValueError("topic_filter must match the BARI observation contract and QoS must be 1 or 2")
         if isinstance(keepalive, bool) or not isinstance(keepalive, int) or not 10 <= keepalive <= 3600:
             raise ValueError("keepalive must be between 10 and 3600 seconds")
         if not isinstance(outbox, DurableObservationOutbox):
             raise ValueError("outbox must be a DurableObservationOutbox")
         ca_path = Path(ca_certs).expanduser() if isinstance(ca_certs, str) and ca_certs.strip() else None
-        if ca_path is None or not ca_path.is_file():
+        if ca_path is None or not ca_path.is_file() or not ca_path.exists():
             raise ValueError("a readable CA certificate file is required; plaintext MQTT is disabled")
         if (certfile is None) != (keyfile is None):
             raise ValueError("mTLS requires both certfile and keyfile")
@@ -89,7 +87,7 @@ class PahoMQTTEdgeSubscriber:
         self.mqtt = mqtt_module
         self.host = host.strip()
         self.port = port
-        self.client_id = client_id
+        self.client_id = client_id.strip()
         self.topic_filter = topic_filter
         self.qos = qos
         self.keepalive = keepalive
@@ -125,6 +123,7 @@ class PahoMQTTEdgeSubscriber:
             self.client.username_pw_set(username, password)
         self.client.reconnect_delay_set(min_delay=1, max_delay=120)
         self.client.on_connect = self._on_connect
+        self.client.on_subscribe = self._on_subscribe
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
 
@@ -147,13 +146,34 @@ class PahoMQTTEdgeSubscriber:
             self.logger.warning("BARI PI MQTT broker rejected the connection")
             return
         with self._lock:
-            self._connected = True
+            self._connected = False
         result, _message_id = client.subscribe(self.topic_filter, qos=self.qos)
         if result != self.mqtt.MQTT_ERR_SUCCESS:
             with self._lock:
-                self._last_error_type = "SubscriptionFailed"
+                self._last_error_type = "SubscriptionRequestFailed"
                 self._connected = False
-            self.logger.error("BARI PI MQTT subscription failed; no payload was accepted")
+            self.logger.error("BARI PI MQTT subscription request failed; no payload was accepted")
+
+    def _on_subscribe(self, client, userdata, mid, reason_code_list, properties) -> None:
+        failed = False
+        for reason_code in reason_code_list or ():
+            is_failure = getattr(reason_code, "is_failure", None)
+            if is_failure is None:
+                try:
+                    is_failure = int(reason_code) >= 128
+                except (TypeError, ValueError):
+                    is_failure = True
+            if is_failure:
+                failed = True
+                break
+        with self._lock:
+            self._connected = not failed
+            if failed:
+                self._last_error_type = "SubscriptionRejected"
+        if failed:
+            self.logger.error("BARI PI MQTT broker rejected the observation topic subscription")
+        else:
+            self.logger.info("BARI PI MQTT observation subscription accepted")
 
     def _on_disconnect(self, client, userdata, disconnect_flags, reason_code, properties) -> None:
         with self._lock:
