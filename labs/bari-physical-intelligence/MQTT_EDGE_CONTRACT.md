@@ -43,32 +43,39 @@ Unknown fields, non-finite numbers, naive timestamps, invalid units/identifiers,
 ## Callback integration example
 
 ```python
-from bari_pi.mqtt_gateway import HttpObservationSink, MQTTObservationGateway
+from bari_pi.mqtt_gateway import MQTTObservationGateway
+from bari_pi.outbox import DurableObservationOutbox
+
+outbox = DurableObservationOutbox("/var/lib/bari-pi/edge-outbox.sqlite")
+gateway = MQTTObservationGateway(outbox.enqueue)
 
 sink = HttpObservationSink(
     base_url="https://bari-pi-api.example.internal",
     api_key=load_secret("BARI_PI_API_KEY"),
 )
-gateway = MQTTObservationGateway(sink)
 
 def on_message(client, userdata, message):
-    try:
-        gateway.ingest(message.topic, message.payload)
-    except Exception:
-        # Replace with structured, redacted logging and a bounded retry/dead-letter policy.
-        # Do not log credentials or full payloads containing sensitive operational data.
-        raise
+    # Strictly validate, then durably store locally before acknowledging upstream.
+    gateway.ingest(message.topic, message.payload)
+
+# A separate supervised scheduler/reconnect loop calls this periodically.
+report = outbox.flush(sink, batch_size=50)
+
 ```
 
-Register `on_message` with the selected MQTT client after its transport and identity controls are configured. The example is an integration seam, not a complete subscriber deployment.
+Register `on_message` with the selected MQTT client after its transport and identity controls are configured. Flush from a separate supervised scheduler; do not perform remote HTTP delivery inside the broker callback. This is an integration seam, not a complete subscriber deployment. See [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md).
 
 ## Delivery and duplicate handling
 
 - The gateway maintains a bounded process-local deduplication window for event IDs and concurrent in-flight forwarding.
 - The API persists observations with a unique `event_id`; database uniqueness is the durable duplicate guard across process restarts.
-- An API HTTP 409 is surfaced as `DuplicateEventError`.
-- A sink failure does not mark the event as accepted locally.
-- QoS, retained-message policy, reconnect behavior, back-pressure, dead-letter storage and ordering guarantees must be selected for each environment.
+- `POST /v1/observations` returns HTTP 201 for a new event, HTTP 200 when an existing event ID is retried with identical normalized content, and HTTP 409 when that ID is reused with changed content.
+- `POST /v1/observations/batch` accepts 1–250 unique event IDs atomically. Identical replays do not create duplicate rows; any changed-content conflict rejects the complete batch.
+- The HTTP sink accepts 200 and 201 as successful acknowledgements. A changed-content 409 is surfaced as `DuplicateEventError` and must be investigated.
+- A sink failure does not mark the event as accepted in the process-local gateway.
+- The optional SQLite outbox persists validated events, retries with bounded exponential backoff and retains dead-letter metadata after the configured attempt limit. It is at-least-once delivery, not exactly-once transport.
+- The outbox has no scheduler, MQTT subscriber, automatic retention/TTL or disk quota. Integrators must supervise flush scheduling and monitor queue age and disk capacity.
+- QoS, retained-message policy, reconnect behavior, back-pressure, broker-side dead-letter storage and ordering guarantees must be selected for each environment.
 
 ## Required security controls before live broker use
 
@@ -84,6 +91,6 @@ The current sink requires HTTPS except for loopback development. The API key rem
 
 ## Implementation status
 
-Implemented: strict topic/payload validation, event normalization, bounded message size, local duplicate suppression and HTTPS API forwarding.
+Implemented: strict topic/payload validation, event normalization, bounded message size, process-local duplicate suppression, exact-content API idempotency, atomic batch ingestion, durable SQLite outbox with retry/dead-letter controls, and authenticated HTTPS forwarding.
 
-Not implemented: broker connection, Paho client lifecycle, device mTLS, ACL provisioning, QoS/retry/dead-letter operations, production secrets integration or OT network deployment.
+Not implemented: broker connection, Paho client lifecycle, device mTLS, ACL provisioning, managed QoS/reconnect scheduling, production secrets integration or OT network deployment.
