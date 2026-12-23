@@ -34,7 +34,6 @@
 
 ## Edge and platform integration
 
-- Live MQTT broker client lifecycle, TLS/mTLS, per-device identity, topic ACL, QoS, back-pressure and reconnect policy.
 - OPC UA gateway with authenticated device identity.
 - Integrate live MQTT broker/client lifecycle, supervised flush scheduling, QoS/reconnect, device identity and operational queue management; the local durable outbox, HTTP idempotency and dead-letter mechanisms are already implemented.
 - Enterprise identity, scoped RBAC, signed approval tokens and trusted BARI ApprovalVerifier integration.
