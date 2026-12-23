@@ -94,6 +94,30 @@ The worker polls `GET /v1/ros2/simulated-missions?status=queued&robot_id=...`, a
 
 Lifecycle: `queued -> claimed -> running -> succeeded | failed | canceled`. Duplicate claims, wrong-worker status changes and invalid transitions are rejected.
 
+While the mission is `running`, the worker also posts Nav2 feedback to
+`POST /v1/ros2/simulated-missions/{mission_id}/telemetry`. By default it
+throttles samples to one every two seconds. The stored record includes sequence,
+observation/receive timestamps, remaining distance, elapsed and estimated time,
+recovery count, current map pose and tracking errors when the Nav2 version
+provides those fields. The adapter tolerates absent optional feedback fields.
+
+Retrieve the ordered samples with:
+
+```bash
+curl --fail-with-body \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  "$BARI_PI_API_BASE_URL/v1/ros2/simulated-missions/$MISSION_ID/telemetry?limit=100"
+```
+
+Each mission/sequence pair is unique. Replaying an identical sample is
+idempotent; reusing a sequence with different content returns HTTP 409. Only
+the worker that claimed the mission can write telemetry, and new samples are
+accepted only while the mission is running. Feedback persistence is
+best-effort observability: a reporting failure is logged but does not alter the
+Nav2 goal or imply that a safety condition has been met.
+
+The field mapping follows the [Nav2 Lyrical `NavigateToPose` action contract](https://api.nav2.org/actions/lyrical/navigatetopose.html).
+
 ## 6. Tests
 
 The main BARI Physical Intelligence CI compiles the ROS package source and runs ROS-independent mission protocol/API-client tests. It does not install ROS, run colcon or launch Gazebo. On a Lyrical host, run:
