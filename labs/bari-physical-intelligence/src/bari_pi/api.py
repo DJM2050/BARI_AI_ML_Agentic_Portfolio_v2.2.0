@@ -428,6 +428,54 @@ class Ros2MissionSummaryOut(BaseModel):
     max_abs_heading_tracking_error_rad: float | None
 
 
+class Ros2FleetRobotSummaryOut(BaseModel):
+    robot_id: str
+    mission_count: int
+    telemetry_sample_count: int
+    succeeded_missions: int
+    failed_missions: int
+    canceled_missions: int
+    max_number_of_recoveries: int | None
+    mean_abs_position_tracking_error_m: float | None
+    max_abs_position_tracking_error_m: float | None
+    mean_abs_heading_tracking_error_rad: float | None
+    max_abs_heading_tracking_error_rad: float | None
+
+
+class Ros2FleetSummaryOut(BaseModel):
+    generated_at: datetime
+    simulation_only: bool
+    robot_id_filter: str | None
+    status_filter: str | None
+    created_after: datetime | None
+    created_before: datetime | None
+    mission_limit: int
+    total_missions: int
+    unique_robot_count: int
+    missions_with_telemetry: int
+    telemetry_sample_count: int
+    status_counts: dict[str, int]
+    max_number_of_recoveries: int | None
+    mean_abs_position_tracking_error_m: float | None
+    max_abs_position_tracking_error_m: float | None
+    mean_abs_heading_tracking_error_rad: float | None
+    max_abs_heading_tracking_error_rad: float | None
+    robots: list[Ros2FleetRobotSummaryOut]
+
+
+class Ros2MissionReplayOut(BaseModel):
+    mission_id: str
+    replay_mode: str
+    read_only: bool
+    source: str
+    start_sequence: int
+    end_sequence: int | None
+    sample_count: int
+    has_more: bool
+    next_start_sequence: int | None
+    samples: list[Ros2MissionTelemetryOut]
+
+
 class Ros2MissionOut(BaseModel):
     mission_id: str
     robot_id: str
@@ -1174,6 +1222,265 @@ def create_app(
                 return to_output(existing)
             raise HTTPException(status_code=409, detail="telemetry sequence conflicts with an existing sample") from exc
         return to_output(row)
+
+    @app.get(
+        "/v1/ros2/fleet/summary",
+        response_model=Ros2FleetSummaryOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def summarize_ros2_fleet(
+        robot_id: str | None = Query(default=None, min_length=1, max_length=128),
+        mission_status: str | None = Query(default=None, alias="status"),
+        created_after: datetime | None = None,
+        created_before: datetime | None = None,
+        limit: int = Query(default=200, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        allowed_statuses = {"queued", "claimed", "running", "succeeded", "failed", "canceled"}
+        if mission_status is not None and mission_status not in allowed_statuses:
+            raise HTTPException(status_code=422, detail="unsupported mission status filter")
+        for label, value in (("created_after", created_after), ("created_before", created_before)):
+            if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+                raise HTTPException(status_code=422, detail=f"{label} must include a timezone offset")
+        after_utc = created_after.astimezone(timezone.utc) if created_after else None
+        before_utc = created_before.astimezone(timezone.utc) if created_before else None
+        if after_utc and before_utc and after_utc > before_utc:
+            raise HTTPException(status_code=422, detail="created_after must not be later than created_before")
+
+        mission_query = (
+            select(Ros2MissionRow)
+            .where(Ros2MissionRow.simulation_only.is_(True))
+            .order_by(Ros2MissionRow.created_at.desc())
+            .limit(limit)
+        )
+        if robot_id is not None:
+            mission_query = mission_query.where(Ros2MissionRow.robot_id == robot_id)
+        if mission_status is not None:
+            mission_query = mission_query.where(Ros2MissionRow.status == mission_status)
+        if after_utc is not None:
+            mission_query = mission_query.where(Ros2MissionRow.created_at >= after_utc.isoformat())
+        if before_utc is not None:
+            mission_query = mission_query.where(Ros2MissionRow.created_at <= before_utc.isoformat())
+
+        missions = list(session.scalars(mission_query))
+        mission_ids = [mission.mission_id for mission in missions]
+        telemetry_by_mission = {}
+        if mission_ids:
+            grouped = session.execute(
+                select(
+                    Nav2MissionTelemetryRow.mission_id,
+                    func.count(Nav2MissionTelemetryRow.telemetry_id),
+                    func.max(Nav2MissionTelemetryRow.number_of_recoveries),
+                    func.sum(func.abs(Nav2MissionTelemetryRow.position_tracking_error_m)),
+                    func.count(Nav2MissionTelemetryRow.position_tracking_error_m),
+                    func.max(func.abs(Nav2MissionTelemetryRow.position_tracking_error_m)),
+                    func.sum(func.abs(Nav2MissionTelemetryRow.heading_tracking_error_rad)),
+                    func.count(Nav2MissionTelemetryRow.heading_tracking_error_rad),
+                    func.max(func.abs(Nav2MissionTelemetryRow.heading_tracking_error_rad)),
+                )
+                .where(Nav2MissionTelemetryRow.mission_id.in_(mission_ids))
+                .group_by(Nav2MissionTelemetryRow.mission_id)
+            ).all()
+            for row in grouped:
+                telemetry_by_mission[row[0]] = {
+                    "sample_count": int(row[1] or 0),
+                    "max_recoveries": row[2],
+                    "position_sum": float(row[3] or 0.0),
+                    "position_count": int(row[4] or 0),
+                    "position_max": row[5],
+                    "heading_sum": float(row[6] or 0.0),
+                    "heading_count": int(row[7] or 0),
+                    "heading_max": row[8],
+                }
+
+        status_counts = {key: 0 for key in sorted(allowed_statuses)}
+        robot_metrics = {}
+        total_samples = 0
+        missions_with_telemetry = 0
+        fleet_max_recoveries = None
+        fleet_position_sum = 0.0
+        fleet_position_count = 0
+        fleet_position_max = None
+        fleet_heading_sum = 0.0
+        fleet_heading_count = 0
+        fleet_heading_max = None
+
+        for mission in missions:
+            status_counts[mission.status] = status_counts.get(mission.status, 0) + 1
+            stats = telemetry_by_mission.get(mission.mission_id, {
+                "sample_count": 0,
+                "max_recoveries": None,
+                "position_sum": 0.0,
+                "position_count": 0,
+                "position_max": None,
+                "heading_sum": 0.0,
+                "heading_count": 0,
+                "heading_max": None,
+            })
+            total_samples += stats["sample_count"]
+            if stats["sample_count"]:
+                missions_with_telemetry += 1
+            if stats["max_recoveries"] is not None:
+                fleet_max_recoveries = (
+                    stats["max_recoveries"] if fleet_max_recoveries is None
+                    else max(fleet_max_recoveries, stats["max_recoveries"])
+                )
+            fleet_position_sum += stats["position_sum"]
+            fleet_position_count += stats["position_count"]
+            if stats["position_max"] is not None:
+                fleet_position_max = (
+                    stats["position_max"] if fleet_position_max is None
+                    else max(fleet_position_max, stats["position_max"])
+                )
+            fleet_heading_sum += stats["heading_sum"]
+            fleet_heading_count += stats["heading_count"]
+            if stats["heading_max"] is not None:
+                fleet_heading_max = (
+                    stats["heading_max"] if fleet_heading_max is None
+                    else max(fleet_heading_max, stats["heading_max"])
+                )
+
+            robot = robot_metrics.setdefault(mission.robot_id, {
+                "mission_count": 0,
+                "telemetry_sample_count": 0,
+                "succeeded_missions": 0,
+                "failed_missions": 0,
+                "canceled_missions": 0,
+                "max_number_of_recoveries": None,
+                "position_sum": 0.0,
+                "position_count": 0,
+                "position_max": None,
+                "heading_sum": 0.0,
+                "heading_count": 0,
+                "heading_max": None,
+            })
+            robot["mission_count"] += 1
+            robot["telemetry_sample_count"] += stats["sample_count"]
+            if mission.status in {"succeeded", "failed", "canceled"}:
+                robot[f"{mission.status}_missions"] += 1
+            if stats["max_recoveries"] is not None:
+                current = robot["max_number_of_recoveries"]
+                robot["max_number_of_recoveries"] = (
+                    stats["max_recoveries"] if current is None else max(current, stats["max_recoveries"])
+                )
+            robot["position_sum"] += stats["position_sum"]
+            robot["position_count"] += stats["position_count"]
+            if stats["position_max"] is not None:
+                current = robot["position_max"]
+                robot["position_max"] = stats["position_max"] if current is None else max(current, stats["position_max"])
+            robot["heading_sum"] += stats["heading_sum"]
+            robot["heading_count"] += stats["heading_count"]
+            if stats["heading_max"] is not None:
+                current = robot["heading_max"]
+                robot["heading_max"] = stats["heading_max"] if current is None else max(current, stats["heading_max"])
+
+        robot_outputs = []
+        for identifier, metrics in sorted(robot_metrics.items()):
+            robot_outputs.append(Ros2FleetRobotSummaryOut(
+                robot_id=identifier,
+                mission_count=metrics["mission_count"],
+                telemetry_sample_count=metrics["telemetry_sample_count"],
+                succeeded_missions=metrics["succeeded_missions"],
+                failed_missions=metrics["failed_missions"],
+                canceled_missions=metrics["canceled_missions"],
+                max_number_of_recoveries=metrics["max_number_of_recoveries"],
+                mean_abs_position_tracking_error_m=(
+                    metrics["position_sum"] / metrics["position_count"] if metrics["position_count"] else None
+                ),
+                max_abs_position_tracking_error_m=metrics["position_max"],
+                mean_abs_heading_tracking_error_rad=(
+                    metrics["heading_sum"] / metrics["heading_count"] if metrics["heading_count"] else None
+                ),
+                max_abs_heading_tracking_error_rad=metrics["heading_max"],
+            ))
+
+        return Ros2FleetSummaryOut(
+            generated_at=_utc_now(),
+            simulation_only=True,
+            robot_id_filter=robot_id,
+            status_filter=mission_status,
+            created_after=after_utc,
+            created_before=before_utc,
+            mission_limit=limit,
+            total_missions=len(missions),
+            unique_robot_count=len(robot_metrics),
+            missions_with_telemetry=missions_with_telemetry,
+            telemetry_sample_count=total_samples,
+            status_counts=status_counts,
+            max_number_of_recoveries=fleet_max_recoveries,
+            mean_abs_position_tracking_error_m=(
+                fleet_position_sum / fleet_position_count if fleet_position_count else None
+            ),
+            max_abs_position_tracking_error_m=fleet_position_max,
+            mean_abs_heading_tracking_error_rad=(
+                fleet_heading_sum / fleet_heading_count if fleet_heading_count else None
+            ),
+            max_abs_heading_tracking_error_rad=fleet_heading_max,
+            robots=robot_outputs,
+        )
+
+    @app.get(
+        "/v1/ros2/simulated-missions/{mission_id}/replay",
+        response_model=Ros2MissionReplayOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def replay_ros2_mission_telemetry(
+        mission_id: str,
+        start_sequence: int = Query(default=1, ge=1, le=2_147_483_647),
+        end_sequence: int | None = Query(default=None, ge=1, le=2_147_483_647),
+        limit: int = Query(default=200, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        if session.get(Ros2MissionRow, mission_id) is None:
+            raise HTTPException(status_code=404, detail="mission not found")
+        if end_sequence is not None and end_sequence < start_sequence:
+            raise HTTPException(status_code=422, detail="end_sequence must be greater than or equal to start_sequence")
+        statement = (
+            select(Nav2MissionTelemetryRow)
+            .where(
+                Nav2MissionTelemetryRow.mission_id == mission_id,
+                Nav2MissionTelemetryRow.sequence >= start_sequence,
+            )
+            .order_by(Nav2MissionTelemetryRow.sequence.asc())
+            .limit(limit + 1)
+        )
+        if end_sequence is not None:
+            statement = statement.where(Nav2MissionTelemetryRow.sequence <= end_sequence)
+        rows = list(session.scalars(statement))
+        has_more = len(rows) > limit
+        page = rows[:limit]
+        samples = [
+            Ros2MissionTelemetryOut(
+                telemetry_id=row.telemetry_id,
+                mission_id=row.mission_id,
+                worker_id=row.worker_id,
+                sequence=row.sequence,
+                observed_at=datetime.fromisoformat(row.observed_at),
+                distance_remaining_m=row.distance_remaining_m,
+                estimated_time_remaining_s=row.estimated_time_remaining_s,
+                navigation_time_s=row.navigation_time_s,
+                number_of_recoveries=row.number_of_recoveries,
+                current_x=row.current_x,
+                current_y=row.current_y,
+                current_yaw_rad=row.current_yaw_rad,
+                position_tracking_error_m=row.position_tracking_error_m,
+                heading_tracking_error_rad=row.heading_tracking_error_rad,
+                received_at=datetime.fromisoformat(row.received_at),
+            )
+            for row in page
+        ]
+        return Ros2MissionReplayOut(
+            mission_id=mission_id,
+            replay_mode="historical_read_only",
+            read_only=True,
+            source="persisted_nav2_feedback",
+            start_sequence=start_sequence,
+            end_sequence=end_sequence,
+            sample_count=len(samples),
+            has_more=has_more,
+            next_start_sequence=(page[-1].sequence + 1 if has_more and page else None),
+            samples=samples,
+        )
 
     @app.get(
         "/v1/ros2/simulated-missions/{mission_id}/summary",
