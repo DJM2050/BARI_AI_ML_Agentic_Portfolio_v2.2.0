@@ -79,6 +79,7 @@ bari-pi
 | `GET /v1/ros2/simulated-missions/{mission_id}` | Retrieve a ROS 2 mission and result state |
 | `POST /v1/ros2/simulated-missions/{mission_id}/claim` | Atomically claim a queued mission for one worker |
 | `POST /v1/ros2/simulated-missions/{mission_id}/status` | Persist worker state transitions and result message |\n| `POST /v1/ros2/simulated-missions/{mission_id}/telemetry` | Append authenticated, sequence-keyed Nav2 progress feedback while the mission is running |\n| `GET /v1/ros2/simulated-missions/{mission_id}/telemetry` | Retrieve ordered navigation progress samples |
+| `GET /v1/ros2/simulated-missions/{mission_id}/summary` | Summarize mission progress, telemetry coverage, recovery count and tracking-error trends |
 | `POST /v1/inspections/evaluate` | Validate detector metadata and evaluate domain-specific inspection findings |
 | `GET /v1/inspections` | Retrieve stored inspection evaluations |
 | `POST /v1/actions/evaluate` | Evaluate a policy decision and persist audit evidence |
