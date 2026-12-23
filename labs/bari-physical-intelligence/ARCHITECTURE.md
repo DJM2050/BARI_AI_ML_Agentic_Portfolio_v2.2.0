@@ -8,7 +8,7 @@ Hybrid deployment is the target architecture:
 - **Private platform:** authenticated API ingress, validated events, PostgreSQL/SQLite persistence, digital-twin state projection, inspection evaluation, robot mission planning, policy decisions and audit records.
 - **Cloud (optional):** model training, fleet analytics, registry and cross-site reporting using governed, minimized data.
 
-The current runnable service is a single-process FastAPI/SQLAlchemy reference implementation. SQLite is the local default; PostgreSQL is available through the optional psycopg driver. Alembic provides versioned migrations for core events, robot missions and vision inspection records. No HA deployment, distributed event bus or cloud workload is connected.
+The current runnable service is a single-process FastAPI/SQLAlchemy reference implementation. SQLite is the local default; PostgreSQL is available through the optional psycopg driver. Alembic provides versioned migrations for core events, robot missions, vision inspection records and the ROS 2/Nav2 simulation mission queue. A separate `ament_python` package polls and claims the queue, dispatches Nav2 `NavigateToPose` goals and records the result. No HA deployment, distributed event bus or cloud workload is connected.
 
 ## Implemented service slice
 
@@ -21,7 +21,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 7. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
 8. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
 9. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
-10. **Validation:** unit tests, API integration tests, database migration checks, Compose validation and CLI simulations.
+10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client and persisted result lifecycle.\n11. **Validation:** API/unit tests, ROS-independent adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
 
 ## Logical flow
 
@@ -41,9 +41,9 @@ Thresholds and confidence rules are illustrative sample policy. They must be cal
 
 The MQTT adapter does not connect to a broker or authenticate publishers. The operator must configure TLS/mTLS, per-device identity, topic ACLs, QoS/reconnect policy and network segmentation before live telemetry is trusted.
 
-The current robot planner is a two-dimensional four-neighbour grid-world algorithm. It does not model localization error, kinematics, braking distance, acceleration, sensor latency, 3D geometry or physical battery behavior. ROS 2/Nav2, Gazebo and Isaac Sim are not integrated.
+The A* planner remains a two-dimensional four-neighbour feasibility simulation. A separate ROS 2 Lyrical/Nav2 adapter uses the Nav2 `NavigateToPose` action in the Nav2 TurtleBot Gazebo launch profile. The package has protocol/API tests; the current hosted CI does not launch Gazebo or prove runtime navigation. The A* planner does not model localization error, kinematics, braking distance, acceleration, sensor latency, 3D geometry or physical battery behavior. Isaac Sim is not integrated.
 
-The service does not expose physical actuator, drone, RAN, facility controller or vendor-control endpoints. No external write is authorized by an AI model.
+The service does not expose physical actuator, drone, RAN, facility controller or vendor-control endpoints. The Nav2 worker is an action client and can submit goals to any discoverable `NavigateToPose` server in its ROS domain; the simulation environment flag and simulated-time requirement are configuration guards, not hardware interlocks. Run it in an isolated ROS domain/network where no physical robot or production Nav2 server is present. No external write is authorized by an AI model.
 
 ## Non-goals of this increment
 
