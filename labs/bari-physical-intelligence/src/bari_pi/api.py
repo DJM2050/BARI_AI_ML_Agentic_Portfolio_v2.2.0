@@ -19,7 +19,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .analytics import detect_observation_anomalies
+from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
 from .db import AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
@@ -310,6 +310,34 @@ class Ros2MissionCreate(BaseModel):
         return value
 
 
+class ObservationTimeSeriesPointOut(BaseModel):
+    domain: str
+    source_id: str
+    metric: str
+    unit: str
+    bucket_start: datetime
+    sample_count: int
+    minimum: float
+    maximum: float
+    mean: float
+    latest_value: float
+
+
+class ObservationTimeSeriesReportOut(BaseModel):
+    generated_at: datetime
+    start: datetime
+    end: datetime
+    bucket_minutes: int
+    minimum_quality: float
+    observations_considered: int
+    series_count: int
+    point_count: int
+    returned_count: int
+    truncated: bool
+    points: list[ObservationTimeSeriesPointOut]
+    interpretation: str
+
+
 class ObservationAnomalyOut(BaseModel):
     event_id: str
     domain: str
@@ -552,7 +580,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.6.0",
+        version="0.7.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -678,6 +706,65 @@ def create_app(
         if source_id is not None:
             statement = statement.where(ObservationRow.source_id == source_id)
         return list(session.scalars(statement))
+
+    @app.get(
+        "/v1/analytics/timeseries",
+        response_model=ObservationTimeSeriesReportOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_observation_timeseries(
+        domain: Domain | None = None,
+        source_id: str | None = Query(default=None, min_length=1, max_length=128),
+        metric: str | None = Query(default=None, min_length=1, max_length=128),
+        start: datetime | None = None,
+        end: datetime | None = None,
+        bucket_minutes: int = Query(default=60, ge=1, le=1440),
+        min_quality: float = Query(default=0.5, ge=0.0, le=1.0),
+        limit: int = Query(default=5000, ge=1, le=5000),
+        session: Session = Depends(session_dependency),
+    ):
+        """Return descriptive UTC buckets over a bounded historical range."""
+        now = _utc_now()
+        range_end = end or now
+        range_start = start or (range_end - timedelta(hours=24))
+        if (
+            range_start.tzinfo is None or range_start.utcoffset() is None
+            or range_end.tzinfo is None or range_end.utcoffset() is None
+        ):
+            raise HTTPException(status_code=422, detail="start and end must include timezone offsets")
+        range_start = range_start.astimezone(timezone.utc)
+        range_end = range_end.astimezone(timezone.utc)
+        if range_end <= range_start:
+            raise HTTPException(status_code=422, detail="end must be after start")
+        if range_end - range_start > timedelta(days=31):
+            raise HTTPException(status_code=422, detail="time-series range cannot exceed 31 days")
+
+        statement = (
+            select(ObservationRow)
+            .where(ObservationRow.received_at >= range_start.isoformat())
+            .order_by(ObservationRow.received_at.desc())
+            .limit(20_001)
+        )
+        if domain is not None:
+            statement = statement.where(ObservationRow.domain == domain.value)
+        if source_id is not None:
+            statement = statement.where(ObservationRow.source_id == source_id)
+        if metric is not None:
+            statement = statement.where(ObservationRow.metric == metric)
+        rows = list(session.scalars(statement))
+        truncated = len(rows) > 20_000
+        try:
+            return aggregate_observation_timeseries(
+                rows[:20_000],
+                start=range_start,
+                end=range_end,
+                bucket_minutes=bucket_minutes,
+                min_quality=min_quality,
+                limit=limit,
+                truncated=truncated,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get(
         "/v1/analytics/anomalies",
