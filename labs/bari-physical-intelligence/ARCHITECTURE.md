@@ -14,22 +14,22 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 
 1. **API ingress:** FastAPI endpoints with explicitly configured shared API-key authentication.
 2. **MQTT event bridge:** broker-independent topic/payload validation and HTTPS forwarding into the observation API.
-2a. **Edge durability:** optional local SQLite outbox stores validated events before forwarding, retries at least once and retains dead-letter metadata; single writes are idempotent and API batch ingestion is atomic.
-3. **Perception contract:** structured detector outputs are validated and mapped into domain-specific inspection findings; image loading and model inference remain external provider responsibilities.
-4. **Contracts:** typed domain observations, action classes, robot mission requests, detector results and bounded input validation.
-5. **Persistence:** observations, decision audits, simulated executions, robot mission records, inspection findings and ordered Nav2 mission telemetry.
-6. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
-7. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
-8. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
-9. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
-10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.
-11. **Mission analytics:** read-only per-mission summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
-12. **Fleet analytics and replay:** filtered fleet/per-robot aggregates and paginated historical feedback replay; replay has no ROS publisher or mission mutation path.
-13. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
-14. **Observation analytics:** bounded historical-window query with per-source robust baselines, explicit quality controls, interpretable deviation scores and read-only findings.
-15. **Time-series history:** quality-filtered UTC bucket aggregates over persisted observations; a bounded read-only export supports external analysis and historical twin views.
-16. **Twin history replay:** reconstructs deterministic rules-based twin projections from stored observations in chronological observation-time order; the replay is read-only and bounded.
-14. **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
+3. **Edge durability:** optional local SQLite outbox stores validated events before forwarding, retries at least once and retains dead-letter metadata; single writes are idempotent and API batch ingestion is atomic.
+4. **Perception contract:** structured detector outputs are validated and mapped into domain-specific inspection findings; image loading and model inference remain external provider responsibilities.
+5. **Contracts:** typed domain observations, action classes, robot mission requests, detector results and bounded input validation.
+6. **Persistence:** observations, decision audits, simulated executions, robot mission records, inspection findings and ordered Nav2 mission telemetry.
+7. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
+8. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
+9. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
+10. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
+11. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.
+12. **Mission analytics:** read-only per-mission summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
+13. **Fleet analytics and replay:** filtered fleet/per-robot aggregates and paginated historical feedback replay; replay has no ROS publisher or mission mutation path.
+14. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
+15. **Observation analytics:** bounded historical-window query with per-source robust baselines, explicit quality controls, interpretable deviation scores and read-only findings.
+16. **Time-series history:** quality-filtered UTC bucket aggregates over persisted observations; a bounded read-only export supports external analysis and historical twin views.
+17. **Twin history replay:** reconstructs deterministic rules-based twin projections from stored observations in chronological observation-time order; the replay is read-only and bounded.
+18. **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
 
 ## Logical flow
 
