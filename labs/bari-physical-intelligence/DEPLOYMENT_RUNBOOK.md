@@ -16,7 +16,7 @@ This runbook deploys the current BARI PI API and PostgreSQL database as a local/
 ```bash
 cp .env.example .env
 # Edit .env: replace every placeholder; keep the PostgreSQL password URL-safe
-docker compose config
+docker compose config --quiet
 docker compose up --build -d
 docker compose ps
 docker compose logs --tail=100 api
@@ -27,6 +27,9 @@ The API is published on host loopback only at `127.0.0.1:8000`. PostgreSQL is no
 ## Verify
 
 ```bash
+set -a
+. ./.env
+set +a
 curl --fail http://127.0.0.1:8000/health
 curl --fail \
   -H "X-API-Key: $BARI_PI_API_KEY" \
