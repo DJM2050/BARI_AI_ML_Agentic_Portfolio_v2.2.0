@@ -12,6 +12,7 @@
 - Exact-content idempotent single observation writes and atomic 1–250 event batch ingestion.
 - Durable local SQLite edge outbox with bounded exponential retries and dead-letter recovery; scheduler and broker lifecycle remain external.
 - Vendor-neutral vision detector-result contract and domain-specific finding evaluator.
+- Optional local Ultralytics YOLO inference adapter with local-weight enforcement, normalized boxes, model-file hash identity and fake-model unit tests; trained domain weights and validation data remain external.
 - Docker/Compose local hybrid reference stack, non-root API container and deployment runbook.
 - ROS 2 Lyrical/Nav2 `NavigateToPose` mission worker package, Gazebo TurtleBot launch profile and repeatable waypoint scenario runner.
 - API queue/claim/status lifecycle, bounded map goals, expiry and worker-bound status transitions.
