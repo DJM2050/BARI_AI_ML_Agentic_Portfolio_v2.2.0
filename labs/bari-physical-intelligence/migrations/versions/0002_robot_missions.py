@@ -17,7 +17,7 @@ def upgrade() -> None:
         sa.Column("distance_cells", sa.Integer(), nullable=False),
         sa.Column("battery_start_percent", sa.Float(), nullable=False),
         sa.Column("battery_remaining_estimate_percent", sa.Float(), nullable=False),
-        sa.Column("path_json", sa.String(length=12000), nullable=False),
+        sa.Column("path_json", sa.Text(), nullable=False),
         sa.Column("reason", sa.String(length=512), nullable=False),
         sa.Column("created_at", sa.String(length=40), nullable=False),
     )
