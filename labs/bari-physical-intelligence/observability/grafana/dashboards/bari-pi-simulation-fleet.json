@@ -39,7 +39,7 @@
       }
     ]
   },
-  "description": "Read-only overview of BARI Physical Intelligence cross-domain observation and inspection activity plus simulation fleet and persisted Nav2 feedback. Metrics are not safety or control signals.",
+  "description": "Read-only overview of BARI PI asset inventory, cross-domain observation and inspection activity, simulation fleet and persisted Nav2 feedback. Labels are bounded; no asset identifiers are exported.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -613,6 +613,115 @@
       ],
       "title": "Inspection evaluations by domain and risk",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 21
+      },
+      "id": 11,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "bari_pi_assets_total",
+          "legendFormat": "Registered assets",
+          "refId": "A"
+        }
+      ],
+      "title": "Registered assets",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 29
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "bari_pi_assets_by_domain_and_status",
+          "legendFormat": "{{domain}} / {{status}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Asset inventory by domain and lifecycle",
+      "type": "timeseries"
     }
   ],
   "refresh": "30s",
@@ -636,6 +745,6 @@
   "timezone": "browser",
   "title": "BARI PI — Simulation Fleet Overview",
   "uid": "bari-pi-simulation-fleet",
-  "version": 2,
+  "version": 3,
   "weekStart": ""
 }
