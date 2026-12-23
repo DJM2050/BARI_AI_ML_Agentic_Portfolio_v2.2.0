@@ -871,6 +871,34 @@ def create_app(
             for row in rows
         ]
 
+    @app.get(
+        "/v1/ros2/simulated-missions/{mission_id}",
+        response_model=Ros2MissionOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def get_ros2_simulated_mission(
+        mission_id: str,
+        session: Session = Depends(session_dependency),
+    ):
+        row = session.get(Ros2MissionRow, mission_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="mission not found")
+        return Ros2MissionOut(
+            mission_id=row.mission_id,
+            robot_id=row.robot_id,
+            frame_id=row.frame_id,
+            target_x=row.target_x,
+            target_y=row.target_y,
+            target_yaw=row.target_yaw,
+            simulation_only=row.simulation_only,
+            status=row.status,
+            expires_at=datetime.fromisoformat(row.expires_at),
+            claimed_by=row.claimed_by,
+            result_message=row.result_message,
+            created_at=datetime.fromisoformat(row.created_at),
+            updated_at=datetime.fromisoformat(row.updated_at),
+        )
+
     @app.post(
         "/v1/ros2/simulated-missions/{mission_id}/claim",
         response_model=Ros2MissionOut,
