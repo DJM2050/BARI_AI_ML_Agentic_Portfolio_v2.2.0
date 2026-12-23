@@ -154,7 +154,7 @@ not a navigation-quality guarantee or a safety threshold.
 
 The field mapping follows the [Nav2 Lyrical `NavigateToPose` action contract](https://api.nav2.org/actions/lyrical/navigatetopose.html).
 
-## 8. Fleet analytics and historical replay
+## 7. Fleet analytics and historical replay
 
 Read a bounded fleet summary across simulation missions:
 
@@ -188,7 +188,7 @@ status or invoke the mission worker. It is an inspection/export interface,
 not a time-stepped simulator.
 
 
-## 9. Tests
+## 8. Tests
 
 The main BARI Physical Intelligence CI compiles the ROS package source and runs ROS-independent mission protocol/API-client tests. It does not install ROS, run colcon or launch Gazebo. On a Lyrical host, run:
 
