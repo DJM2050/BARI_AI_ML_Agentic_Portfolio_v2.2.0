@@ -14,4 +14,4 @@ export BARI_PI_API_BASE_URL="${BARI_PI_API_BASE_URL:-http://127.0.0.1:8000}"
 exec ros2 launch bari_pi_nav2_bridge bari_pi_nav2_simulation.launch.py \
   "headless:=${HEADLESS:-False}" \
   "api_base_url:=$BARI_PI_API_BASE_URL" \
-  "robot_id=${BARI_PI_ROBOT_ID:-bari-tb3-sim-01}"
+  "robot_id:=${BARI_PI_ROBOT_ID:-bari-tb3-sim-01}"
