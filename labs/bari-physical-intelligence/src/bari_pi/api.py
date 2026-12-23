@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
 from .db import AuditRow, ExecutionRow, ObservationRow, build_database
 from .digital_twin import DigitalTwinProjector
+from .scenarios import build_scenario
 
 
 class ObservationIn(BaseModel):
@@ -133,6 +134,14 @@ class TwinStateOut(BaseModel):
     recommendation: str
     observed_at: datetime
     evaluated_at: datetime
+
+
+class ScenarioRunOut(BaseModel):
+    run_id: str
+    scenario_name: str
+    generated_events: int
+    states: list[TwinStateOut]
+    created_at: datetime
 
 
 def _utc_now() -> datetime:
@@ -316,6 +325,62 @@ def create_app(
                 evaluated_at=state.evaluated_at,
             ))
         return states
+
+    @app.post(
+        "/v1/simulations/scenarios/{scenario_name}",
+        response_model=ScenarioRunOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def run_simulation_scenario(
+        scenario_name: str,
+        session: Session = Depends(session_dependency),
+    ):
+        created_at = _utc_now()
+        try:
+            events = build_scenario(scenario_name, created_at)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="Unknown simulation scenario") from exc
+
+        run_id = str(uuid.uuid4())
+        records = []
+        states = []
+        projector = DigitalTwinProjector()
+        for event in events:
+            event_id = f"{run_id}-{event.event_id}"
+            records.append(ObservationRow(
+                event_id=event_id,
+                domain=event.domain.value,
+                source_id=event.source_id,
+                metric=event.metric,
+                value=event.value,
+                unit=event.unit,
+                observed_at=event.observed_at.isoformat(),
+                quality=event.quality,
+                received_at=created_at.isoformat(),
+            ))
+            state = projector.project(event, created_at)
+            states.append(TwinStateOut(
+                domain=state.domain,
+                asset_id=state.asset_id,
+                metric=state.metric,
+                value=state.value,
+                unit=state.unit,
+                risk_level=state.risk_level.value,
+                recommendation=state.recommendation,
+                observed_at=state.observed_at,
+                evaluated_at=state.evaluated_at,
+            ))
+
+        session.add_all(records)
+        session.commit()
+        return ScenarioRunOut(
+            run_id=run_id,
+            scenario_name=scenario_name,
+            generated_events=len(records),
+            states=states,
+            created_at=created_at,
+        )
 
     @app.post(
         "/v1/actions/evaluate",
