@@ -14,7 +14,7 @@ import uuid
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -402,6 +402,30 @@ class Ros2MissionTelemetryOut(Ros2MissionTelemetryIn):
     received_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class Ros2MissionSummaryOut(BaseModel):
+    mission_id: str
+    robot_id: str
+    mission_status: str
+    simulation_only: bool
+    telemetry_sample_count: int
+    first_sequence: int | None
+    last_sequence: int | None
+    first_observed_at: datetime | None
+    last_observed_at: datetime | None
+    telemetry_span_seconds: float | None
+    first_distance_remaining_m: float | None
+    latest_distance_remaining_m: float | None
+    distance_remaining_reduction_m: float | None
+    max_number_of_recoveries: int | None
+    latest_current_x: float | None
+    latest_current_y: float | None
+    latest_current_yaw_rad: float | None
+    mean_abs_position_tracking_error_m: float | None
+    max_abs_position_tracking_error_m: float | None
+    mean_abs_heading_tracking_error_rad: float | None
+    max_abs_heading_tracking_error_rad: float | None
 
 
 class Ros2MissionOut(BaseModel):
@@ -1150,6 +1174,103 @@ def create_app(
                 return to_output(existing)
             raise HTTPException(status_code=409, detail="telemetry sequence conflicts with an existing sample") from exc
         return to_output(row)
+
+    @app.get(
+        "/v1/ros2/simulated-missions/{mission_id}/summary",
+        response_model=Ros2MissionSummaryOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def summarize_ros2_simulated_mission(
+        mission_id: str,
+        session: Session = Depends(session_dependency),
+    ):
+        mission = session.get(Ros2MissionRow, mission_id)
+        if mission is None:
+            raise HTTPException(status_code=404, detail="mission not found")
+
+        metrics = session.execute(
+            select(
+                func.count(Nav2MissionTelemetryRow.telemetry_id),
+                func.min(Nav2MissionTelemetryRow.sequence),
+                func.max(Nav2MissionTelemetryRow.sequence),
+                func.max(Nav2MissionTelemetryRow.number_of_recoveries),
+                func.avg(func.abs(Nav2MissionTelemetryRow.position_tracking_error_m)),
+                func.max(func.abs(Nav2MissionTelemetryRow.position_tracking_error_m)),
+                func.avg(func.abs(Nav2MissionTelemetryRow.heading_tracking_error_rad)),
+                func.max(func.abs(Nav2MissionTelemetryRow.heading_tracking_error_rad)),
+            ).where(Nav2MissionTelemetryRow.mission_id == mission_id)
+        ).one()
+        sample_count, first_sequence, last_sequence, max_recoveries, mean_position_error, max_position_error, mean_heading_error, max_heading_error = metrics
+
+        first_sample = session.scalar(
+            select(Nav2MissionTelemetryRow)
+            .where(Nav2MissionTelemetryRow.mission_id == mission_id)
+            .order_by(Nav2MissionTelemetryRow.sequence.asc())
+            .limit(1)
+        )
+        latest_sample = session.scalar(
+            select(Nav2MissionTelemetryRow)
+            .where(Nav2MissionTelemetryRow.mission_id == mission_id)
+            .order_by(Nav2MissionTelemetryRow.sequence.desc())
+            .limit(1)
+        )
+        first_distance_sample = session.scalar(
+            select(Nav2MissionTelemetryRow)
+            .where(
+                Nav2MissionTelemetryRow.mission_id == mission_id,
+                Nav2MissionTelemetryRow.distance_remaining_m.is_not(None),
+            )
+            .order_by(Nav2MissionTelemetryRow.sequence.asc())
+            .limit(1)
+        )
+        latest_distance_sample = session.scalar(
+            select(Nav2MissionTelemetryRow)
+            .where(
+                Nav2MissionTelemetryRow.mission_id == mission_id,
+                Nav2MissionTelemetryRow.distance_remaining_m.is_not(None),
+            )
+            .order_by(Nav2MissionTelemetryRow.sequence.desc())
+            .limit(1)
+        )
+
+        first_observed = datetime.fromisoformat(first_sample.observed_at) if first_sample else None
+        last_observed = datetime.fromisoformat(latest_sample.observed_at) if latest_sample else None
+        span_seconds = (
+            (last_observed - first_observed).total_seconds()
+            if first_observed is not None and last_observed is not None
+            else None
+        )
+        first_distance = first_distance_sample.distance_remaining_m if first_distance_sample else None
+        latest_distance = latest_distance_sample.distance_remaining_m if latest_distance_sample else None
+        distance_reduction = (
+            first_distance - latest_distance
+            if first_distance is not None and latest_distance is not None
+            else None
+        )
+
+        return Ros2MissionSummaryOut(
+            mission_id=mission.mission_id,
+            robot_id=mission.robot_id,
+            mission_status=mission.status,
+            simulation_only=mission.simulation_only,
+            telemetry_sample_count=sample_count,
+            first_sequence=first_sequence,
+            last_sequence=last_sequence,
+            first_observed_at=first_observed,
+            last_observed_at=last_observed,
+            telemetry_span_seconds=span_seconds,
+            first_distance_remaining_m=first_distance,
+            latest_distance_remaining_m=latest_distance,
+            distance_remaining_reduction_m=distance_reduction,
+            max_number_of_recoveries=max_recoveries,
+            latest_current_x=latest_sample.current_x if latest_sample else None,
+            latest_current_y=latest_sample.current_y if latest_sample else None,
+            latest_current_yaw_rad=latest_sample.current_yaw_rad if latest_sample else None,
+            mean_abs_position_tracking_error_m=mean_position_error,
+            max_abs_position_tracking_error_m=max_position_error,
+            mean_abs_heading_tracking_error_rad=mean_heading_error,
+            max_abs_heading_tracking_error_rad=max_heading_error,
+        )
 
     @app.get(
         "/v1/ros2/simulated-missions/{mission_id}/telemetry",
