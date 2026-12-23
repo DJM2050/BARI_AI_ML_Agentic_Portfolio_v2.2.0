@@ -381,6 +381,8 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
     def test_ros2_mission_requires_explicit_simulation_only_and_map_frame(self):
         not_simulated = self._create_ros2_mission(simulation_only=False)
         self.assertEqual(not_simulated.status_code, 422)
+        string_flag = self._create_ros2_mission(simulation_only="true")
+        self.assertEqual(string_flag.status_code, 422)
         wrong_frame = self._create_ros2_mission(frame_id="odom")
         self.assertEqual(wrong_frame.status_code, 422)
         outside_bounds = self._create_ros2_mission(target_x=12.0)
