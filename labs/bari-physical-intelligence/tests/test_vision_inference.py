@@ -1,3 +1,4 @@
+import hashlib
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -68,7 +69,10 @@ class YOLODetectorProviderTests(unittest.TestCase):
         self.assertEqual(frame.image_width, 200)
         self.assertEqual(frame.image_height, 100)
         self.assertEqual(frame.model_id, "ultralytics-yolo")
-        self.assertTrue(frame.model_version.startswith("sha256:"))
+        self.assertEqual(
+            frame.model_version,
+            f"sha256:{hashlib.sha256(self.weights.read_bytes()).hexdigest()}",
+        )
         self.assertEqual(len(frame.detections), 1)
         detection = frame.detections[0]
         self.assertEqual(detection.label, "damaged_cable")
@@ -83,6 +87,27 @@ class YOLODetectorProviderTests(unittest.TestCase):
         evaluated = evaluate_inspection(frame, minimum_confidence=0.6)
         self.assertEqual(evaluated.risk, InspectionRisk.CRITICAL)
         self.assertEqual(evaluated.findings[0].label, "damaged_cable")
+
+    def test_expected_model_hash_is_verified_before_loading(self):
+        expected = hashlib.sha256(self.weights.read_bytes()).hexdigest()
+        provider = YOLODetectorProvider(
+            self.weights,
+            model_factory=lambda _path: self.fake_model,
+            expected_sha256=expected,
+        )
+        self.assertEqual(provider.model_sha256, expected)
+        with self.assertRaises(ValueError):
+            YOLODetectorProvider(
+                self.weights,
+                model_factory=lambda _path: self.fake_model,
+                expected_sha256="0" * 64,
+            )
+        with self.assertRaises(ValueError):
+            YOLODetectorProvider(
+                self.weights,
+                model_factory=lambda _path: self.fake_model,
+                expected_sha256="not-a-hash",
+            )
 
     def test_model_and_image_inputs_must_be_local_supported_files(self):
         with self.assertRaises(ValueError):
