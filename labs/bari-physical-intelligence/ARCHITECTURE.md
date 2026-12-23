@@ -4,28 +4,39 @@
 
 Hybrid deployment is the target topology:
 
-- **Edge/on-premises:** sensor gateways, protocol adapters, local event buffering, local policy enforcement and simulation/robotics runtimes.
-- **Private platform:** identity, event backbone, digital-twin state, orchestration, audit ledger and operational APIs.
+- **Edge/on-premises:** sensor gateways, protocol adapters, local event buffering and local policy enforcement. Any future actuation path must remain isolated behind independent safety controls.
+- **Private platform:** authenticated API ingress, event persistence, digital-twin state projection, policy decisions, audit records and operational dashboards.
 - **Cloud (optional):** model training, fleet analytics, model registry and cross-site reporting using governed, minimized data.
 
-The system must remain safe and operationally bounded during WAN/cloud loss. Cloud services are not in the actuator safety path.
+The current runnable service is a single-process FastAPI/SQLAlchemy reference implementation. SQLite is the local default; PostgreSQL is supported through the optional psycopg driver. No distributed event bus, HA deployment or cloud workload is connected yet.
 
-## Logical layers
+## Implemented service slice
 
-1. Device and protocol adapters: ROS 2, MQTT, OPC UA, REST and vendor-specific gateways.
-2. Canonical observation/event contracts: timestamped, typed, source-attributed and validated.
-3. Perception: computer vision, thermal analytics, telemetry and spatial inputs.
-4. Intelligence: anomaly detection, predictive models, multimodal reasoning and digital-twin context.
-5. Policy and orchestration: deterministic authorization, risk tiering, workflow and approval.
-6. Execution adapters: simulation first; physical adapters require independent safety engineering and acceptance.
-7. Governance and observability: identity, audit, metrics, model lineage and incident evidence.
+1. **API ingress:** FastAPI endpoints with an explicitly configured shared API key.
+2. **Contracts:** typed domain observations with unique event IDs, finite values, quality bounds and timezone-aware timestamps.
+3. **Persistence:** SQLAlchemy records for observations, decision audits and simulated executions.
+4. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
+5. **Policy:** deterministic exact-action/exact-target approval check for consequential simulation requests.
+6. **Simulation:** allowed actions create a persistent SIMULATED execution record only.
+7. **Tests:** unit and API integration tests exercise cross-domain states, validation, duplicate events, authorization and audit behavior.
+
+## Logical layers and future adapters
+
+- Device/protocol adapters: ROS 2, MQTT, OPC UA, REST and vendor-specific gateways (planned).
+- Perception: computer vision, thermal analytics, telemetry and spatial inputs (planned domain integrations).
+- Intelligence: anomaly detection, predictive models, multimodal reasoning and richer digital-twin context (planned).
+- Policy and orchestration: deterministic authorization, risk tiering, workflow and trusted approval verification.
+- Execution adapters: simulation first; physical adapters require independent safety engineering, hardware-in-the-loop testing and formal acceptance.
+- Governance and observability: identity, audit, metrics, model lineage and incident evidence.
 
 ## Domain separation
 
-Robotics, telecom and facilities are bounded domain adapters over shared platform contracts. Domain-specific units, thresholds, maintenance procedures and safety envelopes must never be inferred from another domain.
+Robotics, telecom and facilities are bounded domain adapters over shared platform contracts. The first twin projector uses explicit sample rules for robot battery, telecom cabinet temperature and facility rack inlet temperature. These thresholds are illustrative and must be replaced with engineering-approved limits for each asset class and operating environment. Unknown metrics and unit mismatches produce UNKNOWN, never a presumed safe state.
 
 ## Data flow
 
-Observation -> validation -> normalization -> correlation -> risk assessment -> policy decision -> recommendation or approval request -> simulation execution -> immutable-style event record.
+Observation -> validation -> persistence -> twin projection -> policy decision -> recommendation or approval request -> simulation record -> audit review.
 
-The current lab implements a deterministic in-process slice of this flow. It is not yet a distributed service.
+## Non-goals of this increment
+
+The implementation is not a full 3D digital twin, physics engine, autonomous-control system, trained anomaly detector, enterprise IAM integration, tamper-proof ledger or production OT gateway. Those require separate designs and acceptance evidence.
