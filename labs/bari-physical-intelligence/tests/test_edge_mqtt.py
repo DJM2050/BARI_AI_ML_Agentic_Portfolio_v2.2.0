@@ -209,6 +209,7 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
             "CapabilityBoundingSet=",
             "StateDirectory=bari-pi-edge",
             "Restart=on-failure",
+            "TimeoutStopSec=120",
         ):
             self.assertIn(required, unit)
         self.assertIn("BARI_PI_MQTT_CA_CERTS=", env_example)
@@ -216,6 +217,10 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
         self.assertIn("replace-with-secret-from-approved-secret-manager", env_example)
         self.assertNotIn("BEGIN PRIVATE KEY", env_example)
         self.assertNotIn("BEGIN CERTIFICATE", env_example)
+        runner = (root / "src/bari_pi/edge_mqtt_runner.py").read_text(encoding="utf-8")
+        self.assertIn("signal.signal(signal.SIGTERM", runner)
+        self.assertIn("batch_size = _integer(\"BARI_PI_EDGE_FLUSH_BATCH_SIZE\", 10, 1, 10)", runner)
+        self.assertIn("flusher.join()", runner)
 
     def test_plaintext_insecure_auth_and_bad_certificate_configs_are_rejected(self):
         with self.assertRaises(ValueError):
