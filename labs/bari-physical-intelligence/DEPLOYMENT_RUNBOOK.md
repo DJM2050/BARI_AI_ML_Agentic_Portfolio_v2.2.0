@@ -47,6 +47,12 @@ The health endpoint checks database connectivity. The authenticated API endpoint
 - The container entrypoint applies Alembic migrations before starting the API. Review new migration scripts and back up the database before every upgrade.
 - Preserve audit exports in a separately controlled system before relying on them for regulated or contractual evidence.
 
+## Edge gateway outbox
+
+The optional edge outbox is a separate local SQLite component; it is not part of the API/PostgreSQL Compose service. Install the package on the edge host, create a protected persistent directory for the SQLite database, and run the callback and flusher from a supervised gateway process. Follow [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) and [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md).
+
+The edge host owns MQTT client lifecycle, broker TLS/mTLS, topic ACLs, reconnect behavior, a separate scheduled flush loop and queue monitoring. Restrict the database directory to the gateway service account and protect the database plus WAL/SHM files. Define disk quotas and retention before production use; the current library does not automatically expire old rows or enforce a total database size.
+
 ## ROS 2 simulation worker
 
 The ROS 2/Nav2 worker is not part of the API Compose stack. It must be installed and launched separately on a ROS 2 Lyrical + Gazebo Jetty host, following [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md). Do not attach it to a ROS domain containing physical robots or production Nav2 action servers.
