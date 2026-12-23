@@ -79,6 +79,7 @@ flowchart TD
 - API requests require an explicitly configured API key; there is no built-in default credential.
 - Consequential actions fail closed unless an approval matches the exact action and target and has not expired.
 - The API can write only a simulated execution record. It has no physical-device or vendor-control adapter.
+- The current approval envelope is caller-supplied; the named approver is not authenticated and the envelope is not signed or verified by an enterprise approval authority.
 - Database audit rows are application append-only, not cryptographically immutable or tamper-proof.
 - Physical safety functions remain independent: emergency stops, safety PLCs, certified motion controllers and hardware interlocks are outside this software's authority.
 - Simulation results are not evidence of physical safety or operational readiness.
