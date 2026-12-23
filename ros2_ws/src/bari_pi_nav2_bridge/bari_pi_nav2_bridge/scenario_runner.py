@@ -75,6 +75,11 @@ def main(args=None) -> None:
     parser.add_argument("--api-base-url", default=os.getenv("BARI_PI_API_BASE_URL", "http://127.0.0.1:8000"))
     parsed = parser.parse_args(args)
 
+    if os.getenv("BARI_PI_SIMULATION_ONLY") != "1":
+        parser.error("BARI_PI_SIMULATION_ONLY=1 must be explicitly set for the simulation scenario runner")
+    ros_domain_id = os.getenv("ROS_DOMAIN_ID", "")
+    if not ros_domain_id.isdigit() or int(ros_domain_id) > 232:
+        parser.error("ROS_DOMAIN_ID must be set to a dedicated integer from 0 to 232")
     api_key = os.getenv("BARI_PI_API_KEY", "")
     if not api_key:
         parser.error("BARI_PI_API_KEY must be set")
