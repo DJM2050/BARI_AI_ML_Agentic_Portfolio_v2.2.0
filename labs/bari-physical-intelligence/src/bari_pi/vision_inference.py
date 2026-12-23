@@ -29,6 +29,7 @@ class YOLODetectorProvider:
         *,
         model_factory: Callable[[str], Any] | None = None,
         label_map: dict[str, str] | None = None,
+        expected_sha256: str | None = None,
         max_image_bytes: int = 50 * 1024 * 1024,
     ):
         path = Path(weights_path).expanduser()
@@ -53,11 +54,21 @@ class YOLODetectorProvider:
                 raise ValueError("label_map entries must contain non-empty labels up to 96 characters")
             normalized_map[source_label] = target_label
         self.label_map = normalized_map
+        if expected_sha256 is not None and (
+            not isinstance(expected_sha256, str)
+            or len(expected_sha256) != 64
+            or any(character not in "0123456789abcdefABCDEF" for character in expected_sha256)
+        ):
+            raise ValueError("expected_sha256 must be a 64-character hexadecimal digest")
         digest = sha256()
         with self.weights_path.open("rb") as stream:
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(chunk)
-        self.model_version = f"sha256:{digest.hexdigest()[:16]}"
+        actual_sha256 = digest.hexdigest()
+        if expected_sha256 is not None and actual_sha256.casefold() != expected_sha256.casefold():
+            raise ValueError("model file SHA-256 does not match expected_sha256")
+        self.model_sha256 = actual_sha256
+        self.model_version = f"sha256:{actual_sha256}"
 
         if model_factory is None:
             try:
