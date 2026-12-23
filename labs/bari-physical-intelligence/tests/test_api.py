@@ -274,6 +274,91 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         )
         self.assertEqual(invalid.status_code, 422)
 
+    def test_vision_inspection_api_evaluates_and_persists_domain_finding(self):
+        payload = {
+            "frame_id": "tower-frame-001",
+            "domain": "telecom",
+            "source_id": "tower-site-01",
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+            "image_width": 1920,
+            "image_height": 1080,
+            "model_id": "synthetic-detector",
+            "model_version": "fixture-1",
+            "detections": [
+                {
+                    "label": "damaged_cable",
+                    "confidence": 0.94,
+                    "bounding_box": {
+                        "x_min": 0.1, "y_min": 0.2, "x_max": 0.5, "y_max": 0.7
+                    },
+                }
+            ],
+        }
+        created = self.client.post("/v1/inspections/evaluate", json=payload, headers=self.headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        result = created.json()
+        self.assertEqual(result["risk"], "critical")
+        self.assertEqual(result["findings"][0]["severity"], "critical")
+
+        history = self.client.get(
+            "/v1/inspections?domain=telecom&source_id=tower-site-01",
+            headers=self.headers,
+        )
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(len(history.json()), 1)
+        self.assertEqual(history.json()[0]["inspection_id"], result["inspection_id"])
+
+    def test_vision_inspection_api_rejects_invalid_boxes_and_naive_timestamps(self):
+        payload = {
+            "frame_id": "facility-frame-001",
+            "domain": "facilities",
+            "source_id": "dc-rack-01",
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+            "image_width": 1280,
+            "image_height": 720,
+            "model_id": "synthetic-detector",
+            "model_version": "fixture-1",
+            "detections": [
+                {
+                    "label": "hot_spot",
+                    "confidence": 0.9,
+                    "bounding_box": {
+                        "x_min": 0.8, "y_min": 0.2, "x_max": 0.3, "y_max": 0.7
+                    },
+                }
+            ],
+        }
+        invalid_box = self.client.post("/v1/inspections/evaluate", json=payload, headers=self.headers)
+        self.assertEqual(invalid_box.status_code, 422)
+        payload["detections"] = []
+        payload["captured_at"] = "2026-12-23T10:00:00"
+        naive_time = self.client.post("/v1/inspections/evaluate", json=payload, headers=self.headers)
+        self.assertEqual(naive_time.status_code, 422)
+
+    def test_vision_inspection_unmapped_detection_returns_unknown(self):
+        payload = {
+            "frame_id": "robot-frame-unknown",
+            "domain": "robotics",
+            "source_id": "robot-lab-01",
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+            "image_width": 640,
+            "image_height": 480,
+            "model_id": "synthetic-detector",
+            "model_version": "fixture-1",
+            "detections": [
+                {
+                    "label": "unmapped_component",
+                    "confidence": 0.99,
+                    "bounding_box": {
+                        "x_min": 0.1, "y_min": 0.1, "x_max": 0.4, "y_max": 0.4
+                    },
+                }
+            ],
+        }
+        response = self.client.post("/v1/inspections/evaluate", json=payload, headers=self.headers)
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()["risk"], "unknown")
+
     def test_invalid_or_naive_timestamp_is_rejected(self):
         payload = {
             "event_id": "evt-naive",
