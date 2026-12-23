@@ -83,6 +83,7 @@ bari-pi
 | `GET /v1/assets/{asset_id}` | Retrieve a canonical asset record |
 | `GET /v1/assets/{asset_id}/children` | List direct child assets |
 | `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
+| `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
 | `POST /v1/assets/{asset_id}/retire` | Soft-retire an asset while preserving history; active children must be retired first |
 | `POST /v1/observations` | Validate and persist a domain observation with optional canonical `asset_id`; exact-content retries are idempotent (HTTP 200), changed-content event ID reuse conflicts (HTTP 409) |
