@@ -1011,13 +1011,20 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
         )
         self.assertEqual(excessive_limit.status_code, 422)
 
+        future_end = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+        future_start = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+        future_range = self.client.get(
+            f"/v1/twin/history?start={future_start}&end={future_end}", headers=self.headers
+        )
+        self.assertEqual(future_range.status_code, 422)
+
     def test_timeseries_api_buckets_persisted_observations(self):
         unauthorized = self.client.get("/v1/analytics/timeseries")
         self.assertEqual(unauthorized.status_code, 401)
 
         now = datetime.now(timezone.utc)
         start = now - timedelta(hours=6)
-        same_bucket = now - timedelta(hours=4)
+        same_bucket = (now - timedelta(hours=4)).replace(minute=10, second=0, microsecond=0)
         rows = [
             ("timeseries-1", 10.0, same_bucket),
             ("timeseries-2", 14.0, same_bucket + timedelta(minutes=5)),
@@ -1074,6 +1081,14 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
             "/v1/analytics/timeseries?limit=5001", headers=self.headers
         )
         self.assertEqual(excessive_limit.status_code, 422)
+
+        future_end = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+        future_start = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+        future_range = self.client.get(
+            f"/v1/analytics/timeseries?start={future_start}&end={future_end}",
+            headers=self.headers,
+        )
+        self.assertEqual(future_range.status_code, 422)
 
     def test_anomaly_analytics_is_authenticated_and_explains_robust_deviation(self):
         unauthorized = self.client.get("/v1/analytics/anomalies")
