@@ -221,6 +221,14 @@ class AssetRegistryApiTests(unittest.TestCase):
         self.assertEqual(batch.status_code, 201, batch.text)
         self.assertEqual(batch.json()["observations"][0]["asset_id"], asset_id)
 
+        asset_history = self.client.get(
+            f"/v1/assets/{asset_id}/observations?metric=inlet_temperature",
+            headers=self.headers,
+        )
+        self.assertEqual(asset_history.status_code, 200, asset_history.text)
+        self.assertEqual(asset_history.json()["total"], 2)
+        self.assertTrue(all(item["asset_id"] == asset_id for item in asset_history.json()["observations"]))
+
         retired = self.client.post(
             f"/v1/assets/{asset_id}/retire",
             json={"reason": "asset replaced"},
@@ -239,6 +247,11 @@ class AssetRegistryApiTests(unittest.TestCase):
             headers=self.headers,
         )
         self.assertEqual(after_retire.status_code, 409)
+        retired_history = self.client.get(
+            f"/v1/assets/{asset_id}/observations", headers=self.headers
+        )
+        self.assertEqual(retired_history.status_code, 200)
+        self.assertEqual(retired_history.json()["total"], 2)
 
     def test_inspection_can_be_linked_to_registered_asset(self):
         registered = self.create_asset(tag="CABINET-VISION-01")
