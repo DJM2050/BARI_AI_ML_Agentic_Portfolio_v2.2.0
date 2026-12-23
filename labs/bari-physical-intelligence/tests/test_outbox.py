@@ -45,6 +45,12 @@ class DurableObservationOutboxTests(unittest.TestCase):
         self.assertEqual(delivered[0].event_id, "edge-event-01")
         reopened.close()
 
+    def test_missing_parent_directory_is_created_for_file_backed_outbox(self):
+        nested_path = self.temp_dir.name + "/var/lib/bari/edge/outbox.sqlite"
+        with DurableObservationOutbox(nested_path) as outbox:
+            self.assertTrue(outbox.enqueue(self.event("nested-path-event")))
+            self.assertEqual(outbox.status()["pending_count"], 1)
+
     def test_enqueue_is_idempotent_and_rejects_changed_content(self):
         with DurableObservationOutbox(self.path) as outbox:
             self.assertTrue(outbox.enqueue(self.event()))
