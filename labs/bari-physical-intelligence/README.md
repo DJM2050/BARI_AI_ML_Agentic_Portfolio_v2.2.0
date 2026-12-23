@@ -18,6 +18,7 @@ This implementation is an additive platform lab within the canonical BARI Techno
 | Audit and simulated execution persistence | Implemented |
 | Rules-based cross-domain digital-twin state projection | Implemented |
 | Automated unit, digital-twin and API integration tests | Included |
+| Non-root container and private PostgreSQL Compose template | Included |
 | ROS 2, Gazebo, Isaac Sim adapters | Planned; not connected |
 | Drone/robot hardware and real facility integrations | Not connected |
 | Production deployment, tamper-proof audit and certification | Not claimed |
@@ -38,6 +39,8 @@ bari-pi-api
 OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. The API binds to localhost by default. Set `BARI_PI_HOST` and `BARI_PI_PORT` explicitly for a controlled deployment.
 
 For PostgreSQL, install `python -m pip install -e ".[api,postgres,dev]"` and use a URL such as `postgresql+psycopg://user:password@db-host:5432/bari_pi`. Supply credentials through a secret manager or protected environment; do not commit secrets.
+
+For a local containerized hybrid reference stack, copy `.env.example` to `.env`, set its secrets, then run `docker compose up --build -d`. See the [deployment runbook](DEPLOYMENT_RUNBOOK.md). The sample publishes the API on host loopback and keeps PostgreSQL off host ports.
 
 Run tests and the synthetic CLI:
 
@@ -94,4 +97,5 @@ flowchart TD
 - [Architecture](ARCHITECTURE.md)
 - [Security and governance](SECURITY_AND_GOVERNANCE.md)
 - [Safety case](SAFETY_CASE.md)
+- [Deployment runbook](DEPLOYMENT_RUNBOOK.md)
 - [Roadmap](ROADMAP.md)
