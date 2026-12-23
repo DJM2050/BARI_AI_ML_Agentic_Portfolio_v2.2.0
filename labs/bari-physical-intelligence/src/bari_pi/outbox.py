@@ -21,6 +21,10 @@ class OutboxConflictError(ValueError):
     """An event ID already exists locally with different content."""
 
 
+class OutboxFullError(RuntimeError):
+    """The configured local outbox capacity has been reached."""
+
+
 @dataclass(frozen=True)
 class OutboxFlushReport:
     attempted: int
@@ -34,9 +38,12 @@ class OutboxFlushReport:
 class DurableObservationOutbox:
     """File-backed SQLite event queue with at-least-once delivery semantics."""
 
-    def __init__(self, database_path: str):
+    def __init__(self, database_path: str, *, max_events: int = 100_000):
         if not isinstance(database_path, str) or not database_path.strip():
             raise ValueError("database_path must be a non-empty path")
+        if isinstance(max_events, bool) or not isinstance(max_events, int) or not 1 <= max_events <= 1_000_000:
+            raise ValueError("max_events must be an integer between 1 and 1000000")
+        self.max_events = max_events
         self.database_path = database_path
         if database_path != ":memory:" and not database_path.startswith("file:"):
             parent = os.path.dirname(os.path.abspath(database_path))
@@ -124,6 +131,13 @@ class DurableObservationOutbox:
                     return False
                 raise OutboxConflictError(
                     "event_id already exists in the local outbox with different content"
+                )
+            total = self._connection.execute(
+                "SELECT COUNT(*) FROM observation_outbox"
+            ).fetchone()[0]
+            if int(total) >= self.max_events:
+                raise OutboxFullError(
+                    "outbox capacity reached; flush pending events or review/archive dead letters"
                 )
             self._connection.execute(
                 """
@@ -247,7 +261,7 @@ class DurableObservationOutbox:
             dead_letter_count=int(dead_count),
         )
 
-    def status(self) -> dict[str, int | str | None]:
+    def status(self) -> dict[str, int | str | bool | None]:
         with self._lock:
             pending = self._connection.execute(
                 "SELECT COUNT(*) FROM observation_outbox WHERE status = 'pending'"
@@ -258,11 +272,51 @@ class DurableObservationOutbox:
             oldest = self._connection.execute(
                 "SELECT MIN(created_at) FROM observation_outbox WHERE status = 'pending'"
             ).fetchone()[0]
+        total = int(pending) + int(dead)
         return {
             "pending_count": int(pending),
             "dead_letter_count": int(dead),
+            "total_count": total,
+            "max_events": self.max_events,
+            "capacity_reached": total >= self.max_events,
             "oldest_pending_at": oldest,
         }
+
+    def prometheus_metrics(self, *, now: datetime | None = None) -> str:
+        """Return bounded Prometheus gauges for embedding in a local edge exporter."""
+        current = self._now(now)
+        status = self.status()
+        oldest = status["oldest_pending_at"]
+        age_seconds = 0.0
+        if oldest:
+            oldest_time = self._now(datetime.fromisoformat(str(oldest)))
+            age_seconds = max(0.0, (current - oldest_time).total_seconds())
+        return "\\n".join([
+            "# HELP bari_pi_edge_outbox_pending_events Pending durable edge observations.",
+            "# TYPE bari_pi_edge_outbox_pending_events gauge",
+            f"bari_pi_edge_outbox_pending_events {status['pending_count']}",
+            "# HELP bari_pi_edge_outbox_dead_letter_events Dead-lettered edge observations.",
+            "# TYPE bari_pi_edge_outbox_dead_letter_events gauge",
+            f"bari_pi_edge_outbox_dead_letter_events {status['dead_letter_count']}",
+            "# HELP bari_pi_edge_outbox_oldest_pending_age_seconds Age of the oldest pending observation.",
+            "# TYPE bari_pi_edge_outbox_oldest_pending_age_seconds gauge",
+            f"bari_pi_edge_outbox_oldest_pending_age_seconds {age_seconds:.6f}",
+            "# HELP bari_pi_edge_outbox_capacity_events Configured total row capacity.",
+            "# TYPE bari_pi_edge_outbox_capacity_events gauge",
+            f"bari_pi_edge_outbox_capacity_events {self.max_events}",
+        ]) + "\\n"
+
+    def discard_dead_letter(self, event_id: str) -> bool:
+        """Permanently discard a reviewed dead letter after external evidence retention."""
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("event_id is required")
+        with self._lock:
+            result = self._connection.execute(
+                "DELETE FROM observation_outbox WHERE event_id = ? AND status = 'dead_letter'",
+                (event_id,),
+            )
+            self._connection.commit()
+            return result.rowcount == 1
 
     def list_dead_letters(self, limit: int = 100) -> list[dict[str, str | int | None]]:
         if not 1 <= limit <= 500:
