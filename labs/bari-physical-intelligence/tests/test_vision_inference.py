@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from bari_pi.core import Domain
+from bari_pi.vision import InspectionRisk, evaluate_inspection
 from bari_pi.vision_inference import YOLODetectorProvider
 
 
@@ -78,6 +79,10 @@ class YOLODetectorProviderTests(unittest.TestCase):
         self.assertEqual(self.fake_model.options["source"], str(self.image.resolve()))
         self.assertFalse(self.fake_model.options["save"])
         self.assertFalse(self.fake_model.options["verbose"])
+
+        evaluated = evaluate_inspection(frame, minimum_confidence=0.6)
+        self.assertEqual(evaluated.risk, InspectionRisk.CRITICAL)
+        self.assertEqual(evaluated.findings[0].label, "damaged_cable")
 
     def test_model_and_image_inputs_must_be_local_supported_files(self):
         with self.assertRaises(ValueError):
