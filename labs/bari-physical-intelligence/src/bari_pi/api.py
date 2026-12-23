@@ -5,7 +5,7 @@ simulation executor. No route can address physical hardware.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hmac
 import json
 import math
@@ -14,12 +14,12 @@ import uuid
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AuditRow, ExecutionRow, InspectionRunRow, ObservationRow, RobotMissionRow, build_database
+from .db import AuditRow, ExecutionRow, InspectionRunRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
@@ -253,6 +253,94 @@ class InspectionOut(BaseModel):
     explanation: str
     evaluated_at: datetime
     created_at: datetime
+
+
+class Ros2MissionCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    mission_id: str = Field(min_length=36, max_length=36)
+    robot_id: str = Field(min_length=1, max_length=128)
+    frame_id: str = Field(default="map", min_length=1, max_length=32)
+    target_x: float = Field(ge=-10.0, le=10.0)
+    target_y: float = Field(ge=-10.0, le=10.0)
+    target_yaw: float = Field(ge=-3.141593, le=3.141593)
+    simulation_only: bool
+    expires_at: datetime
+
+    @field_validator("mission_id")
+    @classmethod
+    def mission_id_must_be_uuid(cls, value: str) -> str:
+        try:
+            return str(uuid.UUID(value))
+        except ValueError as exc:
+            raise ValueError("mission_id must be a UUID") from exc
+
+    @field_validator("frame_id")
+    @classmethod
+    def frame_must_be_map(cls, value: str) -> str:
+        if value != "map":
+            raise ValueError("only the map frame is supported")
+        return value
+
+    @field_validator("target_x", "target_y", "target_yaw")
+    @classmethod
+    def coordinates_must_be_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("goal coordinates must be finite")
+        return value
+
+    @field_validator("expires_at")
+    @classmethod
+    def expiry_must_be_bounded_and_aware(cls, value: datetime) -> datetime:
+        now = _utc_now()
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must include a timezone offset")
+        value = value.astimezone(timezone.utc)
+        if value <= now or value > now + timedelta(minutes=30):
+            raise ValueError("expires_at must be in the next 30 minutes")
+        return value
+
+    @field_validator("simulation_only")
+    @classmethod
+    def require_simulation_only(cls, value: bool) -> bool:
+        if value is not True:
+            raise ValueError("ROS 2 mission execution is restricted to simulation_only=true")
+        return value
+
+
+class Ros2MissionClaimIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    worker_id: str = Field(min_length=1, max_length=128)
+
+
+class Ros2MissionStatusIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    worker_id: str = Field(min_length=1, max_length=128)
+    status: str
+    result_message: str = Field(default="", max_length=512)
+
+    @field_validator("status")
+    @classmethod
+    def status_must_be_allowed(cls, value: str) -> str:
+        if value not in {"running", "succeeded", "failed", "canceled"}:
+            raise ValueError("unsupported ROS 2 mission status")
+        return value
+
+
+class Ros2MissionOut(BaseModel):
+    mission_id: str
+    robot_id: str
+    frame_id: str
+    target_x: float
+    target_y: float
+    target_yaw: float
+    simulation_only: bool
+    status: str
+    expires_at: datetime
+    claimed_by: str | None
+    result_message: str
+    created_at: datetime
+    updated_at: datetime
 
 
 def _utc_now() -> datetime:
@@ -694,6 +782,181 @@ def create_app(
             )
             for row in rows
         ]
+
+    @app.post(
+        "/v1/ros2/simulated-missions",
+        response_model=Ros2MissionOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def create_ros2_simulated_mission(
+        payload: Ros2MissionCreate,
+        session: Session = Depends(session_dependency),
+    ):
+        now = _utc_now()
+        row = Ros2MissionRow(
+            mission_id=payload.mission_id,
+            robot_id=payload.robot_id,
+            frame_id=payload.frame_id,
+            target_x=payload.target_x,
+            target_y=payload.target_y,
+            target_yaw=payload.target_yaw,
+            simulation_only=True,
+            status="queued",
+            expires_at=payload.expires_at.astimezone(timezone.utc).isoformat(),
+            claimed_by=None,
+            result_message="",
+            created_at=now.isoformat(),
+            updated_at=now.isoformat(),
+        )
+        session.add(row)
+        try:
+            session.commit()
+            session.refresh(row)
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="mission_id already exists") from exc
+        return Ros2MissionOut(
+            mission_id=row.mission_id,
+            robot_id=row.robot_id,
+            frame_id=row.frame_id,
+            target_x=row.target_x,
+            target_y=row.target_y,
+            target_yaw=row.target_yaw,
+            simulation_only=row.simulation_only,
+            status=row.status,
+            expires_at=datetime.fromisoformat(row.expires_at),
+            claimed_by=row.claimed_by,
+            result_message=row.result_message,
+            created_at=datetime.fromisoformat(row.created_at),
+            updated_at=datetime.fromisoformat(row.updated_at),
+        )
+
+    @app.get(
+        "/v1/ros2/simulated-missions",
+        response_model=list[Ros2MissionOut],
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_ros2_simulated_missions(
+        mission_status: str | None = Query(default=None, alias="status"),
+        robot_id: str | None = Query(default=None, min_length=1, max_length=128),
+        limit: int = Query(default=100, ge=1, le=500),
+        session: Session = Depends(session_dependency),
+    ):
+        allowed_statuses = {"queued", "claimed", "running", "succeeded", "failed", "canceled"}
+        if mission_status is not None and mission_status not in allowed_statuses:
+            raise HTTPException(status_code=422, detail="unsupported mission status filter")
+        statement = select(Ros2MissionRow).order_by(Ros2MissionRow.created_at.asc()).limit(limit)
+        if mission_status is not None:
+            statement = statement.where(Ros2MissionRow.status == mission_status)
+        if robot_id is not None:
+            statement = statement.where(Ros2MissionRow.robot_id == robot_id)
+        rows = list(session.scalars(statement))
+        return [
+            Ros2MissionOut(
+                mission_id=row.mission_id,
+                robot_id=row.robot_id,
+                frame_id=row.frame_id,
+                target_x=row.target_x,
+                target_y=row.target_y,
+                target_yaw=row.target_yaw,
+                simulation_only=row.simulation_only,
+                status=row.status,
+                expires_at=datetime.fromisoformat(row.expires_at),
+                claimed_by=row.claimed_by,
+                result_message=row.result_message,
+                created_at=datetime.fromisoformat(row.created_at),
+                updated_at=datetime.fromisoformat(row.updated_at),
+            )
+            for row in rows
+        ]
+
+    @app.post(
+        "/v1/ros2/simulated-missions/{mission_id}/claim",
+        response_model=Ros2MissionOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def claim_ros2_simulated_mission(
+        mission_id: str,
+        payload: Ros2MissionClaimIn,
+        session: Session = Depends(session_dependency),
+    ):
+        now = _utc_now()
+        result = session.execute(
+            update(Ros2MissionRow)
+            .where(
+                Ros2MissionRow.mission_id == mission_id,
+                Ros2MissionRow.status == "queued",
+                Ros2MissionRow.simulation_only.is_(True),
+                Ros2MissionRow.expires_at > now.isoformat(),
+            )
+            .values(
+                status="claimed",
+                claimed_by=payload.worker_id,
+                updated_at=now.isoformat(),
+            )
+        )
+        session.commit()
+        if result.rowcount != 1:
+            raise HTTPException(status_code=409, detail="mission unavailable, expired, or already claimed")
+        row = session.get(Ros2MissionRow, mission_id)
+        return Ros2MissionOut(
+            mission_id=row.mission_id,
+            robot_id=row.robot_id,
+            frame_id=row.frame_id,
+            target_x=row.target_x,
+            target_y=row.target_y,
+            target_yaw=row.target_yaw,
+            simulation_only=row.simulation_only,
+            status=row.status,
+            expires_at=datetime.fromisoformat(row.expires_at),
+            claimed_by=row.claimed_by,
+            result_message=row.result_message,
+            created_at=datetime.fromisoformat(row.created_at),
+            updated_at=datetime.fromisoformat(row.updated_at),
+        )
+
+    @app.post(
+        "/v1/ros2/simulated-missions/{mission_id}/status",
+        response_model=Ros2MissionOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def update_ros2_simulated_mission_status(
+        mission_id: str,
+        payload: Ros2MissionStatusIn,
+        session: Session = Depends(session_dependency),
+    ):
+        row = session.get(Ros2MissionRow, mission_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="mission not found")
+        if row.claimed_by != payload.worker_id:
+            raise HTTPException(status_code=403, detail="mission is not claimed by this worker")
+        allowed_transitions = {
+            "claimed": {"running", "failed", "canceled"},
+            "running": {"succeeded", "failed", "canceled"},
+        }
+        if payload.status not in allowed_transitions.get(row.status, set()):
+            raise HTTPException(status_code=409, detail="invalid mission status transition")
+        row.status = payload.status
+        row.result_message = payload.result_message
+        row.updated_at = _utc_now().isoformat()
+        session.commit()
+        session.refresh(row)
+        return Ros2MissionOut(
+            mission_id=row.mission_id,
+            robot_id=row.robot_id,
+            frame_id=row.frame_id,
+            target_x=row.target_x,
+            target_y=row.target_y,
+            target_yaw=row.target_yaw,
+            simulation_only=row.simulation_only,
+            status=row.status,
+            expires_at=datetime.fromisoformat(row.expires_at),
+            claimed_by=row.claimed_by,
+            result_message=row.result_message,
+            created_at=datetime.fromisoformat(row.created_at),
+            updated_at=datetime.fromisoformat(row.updated_at),
+        )
 
     @app.post(
         "/v1/actions/evaluate",
