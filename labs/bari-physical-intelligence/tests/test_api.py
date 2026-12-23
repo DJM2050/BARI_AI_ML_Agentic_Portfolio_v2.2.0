@@ -943,6 +943,74 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
             headers=self.headers,
         )
 
+    def test_twin_history_replays_chronological_risk_projection(self):
+        unauthorized = self.client.get("/v1/twin/history")
+        self.assertEqual(unauthorized.status_code, 401)
+
+        now = datetime.now(timezone.utc)
+        points = [
+            ("history-normal", 39.0, now - timedelta(hours=3)),
+            ("history-warning", 46.0, now - timedelta(hours=2)),
+            ("history-critical", 56.0, now - timedelta(hours=1)),
+        ]
+        for event_id, value, observed_at in points:
+            response = self.client.post(
+                "/v1/observations",
+                json={
+                    "event_id": event_id,
+                    "domain": "telecom",
+                    "source_id": "tower-history-01",
+                    "metric": "cabinet_temperature",
+                    "value": value,
+                    "unit": "celsius",
+                    "observed_at": observed_at.isoformat(),
+                },
+                headers=self.headers,
+            )
+            self.assertEqual(response.status_code, 201, response.text)
+
+        start_q = (now - timedelta(hours=6)).isoformat().replace("+00:00", "Z")
+        end_q = now.isoformat().replace("+00:00", "Z")
+        response = self.client.get(
+            f"/v1/twin/history?domain=telecom&source_id=tower-history-01"
+            f"&metric=cabinet_temperature&start={start_q}&end={end_q}",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        report = response.json()
+        self.assertEqual(report["returned_count"], 3)
+        self.assertFalse(report["truncated"])
+        self.assertEqual(
+            [item["risk_level"] for item in report["states"]],
+            ["normal", "warning", "critical"],
+        )
+        self.assertEqual(
+            [item["value"] for item in report["states"]],
+            [39.0, 46.0, 56.0],
+        )
+        self.assertIn("not calibrated alarms", report["interpretation"])
+
+    def test_twin_history_rejects_invalid_time_range_and_limit(self):
+        naive = self.client.get(
+            "/v1/twin/history?start=2026-12-23T00:00:00&end=2026-12-23T01:00:00",
+            headers=self.headers,
+        )
+        self.assertEqual(naive.status_code, 422)
+        reversed_range = self.client.get(
+            "/v1/twin/history?start=2026-12-23T02:00:00Z&end=2026-12-23T01:00:00Z",
+            headers=self.headers,
+        )
+        self.assertEqual(reversed_range.status_code, 422)
+        long_range = self.client.get(
+            "/v1/twin/history?start=2026-10-01T00:00:00Z&end=2026-12-23T00:00:00Z",
+            headers=self.headers,
+        )
+        self.assertEqual(long_range.status_code, 422)
+        excessive_limit = self.client.get(
+            "/v1/twin/history?limit=501", headers=self.headers
+        )
+        self.assertEqual(excessive_limit.status_code, 422)
+
     def test_timeseries_api_buckets_persisted_observations(self):
         unauthorized = self.client.get("/v1/analytics/timeseries")
         self.assertEqual(unauthorized.status_code, 401)
