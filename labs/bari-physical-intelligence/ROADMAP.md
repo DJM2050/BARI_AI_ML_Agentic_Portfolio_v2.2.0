@@ -36,6 +36,7 @@
 
 - OPC UA gateway with authenticated device identity.
 - Optional Paho MQTT 3.1.1 TLS subscriber, persistent session, QoS 1/2 manual acknowledgement after durable local enqueue, reconnect resubscription and supervised outbox flusher are implemented; validate against an approved site broker and provision mTLS/device identities, ACLs, session expiry, QoS and operational monitoring.
+- Canonical asset registry with site-scoped identity, parent-child hierarchy, soft retirement, and optional observation/inspection links is implemented; site-level authorization, device identity binding, asset reconciliation and change ledger remain future work.
 - Enterprise identity, scoped RBAC, signed approval tokens and trusted BARI ApprovalVerifier integration.
 - OpenTelemetry traces, metrics, structured logs and alerting.
 - Tenant isolation, schema evolution, backup/restore, service HA and tested disaster recovery.
