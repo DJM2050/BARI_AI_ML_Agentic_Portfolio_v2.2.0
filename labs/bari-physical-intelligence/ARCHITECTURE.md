@@ -21,7 +21,8 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 7. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
 8. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
 9. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
-10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.\n11. **Mission analytics:** read-only summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
+10. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.
+11. **Mission analytics:** read-only summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
 12. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
 
 ## Logical flow
