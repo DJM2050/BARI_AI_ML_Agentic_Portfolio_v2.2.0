@@ -73,7 +73,7 @@ Register `on_message` with the selected MQTT client after its transport and iden
 - The HTTP sink accepts 200 and 201 as successful acknowledgements. A changed-content 409 is surfaced as `DuplicateEventError` and must be investigated.
 - A sink failure does not mark the event as accepted in the process-local gateway.
 - The optional SQLite outbox persists validated events, retries with bounded exponential backoff and retains dead-letter metadata after the configured attempt limit. It is at-least-once delivery, not exactly-once transport.
-- The outbox has no scheduler, MQTT subscriber, automatic retention/TTL or disk quota. Integrators must supervise flush scheduling and monitor queue age and disk capacity.
+- The outbox has no scheduler, MQTT subscriber, automatic retention/TTL or byte-level disk quota. It enforces a configurable row capacity and exports fixed aggregate gauges, but integrators must supervise flush scheduling and monitor queue age and actual disk/WAL capacity.
 - QoS, retained-message policy, reconnect behavior, back-pressure, broker-side dead-letter storage and ordering guarantees must be selected for each environment.
 
 ## Required security controls before live broker use
