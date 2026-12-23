@@ -45,7 +45,7 @@ Validate the systemd sandbox against the target distribution before production d
 
 ## Configure
 
-Set the following values in a protected service environment or secret manager. Do not commit `.env` files containing credentials.
+Set the following values in a protected service environment or secret manager. The service-level flush batch and API timeout are deliberately capped so systemd shutdown has a bounded completion window. Do not commit `.env` files containing credentials.
 
 | Variable | Required | Meaning |
 |---|---|---|
@@ -64,8 +64,9 @@ Set the following values in a protected service environment or secret manager. D
 | `BARI_PI_EDGE_OUTBOX_PATH` | Yes | Persistent writable SQLite file path |
 | `BARI_PI_EDGE_OUTBOX_MAX_EVENTS` | No | Total queue row cap; default 100,000 |
 | `BARI_PI_EDGE_FLUSH_INTERVAL_SECONDS` | No | Background flush interval, 0.5–3600 seconds; default 5 |
-| `BARI_PI_EDGE_FLUSH_BATCH_SIZE` | No | Flush size 1–250; default 50 |
+| `BARI_PI_EDGE_FLUSH_BATCH_SIZE` | No | Service flush size 1–10; default 10 |
 | `BARI_PI_EDGE_FLUSH_MAX_ATTEMPTS` | No | Retry attempts 1–20; default 8 |
+| `BARI_PI_API_TIMEOUT_SECONDS` | No | HTTPS request timeout 1–10 seconds; default 5 |
 
 ## Run
 
@@ -73,7 +74,7 @@ Set the following values in a protected service environment or secret manager. D
 bari-pi-edge-mqtt
 ```
 
-The process starts one Paho network loop and a separate supervised outbox flusher. Paho resubscribes in `on_connect` after reconnect. Press Ctrl+C for a graceful stop. The runner logs counts and error types only; it does not log raw message payloads, passwords, API keys or private keys.
+The process starts one Paho network loop and a separate supervised outbox flusher. Paho resubscribes in `on_connect` after reconnect. Press Ctrl+C or send SIGTERM for a graceful stop. The runner bounds each HTTPS request to at most 10 seconds, limits each flusher pass to ten records and waits for the in-flight flush before closing SQLite. The systemd unit allows 120 seconds for shutdown. The runner logs counts and error types only; it does not log raw message payloads, passwords, API keys or private keys.
 
 ## Delivery semantics
 
