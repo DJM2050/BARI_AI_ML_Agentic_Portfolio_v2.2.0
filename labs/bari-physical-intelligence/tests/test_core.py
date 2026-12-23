@@ -21,6 +21,15 @@ class PhysicalIntelligenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             event.validate()
 
+    def test_non_finite_observation_is_rejected(self):
+        event = Observation("e1", Domain.ROBOTICS, "r1", "battery", float("nan"), "percent", self.now)
+        with self.assertRaises(ValueError):
+            event.validate()
+
+    def test_naive_policy_clock_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.policy.decide("inspect", "asset-1", ActionClass.OBSERVE, now=datetime.now())
+
     def test_non_consequential_action_allowed(self):
         decision = self.policy.decide("record", "sensor-1", ActionClass.OBSERVE, now=self.now)
         self.assertTrue(decision.allowed)
