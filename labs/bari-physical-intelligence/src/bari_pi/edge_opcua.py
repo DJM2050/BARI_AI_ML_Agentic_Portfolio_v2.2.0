@@ -50,11 +50,19 @@ class OpcUaNodeMapping:
         ):
             if not isinstance(value, str) or not value.strip() or len(value) > maximum:
                 raise ValueError(f"{field} must be a non-empty string up to {maximum} characters")
-        if not math.isfinite(self.quality) or not 0.0 <= self.quality <= 1.0:
+        if (
+            isinstance(self.quality, bool)
+            or not isinstance(self.quality, (int, float))
+            or not math.isfinite(float(self.quality))
+            or not 0.0 <= float(self.quality) <= 1.0
+        ):
             raise ValueError("quality must be finite and between 0 and 1")
+        object.__setattr__(self, "quality", float(self.quality))
         for field, value in (("minimum_value", self.minimum_value), ("maximum_value", self.maximum_value)):
-            if value is not None and (isinstance(value, bool) or not math.isfinite(float(value))):
-                raise ValueError(f"{field} must be a finite number when configured")
+            if value is not None:
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                    raise ValueError(f"{field} must be a finite number when configured")
+                object.__setattr__(self, field, float(value))
         if (
             self.minimum_value is not None
             and self.maximum_value is not None
