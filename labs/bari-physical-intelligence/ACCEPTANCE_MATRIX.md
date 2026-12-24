@@ -24,7 +24,8 @@ This matrix separates software implementation, automated verification, local run
 | Prometheus exposition and Grafana dashboard | Implemented as aggregate exporter and importable dashboard artifact, including asset inventory | API metric contract, cardinality, dashboard JSON and panel-expression tests | Live scrape proxy, Prometheus target and Grafana rendering/alert validation |
 | Docker/Compose reference deployment | Implemented | Configuration and image build checks | Target-host backup/restore, secrets, patching, network policy and resilience acceptance |
 | Enterprise identity, trusted approvals, tamper-proof audit and multi-tenancy | Not implemented | Prototype policy tests only | Requires separate architecture and security approval |
-| OPC UA, Isaac Sim, physical robots and facility/telecom controllers | Not connected | None | Requires separately approved scope, interfaces, hazard analysis and independent test facilities |
+| OPC UA read-only edge collector | Implemented as optional `asyncua` client with explicit allowlist, secure channel, certificate trust, source timestamp/range checks, canonical asset link and durable outbox | Fake-client tests cover secure configuration, no write/method calls, allowlist, invalid data, idempotency, asset-link persistence and node-map validation | Live lab server, site PKI, server-side read-only ACL verification, certificate rotation, network allowlist and authorized node mapping |
+| OPC UA subscriptions, authenticated device lifecycle, Isaac Sim, physical robots and facility/telecom controllers | Not connected | None for physical integration | Requires separately approved interfaces, identity, subscriptions or HIL scope, hazard analysis, independent test facilities and site authorization |
 
 ## Local simulation acceptance sequence
 
@@ -41,6 +42,18 @@ Run these steps on an isolated Ubuntu 26.04 host with the documented ROS 2 Lyric
 9. Save sanitized run logs, software versions, scenario outcomes and any failures as the local runtime acceptance evidence.
 
 The preflight discovery check is not a safety interlock and cannot prove that a ROS domain is physically isolated. Network isolation and absence of physical/production action servers remain operator responsibilities.
+
+## OPC UA lab acceptance sequence
+
+1. Install the optional `edge-opcua` extra and create a dedicated least-privilege OPC UA client application identity.
+2. Obtain client certificate/private key and trusted server certificate from the site PKI owner; confirm certificate validity, trust chain, revocation and rotation procedure.
+3. Configure a lab-only endpoint and reviewed allowlist of numeric Variable NodeIds. Link each mapping to a canonical BARI asset UUID when the registry is available; verify domain and source tag match the asset catalogue.
+4. Confirm the server ACL grants only the necessary read access and denies writes, method calls and configuration changes. The adapter's lack of write code is not a substitute for server-side ACL enforcement.
+5. Verify source timestamps, units, configured engineering ranges and outbox behavior with known test values. Exercise duplicate source timestamp, changed payload, invalid status/type, disconnect and API outage behavior.
+6. Confirm forwarded observations appear in the intended asset history and that an API outage leaves them durably queued for retry.
+7. Retain sanitized logs, endpoint/certificate fingerprints, node-map version, software versions, test values and the server-side permission evidence.
+
+The automated collector tests use fakes and do not authenticate to a real OPC UA server. Production connectivity remains disabled until the site owner approves the identity, trust material, read-only server permissions, egress route and exact node allowlist.
 
 ## Vision acceptance sequence
 
