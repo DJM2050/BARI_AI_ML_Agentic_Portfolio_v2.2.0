@@ -62,6 +62,8 @@ class HttpObservationSink:
             "observed_at": observation.observed_at.isoformat(),
             "quality": observation.quality,
         }
+        if observation.asset_id is not None:
+            payload["asset_id"] = observation.asset_id
         request = Request(
             self.endpoint,
             data=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
@@ -97,7 +99,7 @@ class MQTTObservationGateway:
         "unit",
         "observed_at",
     }
-    OPTIONAL_FIELDS = {"quality"}
+    OPTIONAL_FIELDS = {"quality", "asset_id"}
 
     def __init__(
         self,
@@ -200,6 +202,7 @@ class MQTTObservationGateway:
             unit=data["unit"],
             observed_at=observed_at,
             quality=quality,
+            asset_id=data.get("asset_id"),
         )
         try:
             event.validate()
