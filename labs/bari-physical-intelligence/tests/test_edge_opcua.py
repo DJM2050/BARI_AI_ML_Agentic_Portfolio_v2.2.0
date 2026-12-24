@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -65,6 +66,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
             path.write_text("synthetic test certificate material", encoding="utf-8")
         self.outbox = DurableObservationOutbox(str(self.root / "outbox.sqlite"))
         self.timestamp = datetime(2026, 12, 24, 10, 30, tzinfo=timezone.utc)
+        self.asset_id = str(uuid.uuid4())
         self.mapping = OpcUaNodeMapping(
             node_id="ns=2;s=Site01/Cabinet17/Temperature",
             domain=Domain.TELECOM,
@@ -73,6 +75,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
             unit="celsius",
             minimum_value=-20,
             maximum_value=100,
+            asset_id=self.asset_id,
         )
 
     def tearDown(self):
@@ -116,6 +119,10 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report.duplicates, 0)
         self.assertEqual(report.rejected, 0)
         self.assertEqual(self.outbox.status()["pending_count"], 1)
+        delivered = []
+        flush = self.outbox.flush(delivered.append, now=datetime.now(timezone.utc) + __import__("datetime").timedelta(seconds=1))
+        self.assertEqual(flush.delivered, 1)
+        self.assertEqual(delivered[0].asset_id, self.asset_id)
         self.assertEqual(client.security_string.split(",")[:2], ["Basic256Sha256", "SignAndEncrypt"])
         self.assertIn(str(self.ca.resolve()), client.security_string)
         self.assertTrue(client.entered)
