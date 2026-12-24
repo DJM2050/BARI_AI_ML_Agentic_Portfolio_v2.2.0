@@ -87,7 +87,8 @@ class OpcUaSecureProtocolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "Site01/Cabinet17/Temperature",
                 42.75,
             )
-            configured_node_id = f"nsu={namespace_uri};s={temperature.nodeid.Identifier}"
+            _namespace_index, identifier_spec = temperature.nodeid.to_string().split(";", 1)
+            configured_node_id = f"nsu={namespace_uri};{identifier_spec}"
 
             outbox_path = root / "outbox.sqlite"
             with DurableObservationOutbox(str(outbox_path)) as outbox:
