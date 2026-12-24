@@ -118,6 +118,7 @@
   }
 
   function clearTwin() {
+    twinRequest += 1;
     selectedAssetId = "";
     el("detail-status").textContent = "No asset selected";
     el("asset-identity").replaceChildren(cell("Select an asset from the inventory."));
@@ -363,6 +364,7 @@
       if (inventory.length) await loadTwin(inventory[0].asset_id);
     } catch (error) {
       apiKey = "";
+      el("api-key").value = "";
       setControls(false);
       showError(error.message || "Unable to connect to the BARI PI API.");
       status("Disconnected", false);
