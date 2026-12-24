@@ -26,6 +26,7 @@
 - Local read-only asset intelligence console with same-origin API calls, in-memory key handling, paginated domain/lifecycle filters, asset selection, metric risk/freshness cards, child hierarchy, lifecycle history and recent linked telemetry; CSP/security-header and browser-storage regression tests.
 - Offline computer-vision evaluation CLI for versioned labeled detector exports, one-to-one confidence-ranked IoU matching, class-wise precision/recall/F1/AP, micro/macro summaries, model artifact hash provenance and bounded manifests.
 - Optional fail-closed vision qualification gates with global micro precision/recall/macro AP, per-class precision/recall/F1/AP/support thresholds, embedded gate evidence and exit code 3 on failure; sample gates are synthetic CI thresholds, not production policy.
+- Per-asset robust telemetry anomaly analysis using a separate historical baseline, MAD/IQR scale, zero-variance rule, minimum sample count and bounded query windows; site- and asset-specific threshold calibration remains required.
 - Automated unit/API tests, ROS-independent ROS2 adapter tests, migration checks, Compose validation and CI.
 
 ## Simulation and digital-twin expansion
