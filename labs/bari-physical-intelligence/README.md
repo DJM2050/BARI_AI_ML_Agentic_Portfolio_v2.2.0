@@ -91,6 +91,7 @@ bari-pi
 | `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
 | `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
 | `GET /v1/assets/{asset_id}/digital-twin` | Consolidated asset snapshot: metric statistics, rules-based risk, source-time freshness and linked inspection summary; read-only and bounded |
+| `GET /v1/assets/{asset_id}/anomalies` | Robust per-metric median/MAD or IQR deviation screening against a prior historical baseline; bounded, read-only and fail-closed when baseline is insufficient |
 | `GET /console` | Local read-only asset intelligence web console; API key is entered by operator and retained only in page memory |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
 | `POST /v1/assets/{asset_id}/retire` | Soft-retire an asset while preserving history; active children must be retired first |
@@ -131,6 +132,16 @@ These are statistical review signals, not calibrated alarms, diagnoses, predicti
 Historical twin state is available from `GET /v1/twin/history`. It re-evaluates each stored observation using the same deterministic domain rules and returns the sequence in observation-time order. Queries require timezone-aware boundaries, are limited to 31 days and at most 500 returned states, and report truncation. This is a historical projection, not a persisted state-event ledger or a calibrated operational alarm history.
 
 See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and interpretation guidance.
+
+## Asset anomaly analysis
+
+Compare recent per-asset telemetry with an immediately preceding baseline using robust median/MAD scoring and IQR fallback:
+
+```bash
+curl -H 'X-API-Key: $BARI_PI_API_KEY' 'http://127.0.0.1:8000/v1/assets/<asset-id>/anomalies?lookback_hours=24&baseline_hours=168&minimum_baseline_samples=10&threshold=3.5&min_quality=0.5'
+```
+
+Insufficient baselines remain unevaluated. Statistical deviations are investigation candidates, not trained predictive-maintenance predictions or safety alarms. See [ANOMALY_DETECTION.md](ANOMALY_DETECTION.md).
 
 ## Vision model evaluation
 
@@ -219,5 +230,6 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 - [MQTT edge contract](MQTT_EDGE_CONTRACT.md)
 - [Read-only OPC UA edge collector](OPC_UA_EDGE_RUNBOOK.md)
 - [Offline vision model evaluation](VISION_EVALUATION.md)
+- [Robust asset telemetry anomaly analysis](ANOMALY_DETECTION.md)
 - [ROS 2 / Nav2 / Gazebo simulation guide](ROS2_NAV2_SIMULATION.md)
 - [Roadmap](ROADMAP.md)
