@@ -1,4 +1,5 @@
 import unittest
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from bari_pi.core import (
@@ -25,6 +26,22 @@ class PhysicalIntelligenceTests(unittest.TestCase):
         event = Observation("e1", Domain.ROBOTICS, "r1", "battery", float("nan"), "percent", self.now)
         with self.assertRaises(ValueError):
             event.validate()
+
+    def test_observation_asset_identity_requires_a_canonical_uuid(self):
+        valid_asset_id = str(uuid.uuid4())
+        event = Observation(
+            "asset-event", Domain.TELECOM, "CABINET-01", "temperature", 40.0,
+            "celsius", self.now, asset_id=valid_asset_id,
+        )
+        event.validate()
+        for invalid in ("not-a-uuid", "12345678-1234-1234-1234-123456789012-extra", 123):
+            with self.subTest(asset_id=invalid):
+                invalid_event = Observation(
+                    "asset-event-invalid", Domain.TELECOM, "CABINET-01", "temperature",
+                    40.0, "celsius", self.now, asset_id=invalid,
+                )
+                with self.assertRaises(ValueError):
+                    invalid_event.validate()
 
     def test_naive_policy_clock_is_rejected(self):
         with self.assertRaises(ValueError):
