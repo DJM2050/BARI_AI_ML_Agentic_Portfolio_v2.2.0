@@ -1,5 +1,7 @@
 # BARI Physical Intelligence (BARI PI)
 
+> **Repository moved:** the canonical standalone project is now [DJM2050/Physical-Intelligence](https://github.com/DJM2050/Physical-Intelligence). This directory is retained on the original portfolio branch as a migration reference; new development should take place in the standalone repository. See its [migration record](https://github.com/DJM2050/Physical-Intelligence/blob/main/MIGRATION.md).
+
 **BARI Technologies** · Physical AI, Autonomous Systems & Intelligent Infrastructure
 
 BARI PI is a hybrid, simulation-first reference platform connecting robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared perception contracts, event intelligence, digital-twin state, governed decisions and audit evidence.
