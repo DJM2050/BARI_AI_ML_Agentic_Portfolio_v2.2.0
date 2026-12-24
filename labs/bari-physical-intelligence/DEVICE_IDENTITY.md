@@ -51,6 +51,17 @@ curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-observations" \
 
 Replace all example identifiers with the canonical values from the registered asset. The API rejects payloads outside the credential's exact asset/domain/source scope. Event IDs retain the platform's exact-content idempotency behavior: an identical retry returns the existing observation; changed content under the same ID returns HTTP 409.
 
+## Batch telemetry
+
+Gateways can submit 1–250 observations atomically to `POST /v1/device-observations/batch` with the same `X-Device-Token` header and an `events` array using the observation schema above. Every event must match the same credential-bound asset, domain and source tag. A scope violation or content conflict rejects the complete batch; identical retries are idempotent and return the stored observations.
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-observations/batch" \
+  -H "X-Device-Token: $BARI_PI_DEVICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"events":[{"event_id":"edge-000001","asset_id":"00000000-0000-0000-0000-000000000000","domain":"facilities","source_id":"DC-01-RACK-01","metric":"temperature","value":23.5,"unit":"Cel","observed_at":"2026-12-24T12:00:00Z","quality":1.0}]}'
+```
+
 ## Revoke
 
 ```bash
