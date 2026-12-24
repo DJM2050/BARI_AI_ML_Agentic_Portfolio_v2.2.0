@@ -87,6 +87,7 @@ bari-pi
 | `GET /v1/assets/{asset_id}/children` | List direct child assets |
 | `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
 | `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
+| `GET /v1/assets/{asset_id}/digital-twin` | Consolidated asset snapshot: metric statistics, rules-based risk, source-time freshness and linked inspection summary; read-only and bounded |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
 | `POST /v1/assets/{asset_id}/retire` | Soft-retire an asset while preserving history; active children must be retired first |
 | `POST /v1/observations` | Validate and persist a domain observation with optional canonical `asset_id`; exact-content retries are idempotent (HTTP 200), changed-content event ID reuse conflicts (HTTP 409) |
@@ -157,6 +158,7 @@ flowchart TD
 - `src/bari_pi/api.py`: authenticated FastAPI service, inspection, scenario and robot mission endpoints.
 - `src/bari_pi/db.py` and `migrations/`: persisted assets, append-only asset lifecycle events, optional observation/inspection asset links, observations, audits, simulated executions, robot missions and inspection results.
 - `src/bari_pi/digital_twin.py` and `scenarios.py`: rules-based telemetry projection and repeatable domain scenarios.
+- `GET /v1/assets/{asset_id}/digital-twin`: consolidates the active/retired asset record, bounded per-metric descriptive statistics, deterministic projection risk, source-time freshness and latest linked inspection risk; it never emits an action.
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
 - `src/bari_pi/onnx_inference.py`: model-neutral ONNX Runtime provider with a normalized detector-output contract, full SHA-256 pinning and local-image-only inference.
