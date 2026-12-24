@@ -8,6 +8,7 @@ The local operator console is a read-only browser interface for the canonical as
 - Filter the asset inventory by domain and lifecycle status.
 - Select an asset and inspect its registered identity, per-metric telemetry summaries, rules-based risk, observation freshness and linked inspection summary.
 - Browse direct child assets, chronological lifecycle events and a bounded list of recent linked telemetry observations.
+- Compare recent readings against a prior baseline using robust median/MAD screening with IQR fallback and configurable baseline/threshold display parameters.
 - Change the digital-twin lookback and stale-age display parameters.
 - Refresh or disconnect the session.
 
