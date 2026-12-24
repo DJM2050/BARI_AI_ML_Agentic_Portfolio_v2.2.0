@@ -43,7 +43,7 @@ class OpcUaNodeMapping:
 
     def __post_init__(self) -> None:
         if not isinstance(self.node_id, str) or not _NODE_ID.fullmatch(self.node_id):
-            raise ValueError("node_id must be a bounded numeric-namespace OPC UA NodeId")
+            raise ValueError("node_id must be an explicit bounded OPC UA NodeId")
         if not isinstance(self.domain, Domain):
             raise ValueError("domain must be a supported BARI domain")
         for field, value, maximum in (
