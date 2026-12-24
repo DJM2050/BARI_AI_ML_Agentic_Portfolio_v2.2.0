@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import math
+import re
 from typing import Any, Sequence
 
 from .core import Domain
@@ -55,6 +56,7 @@ class VisionEvaluationReport:
     domain: str
     model_id: str
     model_version: str
+    model_artifact_sha256: str | None
     iou_threshold: float
     minimum_confidence: float
     frame_count: int
@@ -143,6 +145,7 @@ def evaluate_detections(
     model_version: str,
     ground_truth: Sequence[GroundTruthDetection],
     predictions: Sequence[PredictedDetection],
+    model_artifact_sha256: str | None = None,
     iou_threshold: float = 0.50,
     minimum_confidence: float = 0.0,
 ) -> VisionEvaluationReport:
@@ -150,6 +153,10 @@ def evaluate_detections(
     dataset_id = _valid_text(dataset_id, "dataset_id", 128)
     model_id = _valid_text(model_id, "model_id", 128)
     model_version = _valid_text(model_version, "model_version", 64)
+    if model_artifact_sha256 is not None:
+        model_artifact_sha256 = _valid_text(model_artifact_sha256, "model_artifact_sha256", 64).lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", model_artifact_sha256):
+            raise ValueError("model_artifact_sha256 must be a 64-character SHA-256 hex digest")
     if not isinstance(domain, Domain):
         raise ValueError("domain must be a supported BARI domain")
     iou_threshold = _valid_threshold(iou_threshold, "iou_threshold", allow_zero=False)
@@ -287,6 +294,7 @@ def evaluate_detections(
         domain=domain.value,
         model_id=model_id,
         model_version=model_version,
+        model_artifact_sha256=model_artifact_sha256,
         iou_threshold=iou_threshold,
         minimum_confidence=minimum_confidence,
         frame_count=len(frame_ids),
@@ -315,7 +323,7 @@ def evaluation_manifest_from_dict(document: Any) -> tuple[str, Domain, str, str,
     """Validate the bounded, versioned JSON evaluation manifest."""
     if not isinstance(document, dict):
         raise ValueError("manifest must be a JSON object")
-    allowed = {"schema_version", "dataset_id", "domain", "model_id", "model_version", "ground_truth", "predictions"}
+    allowed = {"schema_version", "dataset_id", "domain", "model_id", "model_version", "model_artifact_sha256", "ground_truth", "predictions"}
     required = allowed
     if set(document) != required:
         missing = sorted(required - set(document))
@@ -330,6 +338,9 @@ def evaluation_manifest_from_dict(document: Any) -> tuple[str, Domain, str, str,
     dataset_id = _valid_text(document["dataset_id"], "dataset_id", 128)
     model_id = _valid_text(document["model_id"], "model_id", 128)
     model_version = _valid_text(document["model_version"], "model_version", 64)
+    model_artifact_sha256 = _valid_text(document["model_artifact_sha256"], "model_artifact_sha256", 64).lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", model_artifact_sha256):
+        raise ValueError("model_artifact_sha256 must be a 64-character SHA-256 hex digest")
     if not isinstance(document["ground_truth"], list) or not isinstance(document["predictions"], list):
         raise ValueError("ground_truth and predictions must be JSON arrays")
     if len(document["ground_truth"]) > MAX_GROUND_TRUTH or len(document["predictions"]) > MAX_PREDICTIONS:
@@ -363,7 +374,7 @@ def evaluation_manifest_from_dict(document: Any) -> tuple[str, Domain, str, str,
             confidence=confidence,
             bounding_box=parse_box(item["bounding_box"]),
         ))
-    return dataset_id, domain, model_id, model_version, truth, predictions
+    return dataset_id, domain, model_id, model_version, model_artifact_sha256, truth, predictions
 
 
 def evaluate_manifest(
@@ -372,12 +383,13 @@ def evaluate_manifest(
     iou_threshold: float = 0.50,
     minimum_confidence: float = 0.0,
 ) -> VisionEvaluationReport:
-    dataset_id, domain, model_id, model_version, truth, predictions = evaluation_manifest_from_dict(document)
+    dataset_id, domain, model_id, model_version, model_artifact_sha256, truth, predictions = evaluation_manifest_from_dict(document)
     return evaluate_detections(
         dataset_id=dataset_id,
         domain=domain,
         model_id=model_id,
         model_version=model_version,
+        model_artifact_sha256=model_artifact_sha256,
         ground_truth=truth,
         predictions=predictions,
         iou_threshold=iou_threshold,
