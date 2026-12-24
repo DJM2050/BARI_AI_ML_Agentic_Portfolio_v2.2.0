@@ -18,7 +18,7 @@
   function setControls(enabled) {
     for (const id of [
       "disconnect-button", "refresh-button", "domain-filter", "status-filter",
-      "lookback-hours", "stale-minutes", "previous-page", "next-page",
+      "lookback-hours", "stale-minutes",
     ]) el(id).disabled = !enabled;
     el("connect-button").disabled = enabled;
   }
