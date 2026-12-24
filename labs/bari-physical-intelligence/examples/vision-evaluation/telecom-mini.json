@@ -92,5 +92,6 @@
         "y_max": 0.7
       }
     }
-  ]
+  ],
+  "model_artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 }
