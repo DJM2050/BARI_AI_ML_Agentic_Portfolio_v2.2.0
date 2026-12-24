@@ -40,6 +40,7 @@ Copy `deploy/systemd/bari-pi-edge-opcua.nodes.example.json` to a protected confi
     "metric": "cabinet_temperature",
     "unit": "celsius",
     "quality": 0.99,
+    "asset_id": "11111111-1111-4111-8111-111111111111",
     "minimum_value": -20,
     "maximum_value": 100
   }
@@ -51,12 +52,13 @@ Each mapping declares one numeric measurement and must include:
 - `node_id`: an explicit numeric-namespace OPC UA NodeId.
 - `domain`: `robotics`, `telecom` or `facilities`.
 - `source_id`: the canonical BARI asset tag/source identifier.
+- Optional `asset_id`: canonical BARI asset UUID. When supplied, the target asset must already exist, be active, and match the mapping's domain and `source_id` tag. This allows the API to link the observation into that asset's history. Without it, the observation remains unlinked; a matching tag by itself does not authenticate a device.
 - `metric` and `unit`: the normalized BARI observation metric and engineering unit.
 - Optional `quality`, `minimum_value` and `maximum_value` gates.
 
 The file is limited to 64 KiB and 100 node mappings. Duplicate NodeIds and invalid values are rejected. The collector does not browse to discover additional nodes. Namespace indexes can change when a server's namespace table changes; verify NodeIds after server upgrades and before restarting a site collector. A future URI-based node mapping can remove this operational dependency.
 
-Readings without a timezone-aware OPC UA SourceTimestamp, non-numeric values, booleans, non-finite values or values outside the configured engineering range are rejected. The adapter does not substitute the collector's local clock for a missing source timestamp. The configured quality value is operator metadata, not an OPC UA sensor quality code.
+Readings without a timezone-aware OPC UA SourceTimestamp, without an OPC UA Good StatusCode, with non-numeric values, booleans, non-finite values or values outside the configured engineering range are rejected. Bad, Uncertain and missing status codes are not forwarded. The adapter does not substitute the collector's local clock for a missing source timestamp. The configured quality value is operator metadata, not an OPC UA sensor quality code.
 
 ## Configure the service
 
