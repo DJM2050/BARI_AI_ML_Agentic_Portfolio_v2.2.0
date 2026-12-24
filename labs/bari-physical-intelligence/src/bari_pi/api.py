@@ -13,7 +13,8 @@ import math
 import os
 import uuid
 
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.exceptions import RequestValidationError
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from sqlalchemy import func, select, text, update
@@ -859,6 +860,16 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.api_key = configured_key
+
+    @app.exception_handler(RequestValidationError)
+    async def safe_validation_error_handler(_request: Request, exc: RequestValidationError):
+        # Do not echo attacker-controlled input or Pydantic exception objects.
+        # In particular, JSON cannot encode NaN/Infinity from hostile payloads.
+        safe_errors = [
+            {key: error[key] for key in ("loc", "msg", "type") if key in error}
+            for error in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": safe_errors})
 
     @app.on_event("startup")
     def startup() -> None:
