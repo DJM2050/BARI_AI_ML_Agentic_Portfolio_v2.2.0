@@ -77,6 +77,9 @@ def _load_mappings(path_value: str) -> list[OpcUaNodeMapping]:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise RuntimeError(f"OPC UA node-map entry {index} is invalid ({type(exc).__name__})") from exc
+    node_ids = [mapping.node_id for mapping in mappings]
+    if len(node_ids) != len(set(node_ids)):
+        raise RuntimeError("OPC UA node-map contains duplicate NodeIds")
     return mappings
 
 
