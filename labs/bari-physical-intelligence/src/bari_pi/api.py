@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
+from .anomaly import TelemetryPoint, analyze_robust_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
 from .db import AssetChangeRow, AssetRow, AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
@@ -174,6 +175,52 @@ class AssetDigitalTwinOut(BaseModel):
     inspection_count: int
     latest_inspection_risk: str | None
     metrics: list[AssetTwinMetricOut]
+    interpretation: str
+
+
+class AssetAnomalyPointOut(BaseModel):
+    value: float
+    observed_at: datetime
+    score: float | None
+    direction: str
+    is_anomaly: bool
+    reason: str
+
+
+class AssetAnomalyMetricOut(BaseModel):
+    metric: str
+    unit: str
+    baseline_count: int
+    current_count: int
+    minimum_baseline_samples: int
+    baseline_median: float | None
+    robust_scale: float | None
+    scale_method: str
+    baseline_status: str
+    threshold: float
+    anomaly_count: int
+    anomalies: list[AssetAnomalyPointOut]
+
+
+class AssetAnomalyOut(BaseModel):
+    generated_at: datetime
+    asset: AssetOut
+    baseline_start: datetime
+    baseline_end: datetime
+    current_start: datetime
+    current_end: datetime
+    baseline_hours: int
+    lookback_hours: int
+    minimum_quality: float
+    minimum_baseline_samples: int
+    threshold: float
+    baseline_sample_count: int
+    current_sample_count: int
+    metric_count: int
+    anomaly_count: int
+    invalid_timestamp_count: int
+    truncated: bool
+    metrics: list[AssetAnomalyMetricOut]
     interpretation: str
 
 
@@ -1270,6 +1317,145 @@ def create_app(
                 "Read-only asset snapshot from stored observations and detector-result inspections. "
                 "Risk levels use illustrative rules and are not calibrated alarms or safety decisions. "
                 "Freshness is based on source observation time; it does not prove sensor health or connectivity."
+            ),
+        )
+
+    @app.get(
+        "/v1/assets/{asset_id}/anomalies",
+        response_model=AssetAnomalyOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_asset_anomalies(
+        asset_id: str,
+        lookback_hours: int = Query(default=24, ge=1, le=720),
+        baseline_hours: int = Query(default=168, ge=24, le=8760),
+        minimum_baseline_samples: int = Query(default=10, ge=3, le=1000),
+        threshold: float = Query(default=3.5, ge=1.0, le=10.0),
+        min_quality: float = Query(default=0.5, ge=0.0, le=1.0),
+        session: Session = Depends(session_dependency),
+    ):
+        """Compare recent asset telemetry against a bounded robust historical baseline."""
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        asset = session.get(AssetRow, normalized_id)
+        if asset is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+
+        now = _utc_now()
+        current_start = now - timedelta(hours=lookback_hours)
+        baseline_start = current_start - timedelta(hours=baseline_hours)
+        baseline_rows = list(session.scalars(
+            select(ObservationRow)
+            .where(
+                ObservationRow.asset_id == normalized_id,
+                ObservationRow.observed_at >= baseline_start.isoformat(),
+                ObservationRow.observed_at < current_start.isoformat(),
+                ObservationRow.quality >= min_quality,
+            )
+            .order_by(ObservationRow.observed_at.desc(), ObservationRow.event_id)
+            .limit(20_001)
+        ))
+        current_rows = list(session.scalars(
+            select(ObservationRow)
+            .where(
+                ObservationRow.asset_id == normalized_id,
+                ObservationRow.observed_at >= current_start.isoformat(),
+                ObservationRow.observed_at <= now.isoformat(),
+                ObservationRow.quality >= min_quality,
+            )
+            .order_by(ObservationRow.observed_at.desc(), ObservationRow.event_id)
+            .limit(5_001)
+        ))
+        truncated = len(baseline_rows) > 20_000 or len(current_rows) > 5_000
+        baseline_rows = baseline_rows[:20_000]
+        current_rows = current_rows[:5_000]
+
+        baseline_groups: dict[tuple[str, str], list[TelemetryPoint]] = {}
+        current_groups: dict[tuple[str, str], list[TelemetryPoint]] = {}
+        invalid_timestamps = 0
+        for row, destination in (
+            *((row, baseline_groups) for row in baseline_rows),
+            *((row, current_groups) for row in current_rows),
+        ):
+            try:
+                observed = datetime.fromisoformat(row.observed_at)
+                if observed.tzinfo is None or observed.utcoffset() is None:
+                    raise ValueError("stored observation timestamp is not timezone-aware")
+                observed = observed.astimezone(timezone.utc)
+                point = TelemetryPoint(value=row.value, observed_at=observed)
+            except (TypeError, ValueError):
+                invalid_timestamps += 1
+                continue
+            destination.setdefault((row.metric, row.unit), []).append(point)
+
+        all_metric_keys = sorted(set(baseline_groups) | set(current_groups))
+        if len(all_metric_keys) > 100:
+            truncated = True
+            all_metric_keys = all_metric_keys[:100]
+
+        metric_results: list[AssetAnomalyMetricOut] = []
+        anomaly_count = 0
+        for metric_name, unit in all_metric_keys:
+            result = analyze_robust_anomalies(
+                baseline_groups.get((metric_name, unit), []),
+                current_groups.get((metric_name, unit), []),
+                threshold=threshold,
+                minimum_baseline_samples=minimum_baseline_samples,
+            )
+            anomaly_points = [
+                AssetAnomalyPointOut(
+                    value=point.value,
+                    observed_at=point.observed_at,
+                    score=point.score,
+                    direction=point.direction,
+                    is_anomaly=point.is_anomaly,
+                    reason=point.reason,
+                )
+                for point in result.points
+                if point.is_anomaly
+            ]
+            anomaly_count += len(anomaly_points)
+            metric_results.append(AssetAnomalyMetricOut(
+                metric=metric_name,
+                unit=unit,
+                baseline_count=result.baseline_count,
+                current_count=result.current_count,
+                minimum_baseline_samples=result.minimum_baseline_samples,
+                baseline_median=result.baseline_median,
+                robust_scale=result.robust_scale,
+                scale_method=result.scale_method,
+                baseline_status=result.baseline_status,
+                threshold=result.threshold,
+                anomaly_count=result.anomaly_count,
+                anomalies=anomaly_points[:500],
+            ))
+
+        return AssetAnomalyOut(
+            generated_at=now,
+            asset=_asset_out(asset),
+            baseline_start=baseline_start,
+            baseline_end=current_start,
+            current_start=current_start,
+            current_end=now,
+            baseline_hours=baseline_hours,
+            lookback_hours=lookback_hours,
+            minimum_quality=min_quality,
+            minimum_baseline_samples=minimum_baseline_samples,
+            threshold=threshold,
+            baseline_sample_count=min(len(baseline_rows), 20_000),
+            current_sample_count=min(len(current_rows), 5_000),
+            metric_count=len(metric_results),
+            anomaly_count=anomaly_count,
+            invalid_timestamp_count=invalid_timestamps,
+            truncated=truncated or any(item.anomaly_count > 500 for item in metric_results),
+            metrics=metric_results,
+            interpretation=(
+                "Statistical deviation candidates from a prior per-asset metric/unit baseline using "
+                "median absolute deviation with IQR fallback. Metrics with insufficient baseline "
+                "remain unevaluated. Results are not trained predictive-maintenance predictions, "
+                "calibrated alarms, fault diagnoses or safety decisions."
             ),
         )
 
