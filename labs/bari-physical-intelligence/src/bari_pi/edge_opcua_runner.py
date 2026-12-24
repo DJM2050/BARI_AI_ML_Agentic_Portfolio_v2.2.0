@@ -56,7 +56,7 @@ def _load_mappings(path_value: str) -> list[OpcUaNodeMapping]:
     mappings = []
     allowed = {
         "node_id", "domain", "source_id", "metric", "unit", "quality",
-        "minimum_value", "maximum_value",
+        "minimum_value", "maximum_value", "asset_id",
     }
     for index, item in enumerate(payload):
         if not isinstance(item, dict) or set(item) - allowed:
@@ -72,6 +72,7 @@ def _load_mappings(path_value: str) -> list[OpcUaNodeMapping]:
                     quality=item.get("quality", 1.0),
                     minimum_value=item.get("minimum_value"),
                     maximum_value=item.get("maximum_value"),
+                    asset_id=item.get("asset_id"),
                 )
             )
         except (KeyError, TypeError, ValueError) as exc:
