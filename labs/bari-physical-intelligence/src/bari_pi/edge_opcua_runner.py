@@ -92,6 +92,7 @@ async def _serve(stop: asyncio.Event) -> None:
         "client_certificate": _required("BARI_PI_OPCUA_CLIENT_CERTIFICATE"),
         "client_private_key": _required("BARI_PI_OPCUA_CLIENT_PRIVATE_KEY"),
         "trusted_server_certificate": _required("BARI_PI_OPCUA_TRUSTED_SERVER_CERTIFICATE"),
+        "client_application_uri": _required("BARI_PI_OPCUA_CLIENT_APPLICATION_URI"),
         "node_mappings": mappings,
     }
     collector_timeout = _float("BARI_PI_OPCUA_POLL_INTERVAL_SECONDS", 15.0, 1.0, 3600.0)
