@@ -23,6 +23,7 @@
 - Bounded, quality-filtered observation time-series aggregation with UTC buckets, descriptive statistics, a 31-day query window and explicit result truncation.
 - Historical digital-twin state replay in observation-time order with a bounded date window and explicit truncation.
 - Consolidated asset digital-twin snapshot for registered assets: canonical identity, quality-filtered per-metric min/max/mean/latest values, deterministic rules-based risk, stale/future-dated telemetry classification and linked inspection summary; read-only and bounded.
+- Local read-only asset intelligence console with same-origin API calls, in-memory key handling, domain/lifecycle filters, asset selection, metric risk/freshness cards and linked inspection summary; CSP/security-header and browser-storage regression tests.
 - Automated unit/API tests, ROS-independent ROS2 adapter tests, migration checks, Compose validation and CI.
 
 ## Simulation and digital-twin expansion
