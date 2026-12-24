@@ -35,6 +35,7 @@ class FakeClient:
     def __init__(self, nodes):
         self.nodes = nodes
         self.security_string = None
+        self.application_uri = None
         self.entered = False
         self.exited = False
         self.lookups = []
@@ -130,6 +131,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
             client_certificate=str(self.client_cert),
             client_private_key=str(self.client_key),
             trusted_server_certificate=str(self.ca),
+            client_application_uri="urn:bari:edge:opcua:site01",
             node_mappings=mappings or [self.mapping],
             outbox=self.outbox,
             client_factory=client_factory,
@@ -150,6 +152,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
         flush = self.outbox.flush(delivered.append, now=datetime.now(timezone.utc) + timedelta(seconds=1))
         self.assertEqual(flush.delivered, 1)
         self.assertEqual(delivered[0].asset_id, self.asset_id)
+        self.assertEqual(client.application_uri, "urn:bari:edge:opcua:site01")
         self.assertEqual(client.security_string.split(",")[:2], ["Basic256Sha256", "SignAndEncrypt"])
         self.assertIn(str(self.ca.resolve()), client.security_string)
         self.assertTrue(client.entered)
@@ -260,6 +263,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
                 client_certificate=str(self.client_cert),
                 client_private_key=str(self.client_key),
                 trusted_server_certificate=str(self.ca),
+                client_application_uri="urn:bari:edge:opcua:site01",
                 node_mappings=[self.mapping],
                 outbox=self.outbox,
                 client_factory=lambda **_kwargs: None,
