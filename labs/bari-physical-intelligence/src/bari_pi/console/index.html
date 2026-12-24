@@ -80,7 +80,10 @@
             <tbody id="asset-rows"><tr><td colspan="4" class="empty-state">Connect to load the asset inventory.</td></tr></tbody>
           </table>
         </div>
-        <p class="table-foot" id="inventory-foot">Waiting for API connection</p>
+        <div class="pagination">
+          <p class="table-foot" id="inventory-foot">Waiting for API connection</p>
+          <div><span id="page-info">Page 1</span><button type="button" id="previous-page" class="button-secondary" disabled>Previous</button><button type="button" id="next-page" class="button-secondary" disabled>Next</button></div>
+        </div>
       </section>
 
       <section class="panel detail-panel" aria-labelledby="detail-heading">
