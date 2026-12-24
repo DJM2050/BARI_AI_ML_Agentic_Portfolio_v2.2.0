@@ -56,8 +56,8 @@ class OperatorConsoleSecurityTests(unittest.TestCase):
         console_dir = Path(__file__).resolve().parents[1] / "src" / "bari_pi" / "console"
         html = (console_dir / "index.html").read_text(encoding="utf-8")
         javascript = (console_dir / "console.js").read_text(encoding="utf-8")
-        html_ids = set(re.findall(r'\\bid="([^"]+)"', html))
-        js_ids = set(re.findall(r'el\\("([^"]+)"\\)', javascript))
+        html_ids = set(re.findall(r'\bid="([^"]+)"', html))
+        js_ids = set(re.findall(r'el\("([^"]+)"\)', javascript))
         self.assertTrue(js_ids)
         self.assertEqual(js_ids - html_ids, set(), f"Missing console element IDs: {sorted(js_ids - html_ids)}")
         self.assertIn("child-assets", html_ids)
