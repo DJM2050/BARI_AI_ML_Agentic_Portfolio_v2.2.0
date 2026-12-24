@@ -34,6 +34,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 19. **Asset twin snapshot:** one read-only endpoint combines the canonical asset record, bounded per-metric descriptive telemetry, rules-based risk, source-time freshness and linked inspection count/latest risk; canonical asset UUIDs are preserved through twin projections.
 20. **Operator console:** same-origin static browser interface for paginated asset inventory, twin snapshots, direct child assets, lifecycle history and recent linked observations; the API key is held in page memory only, assets are bundled locally, and the shell uses a restrictive CSP. Data routes remain API-key protected and the console has no write/control actions.
 21. **Offline vision evaluation:** bounded, versioned detector-output manifest and deterministic one-to-one IoU matching; per-class precision/recall/F1/101-point AP plus micro/macro summaries. This scores supplied labeled splits only and does not run inference or claim model generalization.
+22. **Robust asset anomaly analysis:** separate prior baseline and current lookback windows per metric/unit; median/MAD with IQR and zero-variance fallback, explicit insufficient-baseline state, bounded samples and anomaly candidates. Statistical screening only; no trained prediction, diagnosis or physical action.
 
 ## Logical flow
 
