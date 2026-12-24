@@ -55,6 +55,25 @@ class FakeClient:
         return self.nodes[node_id]
 
 
+try:
+    from asyncua import ua as asyncua_ua
+except ImportError:  # The connector remains optional for API-only installs.
+    asyncua_ua = None
+
+
+class OpcUaNodeIdCompatibilityTests(unittest.TestCase):
+    @unittest.skipIf(asyncua_ua is None, "install the optional edge-opcua extra")
+    def test_asyncua_parses_namespace_uri_and_numeric_nodeids(self):
+        expanded = asyncua_ua.NodeId.from_string(
+            "nsu=urn:bari:site01;s=Site01/Cabinet17/Temperature"
+        )
+        self.assertEqual(expanded.NamespaceUri, "urn:bari:site01")
+        self.assertEqual(expanded.Identifier, "Site01/Cabinet17/Temperature")
+        numeric = asyncua_ua.NodeId.from_string("ns=2;i=2258")
+        self.assertEqual(numeric.NamespaceIndex, 2)
+        self.assertEqual(numeric.Identifier, 2258)
+
+
 class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
