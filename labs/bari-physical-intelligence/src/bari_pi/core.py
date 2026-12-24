@@ -8,6 +8,7 @@ from typing import Any
 import hashlib
 import json
 import math
+import uuid
 
 
 class Domain(StrEnum):
@@ -32,18 +33,38 @@ class Observation:
     unit: str
     observed_at: datetime
     quality: float = 1.0
+    asset_id: str | None = None
 
     def validate(self) -> None:
-        if not self.event_id.strip() or not self.source_id.strip():
-            raise ValueError("event_id and source_id are required")
-        if not self.metric.strip() or not self.unit.strip():
-            raise ValueError("metric and unit are required")
+        if (
+            not isinstance(self.event_id, str) or not self.event_id.strip() or len(self.event_id) > 128
+            or not isinstance(self.source_id, str) or not self.source_id.strip() or len(self.source_id) > 128
+        ):
+            raise ValueError("event_id and source_id are required and bounded to 128 characters")
+        if (
+            not isinstance(self.metric, str) or not self.metric.strip() or len(self.metric) > 128
+            or not isinstance(self.unit, str) or not self.unit.strip() or len(self.unit) > 32
+        ):
+            raise ValueError("metric and unit are required and must be bounded")
         if isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
             raise ValueError("value must be numeric")
         if not math.isfinite(float(self.value)):
             raise ValueError("value must be finite")
-        if not math.isfinite(float(self.quality)) or not 0.0 <= self.quality <= 1.0:
+        if (
+            isinstance(self.quality, bool)
+            or not isinstance(self.quality, (int, float))
+            or not math.isfinite(float(self.quality))
+            or not 0.0 <= float(self.quality) <= 1.0
+        ):
             raise ValueError("quality must be finite and between 0 and 1")
+        if self.asset_id is not None:
+            if not isinstance(self.asset_id, str) or len(self.asset_id) != 36:
+                raise ValueError("asset_id must be a UUID string when provided")
+            try:
+                if str(uuid.UUID(self.asset_id)) != self.asset_id.lower():
+                    raise ValueError("asset_id must use canonical UUID formatting")
+            except ValueError as exc:
+                raise ValueError("asset_id must be a UUID string when provided") from exc
         if self.observed_at.tzinfo is None or self.observed_at.utcoffset() is None:
             raise ValueError("observed_at must be timezone-aware")
 
