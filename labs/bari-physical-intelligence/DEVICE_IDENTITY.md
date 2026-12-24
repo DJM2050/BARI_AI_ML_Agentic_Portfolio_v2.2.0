@@ -71,6 +71,12 @@ curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-credentials/$BARI_PI_CREDE
 
 Revocation is immediate for subsequent authentication attempts. Repeating the revoke request is safe and returns the already-revoked state.
 
+## Credential lifecycle history
+
+Administrators can retrieve issuance and revocation history with `GET /v1/device-credentials/{credential_id}/history` using the management API key. The append-only application event table records the credential scope at issuance and device identity at revocation; it never stores the raw token or token digest in the event details.
+
+This history is application-level evidence, not tamper-proof audit. Database administrators can still alter the database; export and retention to an independently controlled audit system are required for stronger assurance.
+
 ## Operational controls
 
 - Provision tokens out of band through an approved secret manager or controlled device provisioning process.
