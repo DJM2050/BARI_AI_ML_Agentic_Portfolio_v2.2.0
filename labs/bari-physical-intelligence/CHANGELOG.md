@@ -6,7 +6,9 @@
 - Configurable, fail-closed vision evaluation gates for global micro precision, micro recall, macro AP, class support and per-class precision/recall/F1/AP.
 - Gate evidence is embedded in the JSON evaluation report; exit code 3 indicates threshold failure after the report is written.
 - Synthetic sample gate configuration and CI coverage for passing and failing gate outcomes.
-- Mandatory model artifact SHA-256 provenance field in evaluation manifests and reports (format-validated metadata; not a cryptographic signature or independent binary attestation).
+- Mandatory model artifact SHA-256 provenance field in evaluation manifests and reports; optional local binary verification streams the actual model file and rejects a digest mismatch.
+- Robust per-asset telemetry anomaly screening using historical median/MAD with IQR and zero-variance fallbacks, minimum baseline samples and bounded API queries.
+- Operator console anomaly view with configurable prior-baseline window and modified-Z threshold.
 
 ### Existing capabilities included in this increment
 - Deterministic object-detector evaluation using confidence-ranked one-to-one IoU matching, class metrics and 101-point AP.
