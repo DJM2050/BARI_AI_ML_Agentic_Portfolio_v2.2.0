@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from bari_pi.api import create_app
-from bari_pi.db import DeviceCredentialRow
+from bari_pi.db import DeviceCredentialRow, ObservationRow
 
 
 class DeviceIdentityApiTests(unittest.TestCase):
@@ -157,6 +157,57 @@ class DeviceIdentityApiTests(unittest.TestCase):
             json=self.observation(),
         )
         self.assertEqual(blocked.status_code, 401)
+
+    def test_device_batch_is_atomic_scoped_and_idempotent(self):
+        issued = self.issue()
+        token = issued.json()["device_token"]
+        headers = {"X-Device-Token": token}
+        events = [
+            self.observation(event_id="batch-device-001"),
+            self.observation(event_id="batch-device-002"),
+        ]
+
+        accepted = self.client.post(
+            "/v1/device-observations/batch",
+            headers=headers,
+            json={"events": events},
+        )
+        self.assertEqual(accepted.status_code, 201, accepted.text)
+        self.assertEqual(accepted.json()["received_count"], 2)
+        self.assertEqual(accepted.json()["created_count"], 2)
+        self.assertEqual(accepted.json()["duplicate_count"], 0)
+
+        replay = self.client.post(
+            "/v1/device-observations/batch",
+            headers=headers,
+            json={"events": events},
+        )
+        self.assertEqual(replay.status_code, 201, replay.text)
+        self.assertEqual(replay.json()["created_count"], 0)
+        self.assertEqual(replay.json()["duplicate_count"], 2)
+
+        changed = [dict(events[0], value=99.0), events[1]]
+        conflict = self.client.post(
+            "/v1/device-observations/batch",
+            headers=headers,
+            json={"events": changed},
+        )
+        self.assertEqual(conflict.status_code, 409)
+
+        invalid_scope = [
+            self.observation(event_id="batch-atomic-valid"),
+            self.observation(event_id="batch-atomic-invalid", source_id="OTHER-ASSET"),
+        ]
+        rejected = self.client.post(
+            "/v1/device-observations/batch",
+            headers=headers,
+            json={"events": invalid_scope},
+        )
+        self.assertEqual(rejected.status_code, 403)
+        with self.app.state.session_factory() as session:
+            ids = {row.event_id for row in session.scalars(select(ObservationRow)).all()}
+        self.assertNotIn("batch-atomic-valid", ids)
+        self.assertNotIn("batch-atomic-invalid", ids)
 
     def test_unknown_token_and_malformed_credential_id_are_rejected(self):
         unknown = self.client.post(
