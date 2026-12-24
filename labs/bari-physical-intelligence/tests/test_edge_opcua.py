@@ -87,6 +87,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
             Value=SimpleNamespace(Value=value),
             SourceTimestamp=self.timestamp if source_timestamp is _MISSING else source_timestamp,
             ServerTimestamp=self.timestamp,
+            StatusCode=SimpleNamespace(is_good=lambda: True),
         )
 
     def collector(self, data_value=None, *, mappings=None):
@@ -168,6 +169,20 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
             collector, _client, _node, _calls = self.collector(
                 self.data_value(value=value, source_timestamp=timestamp)
             )
+            report = await collector.collect_once()
+            self.assertEqual(report.rejected, 1)
+            self.assertEqual(report.observations_persisted, 0)
+        self.assertEqual(self.outbox.status()["pending_count"], 0)
+
+    async def test_uncertain_bad_or_missing_status_codes_are_rejected(self):
+        for status_code in (
+            SimpleNamespace(is_good=lambda: False),
+            SimpleNamespace(is_bad=lambda: True),
+            None,
+        ):
+            data = self.data_value()
+            data.StatusCode = status_code
+            collector, _client, _node, _calls = self.collector(data)
             report = await collector.collect_once()
             self.assertEqual(report.rejected, 1)
             self.assertEqual(report.observations_persisted, 0)
