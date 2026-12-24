@@ -130,7 +130,7 @@ Validate the systemd sandbox, private-key access, outbound allowlist and OPC UA 
 7. Validate restart behavior and inspect the sanitized service logs and outbox status.
 8. Retain approved test evidence, certificate fingerprints, the node mapping version and software versions.
 
-Hosted CI uses fake OPC UA clients and certificates to validate the read-only adapter boundary and outbox behavior. It does not connect to a live OPC UA server, validate a site's PKI, prove a server's ACLs or certify an OT deployment. Do not connect to a production server until the site owner approves the client identity, read-only account, network path and exact node allowlist.
+Hosted CI uses fake clients for adversarial input and failure-path coverage, and also starts a real loopback `asyncua` server using ephemeral self-signed test certificates. The integration test configures a trusted-client store and `Basic256Sha256_SignAndEncrypt`, resolves a namespace-URI NodeId, reads a deliberately assigned string NodeId with a Good source status and persists the measurement through the durable outbox. These are disposable CI identities and a local server only: this does not connect to a site server, validate a site's PKI, prove a production server's ACLs or certify an OT deployment. Do not connect to a production server until the site owner approves the client identity, read-only account, network path and exact node allowlist.
 
 ## Known limits
 
