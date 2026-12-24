@@ -82,11 +82,12 @@ class OpcUaSecureProtocolIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
             namespace_index = await server.register_namespace(namespace_uri)
             cabinet = await server.nodes.objects.add_object(namespace_index, "Cabinet17")
-            await cabinet.add_variable(
+            temperature = await cabinet.add_variable(
                 namespace_index,
                 "Site01/Cabinet17/Temperature",
                 42.75,
             )
+            configured_node_id = f"nsu={namespace_uri};s={temperature.nodeid.Identifier}"
 
             outbox_path = root / "outbox.sqlite"
             with DurableObservationOutbox(str(outbox_path)) as outbox:
@@ -98,7 +99,7 @@ class OpcUaSecureProtocolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                     client_application_uri=client_uri,
                     node_mappings=[
                         OpcUaNodeMapping(
-                            node_id=f"nsu={namespace_uri};s=Site01/Cabinet17/Temperature",
+                            node_id=configured_node_id,
                             domain=Domain.TELECOM,
                             source_id="CABINET-17",
                             metric="cabinet_temperature",
