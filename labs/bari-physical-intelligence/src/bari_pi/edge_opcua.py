@@ -157,6 +157,21 @@ class OpcUaReadOnlyCollector:
             raise RuntimeError("Install the optional [edge-opcua] extra to use the OPC UA collector") from exc
         return Client(url=self.endpoint)
 
+    async def _resolve_node(self, client: Any, configured_node_id: str):
+        """Resolve namespace-URI NodeIds against the connected server's namespace table."""
+        if configured_node_id.startswith("nsu="):
+            namespace_part, separator, identifier_part = configured_node_id.partition(";")
+            namespace_uri = namespace_part[4:]
+            if not separator or not namespace_uri or not identifier_part:
+                raise ValueError("namespace-URI NodeId is malformed")
+            namespace_index = await client.get_namespace_index(namespace_uri)
+            if type(namespace_index) is not int or not 0 <= namespace_index <= 65535:
+                raise ValueError("OPC UA server returned an invalid namespace index")
+            resolved_node_id = f"ns={namespace_index};{identifier_part}"
+        else:
+            resolved_node_id = configured_node_id
+        return client.get_node_from_string(resolved_node_id)
+
     async def collect_once(self) -> OpcUaCollectionReport:
         """Read one bounded pass; source timestamps and local commit are mandatory."""
         client = self._make_client()
@@ -171,7 +186,7 @@ class OpcUaReadOnlyCollector:
         async with client:
             for mapping in self.node_mappings:
                 try:
-                    node = client.get_node_from_string(mapping.node_id)
+                    node = await self._resolve_node(client, mapping.node_id)
                     data_value = await node.read_data_value()
                     status_code = getattr(data_value, "StatusCode", None)
                     is_good = getattr(status_code, "is_good", None)
