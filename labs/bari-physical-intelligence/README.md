@@ -164,11 +164,12 @@ flowchart TD
 - `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and authenticated HTTPS forwarding.
 - `src/bari_pi/outbox.py`: durable SQLite event buffering, capped row count, retry/backoff, dead-letter review and fixed-cardinality Prometheus gauges.
 - `src/bari_pi/edge_mqtt.py` and `edge_mqtt_runner.py`: optional TLS Paho subscriber with persistent session, QoS 1/2 manual ACK after durable enqueue, reconnect resubscription and a separate supervised outbox flusher.
+- `src/bari_pi/edge_opcua.py` and `edge_opcua_runner.py`: optional certificate-authenticated, SignAndEncrypt OPC UA read-only collector with explicit NodeId allowlist, Good-status/source-timestamp/range validation, optional canonical asset links and durable outbox forwarding.
 - `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with the simulation-only Nav2 worker, authenticated API client, mission contract, feedback-to-telemetry adapter and waypoint scenarios.
 - `ros2_ws/src/bari_pi_nav2_bridge/bari_pi_nav2_bridge/telemetry.py`: ROS-independent conversion of Nav2 pose, time, distance, recovery and tracking feedback.
 - `migrations/versions/0004_ros2_missions.py` and `0005_nav2_telemetry.py`: persistent mission queue, worker lifecycle and per-mission telemetry history.
 
-See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md) for the TLS broker service and callback/ack semantics, and [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) for the durable edge queue lifecycle, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
+See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md) for the TLS broker service and callback/ack semantics, [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) for the durable edge queue lifecycle, [OPC_UA_EDGE_RUNBOOK.md](OPC_UA_EDGE_RUNBOOK.md) for the secure read-only OPC UA collector, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
 
 ## Design, security and safety boundaries
 
