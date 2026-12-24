@@ -220,6 +220,22 @@ class DeviceIdentityApiTests(unittest.TestCase):
         self.assertNotIn("batch-atomic-valid", ids)
         self.assertNotIn("batch-atomic-invalid", ids)
 
+    def test_expired_credential_is_rejected_after_issuance(self):
+        issued = self.issue()
+        data = issued.json()
+        token = data["device_token"]
+        with self.app.state.session_factory() as session:
+            row = session.get(DeviceCredentialRow, data["credential_id"])
+            row.expires_at = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            session.commit()
+
+        response = self.client.post(
+            "/v1/device-observations",
+            headers={"X-Device-Token": token},
+            json=self.observation(event_id="expired-device-event"),
+        )
+        self.assertEqual(response.status_code, 401)
+
     def test_unknown_token_and_malformed_credential_id_are_rejected(self):
         unknown = self.client.post(
             "/v1/device-observations",
