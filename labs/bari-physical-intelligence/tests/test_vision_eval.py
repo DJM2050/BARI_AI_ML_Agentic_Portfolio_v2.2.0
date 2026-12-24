@@ -164,6 +164,7 @@ class VisionEvaluationTests(unittest.TestCase):
             "domain": "telecom",
             "model_id": "manifest-model",
             "model_version": "2",
+            "model_artifact_sha256": "b".repeat(64),
             "ground_truth": [{
                 "frame_id": "frame-1", "label": "corrosion",
                 "bounding_box": {"x_min": 0.1, "y_min": 0.1, "x_max": 0.5, "y_max": 0.5},
@@ -176,11 +177,14 @@ class VisionEvaluationTests(unittest.TestCase):
         report = evaluate_manifest(manifest)
         self.assertEqual(report.dataset_id, "manifest-01")
         self.assertEqual(report.domain, "telecom")
+        self.assertEqual(report.model_artifact_sha256, "b" * 64)
         self.assertEqual(report.micro_f1, 1.0)
         with self.assertRaises(ValueError):
             evaluate_manifest({**manifest, "unexpected": "field"})
         with self.assertRaises(ValueError):
             evaluate_manifest({**manifest, "schema_version": True})
+        with self.assertRaises(ValueError):
+            evaluate_manifest({**manifest, "model_artifact_sha256": "not-a-digest"})
         with self.assertRaises(ValueError):
             evaluate_manifest({**manifest, "predictions": [{
                 "frame_id": "frame-1", "label": "corrosion", "confidence": float("nan"),
