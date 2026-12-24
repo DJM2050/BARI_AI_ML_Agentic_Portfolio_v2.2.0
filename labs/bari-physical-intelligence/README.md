@@ -34,7 +34,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
 | NVIDIA Isaac Sim | Planned; not connected |
 | Live broker connection | Optional Paho subscriber implemented; site broker runtime validation pending |
-| OPC UA gateway and production device identity | Not connected |
+| Read-only OPC UA edge collector | Implemented (optional `asyncua` extra, explicit read allowlist, Basic256Sha256 SignAndEncrypt, pinned server certificate, durable outbox and systemd runner; live server acceptance pending) |
+| Production device identity and OPC UA subscriptions | Not connected (site PKI, server ACLs, URI-based node mapping and site approval still required) |
 | Physical robotics, drones and real facility integrations | Not connected |
 | Production OT deployment, certification and tamper-proof audit | Not claimed |
 
@@ -54,6 +55,8 @@ bari-pi-api
 For the recommended model-neutral ONNX path, install `python -m pip install -e ".[vision-onnx]"`, provide a trusted local `.onnx` model and follow [VISION_ONNX.md](VISION_ONNX.md). No model weights are packaged or downloaded automatically; each model and dataset still needs a license and provenance review. The separate experimental YOLO adapter is documented in [VISION_INFERENCE.md](VISION_INFERENCE.md) and is not cleared for proprietary/commercial use until its AGPL/Enterprise licensing position is approved. Domain-specific defect recognition requires custom weights and validation data.
 
 The service binds to `127.0.0.1:8000` by default. OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. All `/v1` routes require the `X-API-Key` header; `/health` is an unauthenticated readiness check.
+
+For the optional read-only OPC UA collector, install `python -m pip install -e ".[api,edge-opcua]"`, provision the client key/certificate and trusted server certificate through the site PKI process, and configure an explicit node allowlist. Follow [OPC_UA_EDGE_RUNBOOK.md](OPC_UA_EDGE_RUNBOOK.md). The adapter has no write, method-call or address-space browse path; a live server, its ACLs and site authorization still require external acceptance.
 
 For PostgreSQL, install `python -m pip install -e ".[api,postgres,dev]"` and configure `BARI_PI_DATABASE_URL` with a `postgresql+psycopg://` URL. Supply credentials through a secret manager or protected environment; do not commit secrets.
 
@@ -195,5 +198,6 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 - [Safety case](SAFETY_CASE.md)
 - [Deployment runbook](DEPLOYMENT_RUNBOOK.md)
 - [MQTT edge contract](MQTT_EDGE_CONTRACT.md)
+- [Read-only OPC UA edge collector](OPC_UA_EDGE_RUNBOOK.md)
 - [ROS 2 / Nav2 / Gazebo simulation guide](ROS2_NAV2_SIMULATION.md)
 - [Roadmap](ROADMAP.md)
