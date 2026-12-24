@@ -1,4 +1,5 @@
 import tempfile
+import uuid
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -15,7 +16,7 @@ class DurableObservationOutboxTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def event(self, event_id="edge-event-01", value=42.0):
+    def event(self, event_id="edge-event-01", value=42.0, asset_id=None):
         return Observation(
             event_id=event_id,
             domain=Domain.TELECOM,
@@ -25,6 +26,7 @@ class DurableObservationOutboxTests(unittest.TestCase):
             unit="celsius",
             observed_at=self.now - timedelta(minutes=1),
             quality=0.98,
+            asset_id=asset_id,
         )
 
     def test_event_survives_reopen_and_successful_flush_removes_it(self):
@@ -44,6 +46,25 @@ class DurableObservationOutboxTests(unittest.TestCase):
         self.assertEqual(report.pending, 0)
         self.assertEqual(delivered[0].event_id, "edge-event-01")
         reopened.close()
+
+    def test_optional_asset_identity_survives_durable_outbox_round_trip(self):
+        asset_id = str(uuid.uuid4())
+        with DurableObservationOutbox(self.path) as outbox:
+            self.assertTrue(outbox.enqueue(self.event(asset_id=asset_id)))
+            delivered = []
+            report = outbox.flush(
+                delivered.append,
+                now=datetime.now(timezone.utc) + timedelta(seconds=1),
+            )
+            self.assertEqual(report.delivered, 1)
+            self.assertEqual(delivered[0].asset_id, asset_id)
+
+    def test_legacy_outbox_rows_without_asset_id_remain_readable(self):
+        with DurableObservationOutbox(self.path) as outbox:
+            self.assertTrue(outbox.enqueue(self.event()))
+            delivered = []
+            outbox.flush(delivered.append, now=datetime.now(timezone.utc) + timedelta(seconds=1))
+            self.assertIsNone(delivered[0].asset_id)
 
     def test_missing_parent_directory_is_created_for_file_backed_outbox(self):
         nested_path = self.temp_dir.name + "/var/lib/bari/edge/outbox.sqlite"
