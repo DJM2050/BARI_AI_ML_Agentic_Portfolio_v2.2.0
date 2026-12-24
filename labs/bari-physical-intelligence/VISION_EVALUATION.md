@@ -14,10 +14,11 @@ bari-pi-eval-vision \
   --input examples/vision-evaluation/telecom-mini.json \
   --iou-threshold 0.50 \
   --minimum-confidence 0.40 \
+  --gate-config examples/vision-evaluation/telecom-mini.gate.json \
   --output /tmp/bari-pi-vision-report.json
 ```
 
-The report is deterministic for the same input and arguments. Omit `--output` to write JSON to standard output. Invalid or oversized inputs return exit code 2 and write a bounded error message to standard error.
+The report is deterministic for the same input and arguments. Omit `--output` to write JSON to standard output. Invalid or oversized input/gate configuration returns exit code 2 and writes a bounded error message to standard error. A valid evaluation with no gate, or a passing gate, returns 0. A valid evaluation that fails a configured quality gate returns 3 **after writing the complete report**, including the failed gate results. Gate failure is a review signal; it never deploys, rolls back, promotes or otherwise changes a model.
 
 A synthetic example is provided at `examples/vision-evaluation/telecom-mini.json`. It is a pipeline fixture, not a real site dataset and not evidence of model quality.
 
@@ -74,6 +75,18 @@ Bounding boxes must be finite, normalized to 0–1 and have positive width/heigh
 - Macro AP averages classes that have ground-truth support. Micro precision/recall/F1 aggregate all true/false positives and false negatives.
 
 AP is reported at the one IoU threshold in the report; it is not COCO mAP@[.50:.95]. This implementation does not calculate a confusion matrix across near-miss labels, calibration error, confidence reliability, tracking metrics, segmentation quality or image-level classification accuracy.
+
+## Configurable release-quality gates
+
+An optional gate file sets minimum requirements and fails closed when a required metric or class is absent. The sample gate at `examples/vision-evaluation/telecom-mini.gate.json` demonstrates:
+
+- Global minimum micro precision, micro recall and macro AP.
+- Minimum ground-truth support for every represented class.
+- Class-specific minimum precision, recall, F1, average precision and support.
+
+Run it with `--gate-config`. The complete gate result is embedded as `evaluation_gate` in the JSON report. Exit code 3 means the evaluation ran but one or more quality thresholds failed; exit code 2 is reserved for invalid/unreadable input or configuration. Gate configuration is versioned and bounded to 64 KiB, and only known fields are accepted.
+
+Thresholds in the sample file are illustrative test values chosen for the synthetic CI manifest. They are not appropriate acceptance limits for a real telecom, robotics or facilities detector. Set production thresholds only from the approved validation protocol, class prevalence, hazard analysis and operational review. A gate pass is necessary only when your governance policy says so; it is never sufficient to approve or deploy a model.
 
 ## Evaluation protocol for real site datasets
 
