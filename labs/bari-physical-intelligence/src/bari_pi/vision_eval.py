@@ -319,7 +319,7 @@ def evaluate_detections(
     )
 
 
-def evaluation_manifest_from_dict(document: Any) -> tuple[str, Domain, str, str, list[GroundTruthDetection], list[PredictedDetection]]:
+def evaluation_manifest_from_dict(document: Any) -> tuple[str, Domain, str, str, str, list[GroundTruthDetection], list[PredictedDetection]]:
     """Validate the bounded, versioned JSON evaluation manifest."""
     if not isinstance(document, dict):
         raise ValueError("manifest must be a JSON object")
