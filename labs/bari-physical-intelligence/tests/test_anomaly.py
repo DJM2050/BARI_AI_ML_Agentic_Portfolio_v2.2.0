@@ -18,7 +18,7 @@ class RobustTelemetryAnomalyTests(unittest.TestCase):
         ]
 
     def test_mad_baseline_flags_high_outlier_and_preserves_normal_sample(self):
-        baseline = self.samples([10, 11, 10, 10, 9, 10, 11, 10, 9, 10])
+        baseline = self.samples([9, 9, 10, 10, 11, 11, 10, 10, 9, 11])
         current = self.samples([10, 35], start=1000)
         result = analyze_robust_anomalies(baseline, current, threshold=3.5, minimum_baseline_samples=10)
         self.assertEqual(result.baseline_status, "ready")
