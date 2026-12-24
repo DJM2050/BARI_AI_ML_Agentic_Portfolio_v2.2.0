@@ -183,6 +183,26 @@ class DeviceCredentialRow(Base):
     last_used_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
+class DeviceCredentialEventRow(Base):
+    """Append-only application audit of device credential issuance and revocation."""
+
+    __tablename__ = "device_credential_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('issued', 'revoked')",
+            name="ck_device_credential_event_type",
+        ),
+    )
+
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    credential_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("device_credentials.credential_id"), index=True
+    )
+    event_type: Mapped[str] = mapped_column(String(16), index=True)
+    occurred_at: Mapped[str] = mapped_column(String(40), index=True)
+    details_json: Mapped[str] = mapped_column(Text)
+
+
 def build_database(database_url: str):
     """Build a DB engine. PostgreSQL uses the optional psycopg driver."""
     kwargs = {"pool_pre_ping": True}
