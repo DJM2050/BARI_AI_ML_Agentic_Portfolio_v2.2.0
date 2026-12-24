@@ -83,17 +83,18 @@ class DeviceIdentityApiTests(unittest.TestCase):
         denied = self.client.post("/v1/device-observations", json=self.observation())
         self.assertEqual(denied.status_code, 401)
 
+        observation = self.observation()
         accepted = self.client.post(
             "/v1/device-observations",
             headers={"X-Device-Token": token},
-            json=self.observation(),
+            json=observation,
         )
         self.assertEqual(accepted.status_code, 201, accepted.text)
 
         replay = self.client.post(
             "/v1/device-observations",
             headers={"X-Device-Token": token},
-            json=self.observation(),
+            json=observation,
         )
         self.assertEqual(replay.status_code, 200, replay.text)
 
