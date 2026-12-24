@@ -1,0 +1,75 @@
+# BARI PI device identity and telemetry authentication
+
+## Scope
+
+The device credential API provides a narrowly scoped bearer-token identity for controlled edge/lab telemetry. Each credential is bound to exactly one active canonical asset, site, domain and source tag. It does not grant access to asset management, analytics, mission APIs or physical control.
+
+This is not enterprise IAM, mutual TLS, certificate-based device identity, site-level RBAC or a production PKI implementation. Use it only behind an approved private network boundary until those controls are supplied by the deployment environment.
+
+## Issue a credential
+
+An administrator authenticates with the management API key. The asset must already exist, be active, and match the supplied site, domain and source tag.
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-credentials" \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "device_id": "edge-gateway-01",
+    "site_id": "site-01",
+    "domain": "facilities",
+    "source_id": "DC-01-RACK-01",
+    "asset_id": "00000000-0000-0000-0000-000000000000",
+    "expires_at": "2027-01-01T00:00:00Z"
+  }'
+```
+
+The example UUID and expiry are placeholders. The API returns the raw `device_token` once. Capture it directly into the site's approved secret manager or device provisioning channel. The database stores only the SHA-256 digest. A token cannot be retrieved later.
+
+Expiry must be timezone-aware, in the future and no more than 365 days away.
+
+## Submit telemetry
+
+The device uses its credential only for `POST /v1/device-observations`:
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-observations" \
+  -H "X-Device-Token: $BARI_PI_DEVICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event_id": "edge-gateway-01-000001",
+    "asset_id": "00000000-0000-0000-0000-000000000000",
+    "domain": "facilities",
+    "source_id": "DC-01-RACK-01",
+    "metric": "temperature",
+    "value": 23.5,
+    "unit": "Cel",
+    "observed_at": "2026-12-24T12:00:00Z",
+    "quality": 1.0
+  }'
+```
+
+Replace all example identifiers with the canonical values from the registered asset. The API rejects payloads outside the credential's exact asset/domain/source scope. Event IDs retain the platform's exact-content idempotency behavior: an identical retry returns the existing observation; changed content under the same ID returns HTTP 409.
+
+## Revoke
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-credentials/$BARI_PI_CREDENTIAL_ID/revoke" \
+  -H "X-API-Key: $BARI_PI_API_KEY"
+```
+
+Revocation is immediate for subsequent authentication attempts. Repeating the revoke request is safe and returns the already-revoked state.
+
+## Operational controls
+
+- Provision tokens out of band through an approved secret manager or controlled device provisioning process.
+- Never put tokens in source control, issue descriptions, dashboard JSON, query strings, telemetry payloads or logs.
+- Use TLS and network allowlists for every non-loopback connection.
+- Rotate by issuing a replacement, provisioning it securely, verifying ingestion, then revoking the old credential.
+- Monitor 401/403/409 responses and credential expiry; the API currently does not implement automated rotation, per-device rate limiting, certificate binding or a device self-service lifecycle.
+- Protect the management API key separately; it can issue and revoke credentials.
+- Do not interpret successful telemetry authentication as proof of sensor integrity or physical safety.
+
+## Automated evidence and remaining acceptance
+
+The automated API suite verifies one-time disclosure, hashed storage, scope enforcement, idempotent event retry, expiry bounds, administrator-only issuance and immediate revocation. Real device provisioning, secret-manager integration, TLS termination, rate limiting, certificate identity and site PKI remain deployment acceptance work.
