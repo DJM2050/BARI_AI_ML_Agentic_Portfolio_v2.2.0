@@ -165,6 +165,7 @@ class AssetDigitalTwinOut(BaseModel):
     stale_after_minutes: int
     minimum_quality: float
     observations_considered: int
+    invalid_timestamp_count: int
     metric_count: int
     truncated: bool
     risk_counts: dict[str, int]
@@ -1230,6 +1231,7 @@ def create_app(
             stale_after_minutes=stale_after_minutes,
             minimum_quality=min_quality,
             observations_considered=observations_considered,
+            invalid_timestamp_count=invalid_timestamps,
             metric_count=len(metrics),
             truncated=truncated,
             risk_counts=risk_counts,
