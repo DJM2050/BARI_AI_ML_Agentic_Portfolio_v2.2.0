@@ -178,6 +178,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
             client_certificate=str(self.client_cert),
             client_private_key=str(self.client_key),
             trusted_server_certificate=str(self.ca),
+            client_application_uri="urn:bari:edge:opcua:site01",
             node_mappings=[self.mapping],
             outbox=self.outbox,
             client_factory=lambda **_kwargs: FakeClient({
@@ -274,6 +275,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
                 client_certificate=str(self.client_cert),
                 client_private_key=str(self.client_key),
                 trusted_server_certificate=str(self.ca),
+                client_application_uri="urn:bari:edge:opcua:site01",
                 node_mappings=[self.mapping, self.mapping],
                 outbox=self.outbox,
                 client_factory=lambda **_kwargs: None,
