@@ -23,6 +23,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Local asset intelligence console | Implemented (read-only, paginated inventory, asset selection, children/history/recent telemetry, CSP and in-memory API key handling) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
+| Offline detector evaluation | Implemented (confidence-ranked one-to-one IoU matching, per-class precision/recall/F1/AP, macro/micro metrics and bounded versioned JSON CLI; real labeled split acceptance pending) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented |
 | TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; broker acceptance pending) |
@@ -131,6 +132,16 @@ Historical twin state is available from `GET /v1/twin/history`. It re-evaluates 
 
 See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and interpretation guidance.
 
+## Vision model evaluation
+
+Run reproducible detector-output scoring against a labeled JSON manifest:
+
+```bash
+bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-threshold 0.50 --minimum-confidence 0.40 --output /tmp/vision-report.json
+```
+
+The offline evaluator reports per-class precision, recall, F1 and 101-point AP at one IoU threshold, plus micro and macro summaries. It consumes detector outputs only; it does not run inference or certify model generalization. See [VISION_EVALUATION.md](VISION_EVALUATION.md) for the strict manifest schema and site dataset protocol. The included manifest is synthetic CI data.
+
 ## Observability
 
 Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports canonical asset totals by domain/lifecycle status, persisted observation totals by domain, inspection evaluation totals by domain/risk, simulation-only mission totals by fixed status, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits asset/source, frame, robot, worker and mission identifiers; domain, risk and status labels are fixed enumerations. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
@@ -206,5 +217,6 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 - [Deployment runbook](DEPLOYMENT_RUNBOOK.md)
 - [MQTT edge contract](MQTT_EDGE_CONTRACT.md)
 - [Read-only OPC UA edge collector](OPC_UA_EDGE_RUNBOOK.md)
+- [Offline vision model evaluation](VISION_EVALUATION.md)
 - [ROS 2 / Nav2 / Gazebo simulation guide](ROS2_NAV2_SIMULATION.md)
 - [Roadmap](ROADMAP.md)
