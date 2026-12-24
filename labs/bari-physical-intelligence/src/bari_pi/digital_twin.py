@@ -98,7 +98,7 @@ class DigitalTwinProjector:
 
         return TwinState(
             domain=observation.domain.value,
-            asset_id=observation.source_id,
+            asset_id=observation.asset_id or observation.source_id,
             metric=observation.metric,
             value=float(observation.value),
             unit=observation.unit,
