@@ -15,6 +15,7 @@ from bari_pi.vision_eval import (
     intersection_over_union,
 )
 from bari_pi.vision_eval_cli import main
+from bari_pi.vision_gates import apply_evaluation_gate, validate_gate_config
 
 
 BOX = BoundingBox(0.1, 0.1, 0.5, 0.5)
@@ -207,6 +208,105 @@ class VisionEvaluationTests(unittest.TestCase):
             self.assertEqual(report["false_positives"], 1)
             self.assertEqual(report["false_negatives"], 0)
             self.assertEqual(report["filtered_prediction_count"], 1)
+
+    def test_quality_gate_passes_global_and_per_class_requirements(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / "examples" / "vision-evaluation" / "telecom-mini.json").read_text(encoding="utf-8"))
+        report = evaluate_manifest(manifest, minimum_confidence=0.4)
+        gate_path = root / "examples" / "vision-evaluation" / "telecom-mini.gate.json"
+        gate = json.loads(gate_path.read_text(encoding="utf-8"))
+        result = apply_evaluation_gate(report, gate)
+        self.assertTrue(result["gate_passed"], result)
+        self.assertEqual(result["failure_count"], 0)
+        self.assertGreaterEqual(result["constraints_checked"], 10)
+
+    def test_quality_gate_fails_when_global_or_class_threshold_is_not_met(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / "examples" / "vision-evaluation" / "telecom-mini.json").read_text(encoding="utf-8"))
+        report = evaluate_manifest(manifest, minimum_confidence=0.4)
+        result = apply_evaluation_gate(report, {
+            "schema_version": 1,
+            "minimum_micro_precision": 0.90,
+            "per_class": {"unseen_class": {"minimum_recall": 0.8}},
+        })
+        self.assertFalse(result["gate_passed"])
+        self.assertEqual(result["failure_count"], 2)
+        self.assertTrue(all(item["observed"] is None or item["observed"] < item["minimum"] for item in result["results"] if not item["passed"]))
+
+    def test_quality_gate_fails_closed_for_no_ground_truth_or_missing_classes(self):
+        empty = evaluate_detections(
+            dataset_id="empty", domain=Domain.ROBOTICS, model_id="m", model_version="1",
+            ground_truth=[], predictions=[],
+        )
+        no_support = apply_evaluation_gate(empty, {
+            "schema_version": 1,
+            "minimum_micro_recall": 0.0,
+            "minimum_macro_average_precision": 0.0,
+            "minimum_support_per_class": 1,
+            "per_class": {"obstacle": {"minimum_average_precision": 0.0}},
+        })
+        self.assertFalse(no_support["gate_passed"])
+        self.assertEqual(no_support["failure_count"], 3)
+        self.assertTrue(any(item["metric"] == "class_support" and not item["passed"] for item in no_support["results"]))
+
+    def test_quality_gate_configuration_is_strict_and_bounded(self):
+        invalid_configs = [
+            {"schema_version": True, "minimum_micro_precision": 0.5},
+            {"schema_version": 1},
+            {"schema_version": 1, "unexpected": 0.5, "minimum_micro_precision": 0.5},
+            {"schema_version": 1, "minimum_micro_precision": True},
+            {"schema_version": 1, "minimum_micro_precision": float("nan")},
+            {"schema_version": 1, "minimum_support_per_class": True},
+            {"schema_version": 1, "per_class": {" corrosion ": {"minimum_f1": 0.5}, "corrosion": {"minimum_f1": 0.6}}},
+            {"schema_version": 1, "per_class": {"corrosion": {"unknown_metric": 0.5}}},
+        ]
+        for config in invalid_configs:
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_gate_config(config)
+
+    def test_cli_writes_report_and_returns_three_when_quality_gate_fails(self):
+        root = Path(__file__).resolve().parents[1]
+        example = root / "examples" / "vision-evaluation" / "telecom-mini.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            gate_path = Path(tmp) / "failing-gate.json"
+            gate_path.write_text(json.dumps({
+                "schema_version": 1,
+                "minimum_micro_precision": 0.99
+            }), encoding="utf-8")
+            output = Path(tmp) / "failed-report.json"
+            with patch("sys.argv", [
+                "bari-pi-eval-vision", "--input", str(example),
+                "--gate-config", str(gate_path), "--output", str(output),
+                "--minimum-confidence", "0.4",
+            ]):
+                self.assertEqual(main(), 3)
+            self.assertTrue(output.is_file())
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertFalse(report["evaluation_gate"]["gate_passed"])
+            self.assertEqual(report["evaluation_gate"]["failure_count"], 1)
+
+    def test_cli_quality_gate_passes_and_invalid_gate_is_processing_error(self):
+        root = Path(__file__).resolve().parents[1]
+        example = root / "examples" / "vision-evaluation" / "telecom-mini.json"
+        passing_gate = root / "examples" / "vision-evaluation" / "telecom-mini.gate.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "passing-report.json"
+            with patch("sys.argv", [
+                "bari-pi-eval-vision", "--input", str(example),
+                "--gate-config", str(passing_gate), "--output", str(output),
+                "--minimum-confidence", "0.4",
+            ]):
+                self.assertEqual(main(), 0)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertTrue(report["evaluation_gate"]["gate_passed"])
+
+            invalid_gate = Path(tmp) / "invalid-gate.json"
+            invalid_gate.write_text('{"schema_version": 1, "unknown": true}', encoding="utf-8")
+            with patch("sys.argv", [
+                "bari-pi-eval-vision", "--input", str(example),
+                "--gate-config", str(invalid_gate), "--output", str(Path(tmp) / "invalid.json"),
+            ]):
+                self.assertEqual(main(), 2)
 
     def test_cli_rejects_oversized_and_invalid_manifests(self):
         with tempfile.TemporaryDirectory() as tmp:
