@@ -1342,6 +1342,8 @@ def create_app(
         asset = session.get(AssetRow, normalized_id)
         if asset is None:
             raise HTTPException(status_code=404, detail="asset not found")
+        if not math.isfinite(threshold) or not math.isfinite(min_quality):
+            raise HTTPException(status_code=422, detail="threshold and min_quality must be finite numbers")
 
         now = _utc_now()
         current_start = now - timedelta(hours=lookback_hours)
