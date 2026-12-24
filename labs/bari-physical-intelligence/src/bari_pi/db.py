@@ -165,6 +165,24 @@ class Nav2MissionTelemetryRow(Base):
     received_at: Mapped[str] = mapped_column(String(40), index=True)
 
 
+class DeviceCredentialRow(Base):
+    """Hashed, site/asset-scoped machine credential; raw tokens are never stored."""
+
+    __tablename__ = "device_credentials"
+
+    credential_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    device_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    site_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    domain: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("assets.asset_id"), nullable=False, index=True)
+    token_sha256: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    expires_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    revoked_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    last_used_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
 def build_database(database_url: str):
     """Build a DB engine. PostgreSQL uses the optional psycopg driver."""
     kwargs = {"pool_pre_ping": True}
