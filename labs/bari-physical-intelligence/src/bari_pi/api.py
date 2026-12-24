@@ -2783,7 +2783,7 @@ def create_app(
             f"bari_pi_observations_total {observation_count}",
             "# HELP bari_pi_observations_by_domain Persisted observations by fixed domain label.",
             "# TYPE bari_pi_observations_by_domain gauge",
-        ]
+        ])
         known_domains = ("robotics", "telecom", "facilities")
         observation_counts = {str(key): int(value) for key, value in observation_domain_rows}
         for domain_name in known_domains:
