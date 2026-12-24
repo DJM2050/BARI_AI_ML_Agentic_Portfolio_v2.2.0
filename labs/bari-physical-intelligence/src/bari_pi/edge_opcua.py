@@ -100,6 +100,7 @@ class OpcUaReadOnlyCollector:
         client_certificate: str,
         client_private_key: str,
         trusted_server_certificate: str,
+        client_application_uri: str,
         node_mappings: list[OpcUaNodeMapping] | tuple[OpcUaNodeMapping, ...],
         outbox: DurableObservationOutbox,
         client_factory: Callable[..., Any] | None = None,
@@ -126,6 +127,14 @@ class OpcUaReadOnlyCollector:
         if not isinstance(outbox, DurableObservationOutbox):
             raise ValueError("outbox must be a DurableObservationOutbox")
 
+        if (
+            not isinstance(client_application_uri, str)
+            or not client_application_uri.startswith("urn:")
+            or len(client_application_uri) > 256
+            or any(character.isspace() for character in client_application_uri)
+        ):
+            raise ValueError("client_application_uri must be a bounded non-empty URN")
+
         cert_paths = []
         for label, raw_path in (
             ("client_certificate", client_certificate),
@@ -144,6 +153,7 @@ class OpcUaReadOnlyCollector:
 
         self.endpoint = endpoint
         self.client_certificate, self.client_private_key, self.trusted_server_certificate = cert_paths
+        self.client_application_uri = client_application_uri
         self.node_mappings = tuple(node_mappings)
         self.outbox = outbox
         self.client_factory = client_factory
@@ -175,6 +185,9 @@ class OpcUaReadOnlyCollector:
     async def collect_once(self) -> OpcUaCollectionReport:
         """Read one bounded pass; source timestamps and local commit are mandatory."""
         client = self._make_client()
+        # The client certificate must contain this exact URI in its URI SAN.
+        # Setting the application URI explicitly avoids asyncua's demo default.
+        client.application_uri = self.client_application_uri
         security_string = (
             "Basic256Sha256,SignAndEncrypt,"
             f"{self.client_certificate},{self.client_private_key},{self.trusted_server_certificate}"
