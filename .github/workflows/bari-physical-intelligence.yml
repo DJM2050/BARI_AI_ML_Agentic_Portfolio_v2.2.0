@@ -29,6 +29,26 @@ jobs:
         run: python -m pip install -e ".[api,dev,edge-opcua]"
       - name: Compile
         run: python -m compileall -q src tests
+      - name: Verify operator console assets are packaged in the wheel
+        run: |
+          python -m pip wheel --no-deps --no-build-isolation . --wheel-dir /tmp/bari-pi-wheel
+          python - <<'PY'
+          import glob
+          import zipfile
+
+          wheels = glob.glob("/tmp/bari-pi-wheel/*.whl")
+          assert len(wheels) == 1, wheels
+          with zipfile.ZipFile(wheels[0]) as wheel:
+              names = set(wheel.namelist())
+          required = {
+              "bari_pi/console/index.html",
+              "bari_pi/console/console.js",
+              "bari_pi/console/console.css",
+          }
+          missing = required - names
+          assert not missing, f"Missing console package assets: {sorted(missing)}"
+          print("BARI PI console assets packaged:", ", ".join(sorted(required)))
+          PY
       - name: Validate versioned SQLite migration
         env:
           BARI_PI_DATABASE_URL: sqlite:///./migration-check.db
