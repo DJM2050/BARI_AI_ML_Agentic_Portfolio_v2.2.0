@@ -33,6 +33,7 @@ bari-pi = "bari_pi.cli:main"
 bari-pi-api = "bari_pi.api:run"
 bari-pi-edge-mqtt = "bari_pi.edge_mqtt_runner:main"
 bari-pi-edge-opcua = "bari_pi.edge_opcua_runner:main"
+bari-pi-eval-vision = "bari_pi.vision_eval_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
