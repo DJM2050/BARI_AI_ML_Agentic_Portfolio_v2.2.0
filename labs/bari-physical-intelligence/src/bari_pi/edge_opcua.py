@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+import os
 import math
 from pathlib import Path
 import re
@@ -146,6 +147,11 @@ class OpcUaReadOnlyCollector:
             path = Path(raw_path).expanduser()
             if not path.is_file() or not path.exists():
                 raise ValueError(f"{label} must reference an existing local file")
+            if label == "client_private_key" and os.name == "posix":
+                # Refuse group/world-readable private keys; service operators
+                # must provision the key as owner-only (mode 0600 or stricter).
+                if path.stat().st_mode & 0o077:
+                    raise ValueError("client_private_key must not be readable or writable by group/other")
             resolved = str(path.resolve())
             if "," in resolved:
                 raise ValueError(f"{label} path cannot contain a comma")
