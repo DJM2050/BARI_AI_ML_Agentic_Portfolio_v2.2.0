@@ -70,6 +70,9 @@ def validate_gate_config(config: Any) -> dict[str, Any]:
             unknown_rules = set(rules) - set(_CLASS_METRICS) - {"minimum_support"}
             if unknown_rules:
                 raise ValueError(f"per_class[{label}] contains unknown keys: {sorted(unknown_rules)}")
+            normalized_label = label.strip()
+            if normalized_label in normalized_classes:
+                raise ValueError("per_class labels must be unique after whitespace normalization")
             normalized_rules: dict[str, Any] = {}
             for field in _CLASS_METRICS:
                 if field in rules:
@@ -81,7 +84,7 @@ def validate_gate_config(config: Any) -> dict[str, Any]:
                     raise ValueError(f"per_class[{label}].minimum_support must be from 1 to 100000")
                 normalized_rules["minimum_support"] = support
                 constraints += 1
-            normalized_classes[label.strip()] = normalized_rules
+            normalized_classes[normalized_label] = normalized_rules
         normalized["per_class"] = normalized_classes
     if constraints == 0:
         raise ValueError("gate config must specify at least one measurable constraint")
@@ -108,8 +111,11 @@ def apply_evaluation_gate(report: VisionEvaluationReport, config: Any) -> dict[s
             check("global", metric, normalized[field], getattr(report, attr))
 
     if "minimum_support_per_class" in normalized:
-        for item in report.per_class:
-            check(item.label, "support", normalized["minimum_support_per_class"], item.support)
+        if not report.per_class:
+            check("dataset", "class_support", normalized["minimum_support_per_class"], 0)
+        else:
+            for item in report.per_class:
+                check(item.label, "support", normalized["minimum_support_per_class"], item.support)
 
     classes = {item.label: item for item in report.per_class}
     for label, rules in normalized.get("per_class", {}).items():
