@@ -31,6 +31,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 16. **Time-series history:** quality-filtered UTC bucket aggregates over persisted observations; a bounded read-only export supports external analysis and historical twin views.
 17. **Twin history replay:** reconstructs deterministic rules-based twin projections from stored observations in chronological observation-time order; the replay is read-only and bounded.
 18. **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
+19. **Asset twin snapshot:** one read-only endpoint combines the canonical asset record, bounded per-metric descriptive telemetry, rules-based risk, source-time freshness and linked inspection count/latest risk; canonical asset UUIDs are preserved through twin projections.
 
 ## Logical flow
 
