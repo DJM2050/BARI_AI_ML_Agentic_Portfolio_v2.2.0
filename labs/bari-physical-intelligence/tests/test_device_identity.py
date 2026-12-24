@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from bari_pi.api import create_app
-from bari_pi.db import DeviceCredentialRow, ObservationRow
+from bari_pi.db import DeviceCredentialEventRow, DeviceCredentialRow, ObservationRow
 
 
 class DeviceIdentityApiTests(unittest.TestCase):
@@ -150,6 +150,17 @@ class DeviceIdentityApiTests(unittest.TestCase):
         )
         self.assertEqual(revoked.status_code, 200, revoked.text)
         self.assertEqual(revoked.json()["status"], "revoked")
+
+        history = self.client.get(
+            f"/v1/device-credentials/{data['credential_id']}/history",
+            headers=self.admin,
+        )
+        self.assertEqual(history.status_code, 200, history.text)
+        self.assertEqual([item["event_type"] for item in history.json()], ["issued", "revoked"])
+        self.assertNotIn(token, history.text)
+        with self.app.state.session_factory() as session:
+            audit_rows = list(session.scalars(select(DeviceCredentialEventRow)).all())
+        self.assertEqual(len(audit_rows), 2)
 
         blocked = self.client.post(
             "/v1/device-observations",
