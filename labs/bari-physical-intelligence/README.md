@@ -18,6 +18,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
+| Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation and exact asset/domain/site/source scope; no certificate binding or site RBAC) |
 | Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
 | Asset-level digital-twin health snapshot | Implemented (bounded telemetry statistics, canonical asset identity, rules-based risk, source-time freshness and linked inspection summary) |
 | Local asset intelligence console | Implemented (read-only, paginated inventory, asset selection, children/history/recent telemetry, CSP and in-memory API key handling) |
@@ -233,3 +234,10 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 - [Robust asset telemetry anomaly analysis](ANOMALY_DETECTION.md)
 - [ROS 2 / Nav2 / Gazebo simulation guide](ROS2_NAV2_SIMULATION.md)
 - [Roadmap](ROADMAP.md)
+
+
+## Device identity and authenticated telemetry
+
+The administrative API can issue a device credential bound to one active canonical asset. The raw token is returned once; only its SHA-256 digest is persisted. Devices submit telemetry to `POST /v1/device-observations` using `X-Device-Token`. The token is limited to its registered asset, domain and source tag. Administrators can revoke a credential with `POST /v1/device-credentials/{credential_id}/revoke`. See [DEVICE_IDENTITY.md](DEVICE_IDENTITY.md) for issuance, provisioning, ingestion and revocation examples.
+
+This is a scoped bearer-token mechanism for controlled lab/edge use, not enterprise IAM, mutual TLS, certificate lifecycle management, per-site RBAC or a substitute for network controls. Deliver tokens through an approved secret channel; never place them in source control, dashboard JSON, URLs or logs.
