@@ -107,6 +107,14 @@ td small { margin-top: 3px; color: #8699b0; font-size: 9px; }
 .history-item { padding: 8px 0; border-top: 1px solid #1e2d42; }
 .history-item p { margin: 5px 0 0; color: #91a2b7; font-size: 9px; overflow-wrap: anywhere; }
 .observations-card { margin: 10px 0 14px; }
+.anomaly-panel { margin: 14px 0; padding: 14px; border: 1px solid var(--line); background: #101b2b; border-radius: 10px; }
+.anomaly-heading, .anomaly-metric-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.anomaly-heading h3 { margin: 0; font-size: 13px; }
+.anomaly-controls { margin-top: 12px; }
+.anomaly-metric { padding: 10px 0; border-top: 1px solid #26384f; }
+.anomaly-metric-heading strong { font-size: 11px; }
+.anomaly-item { display: flex; justify-content: space-between; gap: 12px; padding: 7px 9px; margin-top: 6px; border-radius: 7px; background: #2a2024; color: #d8c9ca; font-size: 10px; }
+.anomaly-item strong { color: #ffc0a1; text-align: right; }
 .observations-card table { min-width: 420px; }
 .inspection-summary strong { font-size: 12px; }
 .inspection-summary .muted { font-size: 10px; }
