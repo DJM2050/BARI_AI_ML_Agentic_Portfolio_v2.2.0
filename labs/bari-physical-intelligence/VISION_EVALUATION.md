@@ -32,6 +32,7 @@ The manifest is versioned and rejects unknown or missing keys:
   "domain": "telecom",
   "model_id": "inspection-detector",
   "model_version": "1.2.3",
+  "model_artifact_sha256": "64-character SHA-256 hex digest of the exact model file",
   "ground_truth": [
     {
       "frame_id": "frame-001",
