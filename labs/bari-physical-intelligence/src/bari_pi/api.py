@@ -1865,6 +1865,91 @@ def create_app(
         return row
 
     @app.post(
+        "/v1/device-observations/batch",
+        response_model=ObservationBatchOut,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def ingest_device_observation_batch(
+        payload: ObservationBatchIn,
+        credential: DeviceCredentialRow = Depends(require_device_credential),
+        session: Session = Depends(session_dependency),
+    ):
+        """Atomically ingest up to 250 events inside one device credential scope."""
+        for event in payload.events:
+            if (
+                event.asset_id != credential.asset_id
+                or event.domain.value != credential.domain
+                or event.source_id != credential.source_id
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="batch contains an observation outside the device credential scope",
+                )
+
+        identifiers = [event.event_id for event in payload.events]
+        existing_rows = list(
+            session.scalars(select(ObservationRow).where(ObservationRow.event_id.in_(identifiers)))
+        )
+        existing_by_id = {row.event_id: row for row in existing_rows}
+        for event in payload.events:
+            if event.event_id not in existing_by_id:
+                _resolve_active_asset(
+                    session, event.asset_id, domain=event.domain, source_id=event.source_id
+                )
+        conflicts = [
+            event.event_id
+            for event in payload.events
+            if event.event_id in existing_by_id
+            and not _observation_payload_matches(existing_by_id[event.event_id], event)
+        ]
+        if conflicts:
+            raise HTTPException(
+                status_code=409,
+                detail={"message": "batch contains event IDs with different stored content", "event_ids": conflicts},
+            )
+
+        now = _utc_now().isoformat()
+        new_rows = [
+            ObservationRow(
+                event_id=event.event_id,
+                asset_id=event.asset_id,
+                domain=event.domain.value,
+                source_id=event.source_id,
+                metric=event.metric,
+                value=event.value,
+                unit=event.unit,
+                observed_at=event.observed_at.astimezone(timezone.utc).isoformat(),
+                quality=event.quality,
+                received_at=now,
+            )
+            for event in payload.events
+            if event.event_id not in existing_by_id
+        ]
+        if new_rows:
+            session.add_all(new_rows)
+        credential.last_used_at = now
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="concurrent event conflict; retry the device batch with the same event IDs",
+            ) from exc
+        for row in new_rows:
+            session.refresh(row)
+            existing_by_id[row.event_id] = row
+
+        ordered = [existing_by_id[event.event_id] for event in payload.events]
+        return ObservationBatchOut(
+            batch_id=str(uuid.uuid4()),
+            received_count=len(payload.events),
+            created_count=len(new_rows),
+            duplicate_count=len(payload.events) - len(new_rows),
+            observations=ordered,
+        )
+
+    @app.post(
         "/v1/observations",
         response_model=ObservationOut,
         status_code=status.HTTP_201_CREATED,
