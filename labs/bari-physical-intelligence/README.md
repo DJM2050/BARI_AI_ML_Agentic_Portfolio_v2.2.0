@@ -19,6 +19,8 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
 | Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
+| Asset-level digital-twin health snapshot | Implemented (bounded telemetry statistics, canonical asset identity, rules-based risk, source-time freshness and linked inspection summary) |
+| Local asset intelligence console | Implemented (read-only, paginated inventory, asset selection, children/history/recent telemetry, CSP and in-memory API key handling) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
@@ -30,11 +32,11 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
 | Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
 | Non-root container and hardened local Compose template | Included |
-| Unit tests, API integration tests, migration checks and CI | Included |
+| Unit tests, API integration tests, secure OPC UA loopback integration, asset twin/console tests, migration checks, package-wheel verification and CI | Included |
 | ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
 | NVIDIA Isaac Sim | Planned; not connected |
 | Live broker connection | Optional Paho subscriber implemented; site broker runtime validation pending |
-| Read-only OPC UA edge collector | Implemented (optional `asyncua` extra, explicit read allowlist, Basic256Sha256 SignAndEncrypt, pinned server certificate, explicit application URI, durable outbox and systemd runner; live server acceptance pending) |
+| Read-only OPC UA edge collector | Implemented (optional `asyncua` extra, explicit read allowlist, Basic256Sha256 SignAndEncrypt, pinned server certificate, explicit application URI, durable outbox and systemd runner; fake-client tests plus signed/encrypted loopback server integration; live site acceptance pending) |
 | Production device identity and OPC UA subscriptions | Not connected (site PKI, server ACLs, URI-based node mapping and site approval still required) |
 | Physical robotics, drones and real facility integrations | Not connected |
 | Production OT deployment, certification and tamper-proof audit | Not claimed |
