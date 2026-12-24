@@ -134,13 +134,13 @@ See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and inte
 
 ## Vision model evaluation
 
-Run reproducible detector-output scoring against a labeled JSON manifest:
+Run reproducible detector-output scoring with optional class-aware release-quality gates:
 
 ```bash
-bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-threshold 0.50 --minimum-confidence 0.40 --output /tmp/vision-report.json
+bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-threshold 0.50 --minimum-confidence 0.40 --gate-config examples/vision-evaluation/telecom-mini.gate.json --output /tmp/vision-report.json
 ```
 
-The offline evaluator reports per-class precision, recall, F1 and 101-point AP at one IoU threshold, plus micro and macro summaries. It consumes detector outputs only; it does not run inference or certify model generalization. See [VISION_EVALUATION.md](VISION_EVALUATION.md) for the strict manifest schema and site dataset protocol. The included manifest is synthetic CI data.
+The offline evaluator reports per-class precision, recall, F1 and 101-point AP at one IoU threshold, plus micro and macro summaries. Its optional gate evaluates explicit minimum global and per-class thresholds, embeds gate results in the report, and returns exit code 3 after writing the report when a threshold fails. It never deploys or promotes a model. It consumes detector outputs only; it does not run inference or certify model generalization. See [VISION_EVALUATION.md](VISION_EVALUATION.md) for the strict manifest schema and site dataset protocol. The included manifest and thresholds are synthetic CI fixtures.
 
 ## Observability
 
