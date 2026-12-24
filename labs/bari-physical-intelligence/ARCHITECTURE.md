@@ -32,6 +32,7 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 17. **Twin history replay:** reconstructs deterministic rules-based twin projections from stored observations in chronological observation-time order; the replay is read-only and bounded.
 18. **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
 19. **Asset twin snapshot:** one read-only endpoint combines the canonical asset record, bounded per-metric descriptive telemetry, rules-based risk, source-time freshness and linked inspection count/latest risk; canonical asset UUIDs are preserved through twin projections.
+20. **Operator console:** same-origin static browser interface for asset inventory and twin snapshots; the API key is held in page memory only, assets are bundled locally, and the shell uses a restrictive CSP. Data routes remain API-key protected and the console has no write/control actions.
 
 ## Logical flow
 
