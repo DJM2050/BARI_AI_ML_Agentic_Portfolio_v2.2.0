@@ -71,7 +71,7 @@ except ImportError:  # The connector remains optional for API-only installs.
 class OpcUaNodeIdCompatibilityTests(unittest.TestCase):
     @unittest.skipIf(asyncua_ua is None, "install the optional edge-opcua extra")
     def test_asyncua_parses_namespace_uri_and_numeric_nodeids(self):
-        expanded = asyncua_ua.NodeId.from_string(
+        expanded = asyncua_ua.ExpandedNodeId.from_string(
             "nsu=urn:bari:site01;s=Site01/Cabinet17/Temperature"
         )
         self.assertEqual(expanded.NamespaceUri, "urn:bari:site01")
@@ -188,7 +188,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_bad_source_timestamp_and_non_numeric_values_are_rejected(self):
         for value, timestamp in (
-            (42.0, _MISSING),
+            (42.0, None),
             (True, self.timestamp),
             (float("nan"), self.timestamp),
             ("42.0", self.timestamp),
