@@ -13,7 +13,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Shared typed observation contracts and synthetic telemetry | Implemented |
 | FastAPI service and API-key protection | Implemented |
 | SQLAlchemy persistence: SQLite local / PostgreSQL option | Implemented |
-| Alembic versioned migrations: observations, inspections, robot, ROS 2 missions and Nav2 telemetry | Implemented |
+| Alembic versioned migrations: observations, inspections, robot, ROS 2 missions, Nav2 telemetry, asset registry, device credentials and credential lifecycle audit | Implemented |
 | Cross-domain digital-twin telemetry projection | Implemented (rules-based sample thresholds) |
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
