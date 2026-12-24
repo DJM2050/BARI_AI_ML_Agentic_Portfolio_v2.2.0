@@ -38,6 +38,7 @@ class FakeClient:
         self.entered = False
         self.exited = False
         self.lookups = []
+        self.namespace_lookups = []
 
     async def set_security_string(self, value):
         self.security_string = value
@@ -50,8 +51,14 @@ class FakeClient:
         self.exited = True
         return False
 
+    async def get_namespace_index(self, namespace_uri):
+        self.namespace_lookups.append(namespace_uri)
+        return {"urn:bari:site01": 2}[namespace_uri]
+
     def get_node_from_string(self, node_id):
         self.lookups.append(node_id)
+        if node_id.startswith("ns=2;"):
+            node_id = node_id.replace("ns=2;", "nsu=urn:bari:site01;", 1)
         return self.nodes[node_id]
 
 
@@ -148,7 +155,8 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(client.entered)
         self.assertTrue(client.exited)
         self.assertEqual(calls, [{"url": "opc.tcp://opcua-lab.internal:4840/bari"}])
-        self.assertEqual(client.lookups, [self.mapping.node_id])
+        self.assertEqual(client.namespace_lookups, ["urn:bari:site01"])
+        self.assertEqual(client.lookups, ["ns=2;s=Site01/Cabinet17/Temperature"])
         self.assertEqual(node.write_attempts, 0)
 
     async def test_same_source_timestamp_is_idempotently_buffered(self):
