@@ -1,5 +1,6 @@
 import json
 import unittest
+import uuid
 from datetime import datetime, timezone
 from unittest.mock import patch
 
@@ -26,6 +27,7 @@ class MQTTObservationGatewayTests(unittest.TestCase):
             "unit": "celsius",
             "observed_at": datetime.now(timezone.utc).isoformat(),
             "quality": 0.98,
+            "asset_id": str(uuid.uuid4()),
         }
         self.topic = "bari/v1/observations/telecom/site-01"
 
@@ -34,6 +36,7 @@ class MQTTObservationGatewayTests(unittest.TestCase):
         self.assertEqual(event.domain, Domain.TELECOM)
         self.assertEqual(event.source_id, "site-01")
         self.assertEqual(event.value, 43.5)
+        self.assertEqual(event.asset_id, self.payload["asset_id"])
         self.assertEqual(len(self.accepted), 1)
 
     def test_topic_and_payload_domain_must_match(self):
@@ -98,6 +101,7 @@ class HttpObservationSinkTests(unittest.TestCase):
             "value": 24.5,
             "unit": "celsius",
             "observed_at": datetime.now(timezone.utc).isoformat(),
+            "asset_id": str(uuid.uuid4()),
         }
 
         class FakeResponse:
@@ -127,6 +131,7 @@ class HttpObservationSinkTests(unittest.TestCase):
         self.assertEqual(request.get_header("X-api-key"), "test-key")
         forwarded = json.loads(request.data.decode("utf-8"))
         self.assertEqual(forwarded["event_id"], "evt-forward-001")
+        self.assertEqual(forwarded["asset_id"], payload["asset_id"])
         self.assertNotIn("schema_version", forwarded)
 
 
