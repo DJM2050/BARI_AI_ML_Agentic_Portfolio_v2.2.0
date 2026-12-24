@@ -52,6 +52,7 @@ class OpcUaSecureProtocolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 [ExtendedKeyUsageOID.CLIENT_AUTH],
                 {"organizationName": "BARI PI CI"},
             )
+            client_key.chmod(0o600)
 
             trusted_clients = root / "trusted-clients"
             trusted_clients.mkdir()
