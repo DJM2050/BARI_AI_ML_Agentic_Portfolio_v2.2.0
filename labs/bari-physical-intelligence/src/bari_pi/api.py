@@ -142,6 +142,38 @@ class AssetChangeOut(BaseModel):
     changes: dict[str, Any]
 
 
+class AssetTwinMetricOut(BaseModel):
+    metric: str
+    unit: str
+    sample_count: int
+    minimum: float
+    maximum: float
+    mean: float
+    latest_value: float
+    risk_level: str
+    recommendation: str
+    observed_at: datetime
+    telemetry_age_seconds: float | None
+    freshness: str
+
+
+class AssetDigitalTwinOut(BaseModel):
+    generated_at: datetime
+    asset: AssetOut
+    window_start: datetime
+    lookback_hours: int
+    stale_after_minutes: int
+    minimum_quality: float
+    observations_considered: int
+    metric_count: int
+    truncated: bool
+    risk_counts: dict[str, int]
+    inspection_count: int
+    latest_inspection_risk: str | None
+    metrics: list[AssetTwinMetricOut]
+    interpretation: str
+
+
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -1090,6 +1122,128 @@ def create_app(
         return _asset_out(asset)
 
     @app.get(
+        "/v1/assets/{asset_id}/digital-twin",
+        response_model=AssetDigitalTwinOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_asset_digital_twin(
+        asset_id: str,
+        lookback_hours: int = Query(default=24, ge=1, le=720),
+        stale_after_minutes: int = Query(default=60, ge=1, le=10080),
+        min_quality: float = Query(default=0.5, ge=0.0, le=1.0),
+        session: Session = Depends(session_dependency),
+    ):
+        """Return a bounded, read-only asset snapshot from telemetry and inspections."""
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        asset = session.get(AssetRow, normalized_id)
+        if asset is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+
+        now = _utc_now()
+        window_start = now - timedelta(hours=lookback_hours)
+        rows = list(session.scalars(
+            select(ObservationRow)
+            .where(
+                ObservationRow.asset_id == normalized_id,
+                ObservationRow.observed_at >= window_start.isoformat(),
+                ObservationRow.quality >= min_quality,
+            )
+            .order_by(ObservationRow.observed_at.desc(), ObservationRow.event_id)
+            .limit(5001)
+        ))
+        truncated = len(rows) > 5000
+        rows = rows[:5000]
+        grouped: dict[tuple[str, str], list[tuple[ObservationRow, datetime]]] = {}
+        invalid_timestamps = 0
+        for row in rows:
+            try:
+                observed = datetime.fromisoformat(row.observed_at)
+                if observed.tzinfo is None or observed.utcoffset() is None:
+                    raise ValueError("stored observation timestamp is not timezone-aware")
+                observed = observed.astimezone(timezone.utc)
+            except (TypeError, ValueError):
+                invalid_timestamps += 1
+                continue
+            grouped.setdefault((row.metric, row.unit), []).append((row, observed))
+
+        projector = DigitalTwinProjector()
+        risk_counts = {"normal": 0, "warning": 0, "critical": 0, "unknown": 0}
+        metrics: list[AssetTwinMetricOut] = []
+        for (metric_name, unit), samples in sorted(grouped.items()):
+            latest_row, latest_observed = samples[0]
+            event = Observation(
+                event_id=latest_row.event_id,
+                asset_id=latest_row.asset_id,
+                domain=Domain(latest_row.domain),
+                source_id=latest_row.source_id,
+                metric=latest_row.metric,
+                value=latest_row.value,
+                unit=latest_row.unit,
+                observed_at=latest_observed,
+                quality=latest_row.quality,
+            )
+            state = projector.project(event, now=now)
+            risk_level = state.risk_level.value
+            risk_counts[risk_level] = risk_counts.get(risk_level, 0) + 1
+            age_seconds = (now - latest_observed).total_seconds()
+            if age_seconds < 0:
+                freshness = "future_dated"
+                telemetry_age = None
+            else:
+                telemetry_age = age_seconds
+                freshness = "stale" if age_seconds > stale_after_minutes * 60 else "fresh"
+            values = [float(sample.value) for sample, _observed in samples]
+            metrics.append(AssetTwinMetricOut(
+                metric=metric_name,
+                unit=unit,
+                sample_count=len(samples),
+                minimum=min(values),
+                maximum=max(values),
+                mean=sum(values) / len(values),
+                latest_value=float(latest_row.value),
+                risk_level=risk_level,
+                recommendation=state.recommendation,
+                observed_at=latest_observed,
+                telemetry_age_seconds=telemetry_age,
+                freshness=freshness,
+            ))
+
+        inspection_count = int(session.scalar(
+            select(func.count(InspectionRunRow.inspection_id))
+            .where(InspectionRunRow.asset_id == normalized_id)
+        ) or 0)
+        latest_inspection = session.scalar(
+            select(InspectionRunRow)
+            .where(InspectionRunRow.asset_id == normalized_id)
+            .order_by(InspectionRunRow.created_at.desc(), InspectionRunRow.inspection_id)
+            .limit(1)
+        )
+        observations_considered = len(rows) + invalid_timestamps
+        return AssetDigitalTwinOut(
+            generated_at=now,
+            asset=_asset_out(asset),
+            window_start=window_start,
+            lookback_hours=lookback_hours,
+            stale_after_minutes=stale_after_minutes,
+            minimum_quality=min_quality,
+            observations_considered=observations_considered,
+            metric_count=len(metrics),
+            truncated=truncated,
+            risk_counts=risk_counts,
+            inspection_count=inspection_count,
+            latest_inspection_risk=latest_inspection.risk if latest_inspection else None,
+            metrics=metrics,
+            interpretation=(
+                "Read-only asset snapshot from stored observations and detector-result inspections. "
+                "Risk levels use illustrative rules and are not calibrated alarms or safety decisions. "
+                "Freshness is based on source observation time; it does not prove sensor health or connectivity."
+            ),
+        )
+
+    @app.get(
         "/v1/assets/{asset_id}/children",
         response_model=AssetListOut,
         dependencies=[Depends(require_api_key)],
@@ -1579,6 +1733,7 @@ def create_app(
                 unit=row.unit,
                 observed_at=datetime.fromisoformat(row.observed_at),
                 quality=row.quality,
+                asset_id=row.asset_id,
             )
             state = projector.project(event)
             states.append(TwinStateOut(
@@ -1660,6 +1815,7 @@ def create_app(
                     unit=row.unit,
                     observed_at=observed_at,
                     quality=row.quality,
+                    asset_id=row.asset_id,
                 )
                 state = projector.project(event, now=now)
                 history.append(TwinStateOut(
