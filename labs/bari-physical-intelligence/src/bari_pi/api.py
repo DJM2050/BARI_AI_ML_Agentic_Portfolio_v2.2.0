@@ -11,11 +11,13 @@ import json
 from typing import Any
 import math
 import os
+from pathlib import Path
 import uuid
 
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
@@ -893,6 +895,32 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.api_key = configured_key
+
+    console_dir = Path(__file__).resolve().parent / "console"
+    app.mount(
+        "/console/assets",
+        StaticFiles(directory=str(console_dir), check_dir=True),
+        name="bari-pi-console-assets",
+    )
+
+    @app.get("/console", response_class=HTMLResponse, include_in_schema=False)
+    def operator_console():
+        # The console is only an unauthenticated static shell. Data APIs remain
+        # protected by X-API-Key; the browser holds the key in memory only.
+        page = (console_dir / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(
+            content=page,
+            headers={
+                "Content-Security-Policy": (
+                    "default-src 'none'; script-src 'self'; style-src 'self'; "
+                    "connect-src 'self'; img-src 'self' data:; font-src 'self'; "
+                    "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+                ),
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                "Cache-Control": "no-store",
+            },
+        )
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation_error_handler(_request: Request, exc: RequestValidationError):
