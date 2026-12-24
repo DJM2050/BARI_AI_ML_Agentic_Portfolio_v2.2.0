@@ -5,6 +5,9 @@
   let selectedAssetId = "";
   let twinRequest = 0;
   let inventory = [];
+  let inventoryOffset = 0;
+  const pageSize = 100;
+  let inventorySummary = { total: 0, active: 0, retired: 0 };
 
   const el = (id) => document.getElementById(id);
   const status = (message, connected = false) => {
@@ -15,7 +18,7 @@
   function setControls(enabled) {
     for (const id of [
       "disconnect-button", "refresh-button", "domain-filter", "status-filter",
-      "lookback-hours", "stale-minutes",
+      "lookback-hours", "stale-minutes", "previous-page", "next-page",
     ]) el(id).disabled = !enabled;
     el("connect-button").disabled = enabled;
   }
@@ -96,21 +99,37 @@
       });
       target.append(row);
     }
-    const active = rows.filter((item) => item.status === "active").length;
-    const retired = rows.filter((item) => item.status === "retired").length;
-    el("summary-total").textContent = String(total);
-    el("summary-active").textContent = String(active);
-    el("summary-retired").textContent = String(retired);
-    el("inventory-foot").textContent = "Showing " + rows.length + " of " + total + " assets. Maximum 500 records per request.";
+    el("summary-total").textContent = String(inventorySummary.total);
+    el("summary-active").textContent = String(inventorySummary.active);
+    el("summary-retired").textContent = String(inventorySummary.retired);
+    el("inventory-foot").textContent = "Showing " + rows.length + " of " + total + " assets matching the current filters.";
+    const page = Math.floor(inventoryOffset / pageSize) + 1;
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    el("page-info").textContent = "Page " + page + " of " + pages;
+    el("previous-page").disabled = !apiKey || inventoryOffset <= 0;
+    el("next-page").disabled = !apiKey || inventoryOffset + rows.length >= total;
   }
 
   async function loadAssets() {
-    const params = new URLSearchParams({ limit: "500", offset: "0" });
     const domain = el("domain-filter").value;
     const lifecycle = el("status-filter").value;
-    if (domain) params.set("domain", domain);
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(inventoryOffset) });
+    const activeParams = new URLSearchParams({ limit: "1", offset: "0", status: "active" });
+    const retiredParams = new URLSearchParams({ limit: "1", offset: "0", status: "retired" });
+    for (const query of [params, activeParams, retiredParams]) {
+      if (domain) query.set("domain", domain);
+    }
     if (lifecycle) params.set("status", lifecycle);
-    const result = await api("/v1/assets?" + params.toString());
+    const [result, activeCount, retiredCount] = await Promise.all([
+      api("/v1/assets?" + params.toString()),
+      api("/v1/assets?" + activeParams.toString()),
+      api("/v1/assets?" + retiredParams.toString()),
+    ]);
+    inventorySummary = {
+      total: Number(activeCount.total || 0) + Number(retiredCount.total || 0),
+      active: Number(activeCount.total || 0),
+      retired: Number(retiredCount.total || 0),
+    };
     renderAssets(result.assets || [], result.total || 0);
     if (selectedAssetId && !inventory.some((asset) => asset.asset_id === selectedAssetId)) {
       clearTwin();
@@ -378,8 +397,13 @@
     inventory = [];
     el("api-key").value = "";
     el("api-key").placeholder = "Enter the BARI PI API key";
+    inventoryOffset = 0;
+    inventorySummary = { total: 0, active: 0, retired: 0 };
     renderAssets([], 0);
     clearTwin();
+    el("previous-page").disabled = true;
+    el("next-page").disabled = true;
+    el("page-info").textContent = "Page 1";
     setControls(false);
     showError("");
     status("Disconnected", false);
@@ -387,8 +411,16 @@
   });
 
   el("refresh-button").addEventListener("click", refresh);
-  el("domain-filter").addEventListener("change", refresh);
-  el("status-filter").addEventListener("change", refresh);
+  el("domain-filter").addEventListener("change", () => { inventoryOffset = 0; refresh(); });
+  el("status-filter").addEventListener("change", () => { inventoryOffset = 0; refresh(); });
+  el("previous-page").addEventListener("click", () => {
+    inventoryOffset = Math.max(0, inventoryOffset - pageSize);
+    refresh();
+  });
+  el("next-page").addEventListener("click", () => {
+    inventoryOffset += pageSize;
+    refresh();
+  });
   el("lookback-hours").addEventListener("change", () => loadTwin());
   el("stale-minutes").addEventListener("change", () => loadTwin());
   setControls(false);
