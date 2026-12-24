@@ -113,6 +113,24 @@
         <div class="inspection-summary" id="inspection-summary">
           <span class="summary-label">Inspection evidence</span><strong>—</strong><span class="muted">No asset selected</span>
         </div>
+        <div class="related-grid">
+          <section class="related-card" aria-labelledby="children-heading">
+            <h3 id="children-heading">Direct child assets</h3>
+            <div id="child-assets"><p class="empty-state">Select an asset to view its hierarchy.</p></div>
+          </section>
+          <section class="related-card" aria-labelledby="history-heading">
+            <h3 id="history-heading">Lifecycle history</h3>
+            <div id="asset-history"><p class="empty-state">Select an asset to view its change history.</p></div>
+          </section>
+        </div>
+        <section class="related-card observations-card" aria-labelledby="observations-heading">
+          <h3 id="observations-heading">Recent telemetry records</h3>
+          <div class="table-wrap">
+            <table><thead><tr><th>Observed</th><th>Metric</th><th>Value</th><th>Quality</th></tr></thead>
+              <tbody id="recent-observations"><tr><td colspan="4" class="empty-state">Select an asset to view recent telemetry.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
         <p class="interpretation" id="twin-interpretation">This console presents advisory, rules-based snapshots. It does not issue commands or establish a safety condition.</p>
       </section>
     </section>
