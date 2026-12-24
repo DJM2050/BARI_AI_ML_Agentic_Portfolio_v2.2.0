@@ -54,7 +54,7 @@ def main() -> int:
             gate_result = apply_evaluation_gate(report, gate_config)
             report_document["evaluation_gate"] = gate_result
             gate_passed = gate_result["gate_passed"]
-        rendered = json.dumps(report_document, indent=2, sort_keys=True, allow_nan=False) + "\\n"
+        rendered = json.dumps(report_document, indent=2, sort_keys=True, allow_nan=False) + chr(10)
         if args.output:
             output_path = args.output.expanduser()
             output_path.write_text(rendered, encoding="utf-8")
