@@ -34,7 +34,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
 | NVIDIA Isaac Sim | Planned; not connected |
 | Live broker connection | Optional Paho subscriber implemented; site broker runtime validation pending |
-| Read-only OPC UA edge collector | Implemented (optional `asyncua` extra, explicit read allowlist, Basic256Sha256 SignAndEncrypt, pinned server certificate, durable outbox and systemd runner; live server acceptance pending) |
+| Read-only OPC UA edge collector | Implemented (optional `asyncua` extra, explicit read allowlist, Basic256Sha256 SignAndEncrypt, pinned server certificate, explicit application URI, durable outbox and systemd runner; live server acceptance pending) |
 | Production device identity and OPC UA subscriptions | Not connected (site PKI, server ACLs, URI-based node mapping and site approval still required) |
 | Physical robotics, drones and real facility integrations | Not connected |
 | Production OT deployment, certification and tamper-proof audit | Not claimed |
