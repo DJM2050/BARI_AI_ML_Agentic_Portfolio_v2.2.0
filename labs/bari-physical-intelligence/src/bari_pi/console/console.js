@@ -3,6 +3,7 @@
 
   let apiKey = "";
   let selectedAssetId = "";
+  let twinRequest = 0;
   let inventory = [];
 
   const el = (id) => document.getElementById(id);
@@ -122,6 +123,10 @@
     el("asset-identity").replaceChildren(cell("Select an asset from the inventory."));
     el("metric-grid").replaceChildren(cell("No telemetry summary available."));
     el("inspection-summary").replaceChildren(cell("Inspection evidence"), cell("—"));
+    el("child-assets").textContent = "Select an asset to view its hierarchy.";
+    el("asset-history").textContent = "Select an asset to view its change history.";
+    el("recent-observations").replaceChildren();
+    el("observations-count").textContent = "";
     el("summary-risk").textContent = "—";
     renderAssets(inventory, Number(el("summary-total").textContent || 0));
   }
@@ -273,6 +278,7 @@
       empty.textContent = "No linked telemetry observations are available.";
       row.append(empty);
       target.append(row);
+      el("observations-count").textContent = "0 linked observations.";
       return;
     }
     for (const observation of rows) {
@@ -291,13 +297,14 @@
     el("observations-count").textContent = "Showing " + rows.length + " of " + total + " linked observations.";
   }
 
-  async function loadRelated(assetId) {
+  async function loadRelated(assetId, requestId) {
     const encoded = encodeURIComponent(assetId);
     const results = await Promise.allSettled([
       api("/v1/assets/" + encoded + "/children?limit=100&offset=0"),
       api("/v1/assets/" + encoded + "/history?limit=100"),
       api("/v1/assets/" + encoded + "/observations?limit=20&offset=0"),
     ]);
+    if (requestId !== twinRequest) return;
     const [children, history, observations] = results;
     renderChildren(children.status === "fulfilled" ? children.value.assets || [] : []);
     renderHistory(history.status === "fulfilled" ? history.value : []);
@@ -307,6 +314,7 @@
 
   async function loadTwin(assetId = selectedAssetId) {
     if (!assetId || !apiKey) return;
+    const requestId = ++twinRequest;
     const query = new URLSearchParams({
       lookback_hours: el("lookback-hours").value,
       stale_after_minutes: el("stale-minutes").value,
@@ -314,10 +322,12 @@
     try {
       status("Loading asset twin…", true);
       const report = await api("/v1/assets/" + encodeURIComponent(assetId) + "/digital-twin?" + query.toString());
+      if (requestId !== twinRequest) return;
       renderTwin(report);
-      await loadRelated(assetId);
-      status("Connected", true);
+      await loadRelated(assetId, requestId);
+      if (requestId === twinRequest) status("Connected", true);
     } catch (error) {
+      if (requestId !== twinRequest) return;
       showError(error.message || "Unable to load asset digital twin.");
       status("Request failed", false);
     }
@@ -362,6 +372,7 @@
   el("disconnect-button").addEventListener("click", () => {
     apiKey = "";
     selectedAssetId = "";
+    twinRequest += 1;
     inventory = [];
     el("api-key").value = "";
     el("api-key").placeholder = "Enter the BARI PI API key";
