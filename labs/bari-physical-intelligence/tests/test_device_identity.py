@@ -72,7 +72,7 @@ class DeviceIdentityApiTests(unittest.TestCase):
         data = issued.json()
         token = data["device_token"]
         self.assertEqual(data["token_disclosure"], "shown_once")
-        self.assertNotIn(token, issued.text)
+        self.assertEqual(issued.text.count(token), 1)
 
         with self.app.state.session_factory() as session:
             row = session.get(DeviceCredentialRow, data["credential_id"])
