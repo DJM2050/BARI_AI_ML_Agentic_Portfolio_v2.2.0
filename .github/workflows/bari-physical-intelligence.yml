@@ -33,7 +33,7 @@ jobs:
         run: node --check src/bari_pi/console/console.js
       - name: Smoke-test offline vision evaluation CLI
         run: |
-          bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-threshold 0.50 --minimum-confidence 0.40 --output /tmp/bari-pi-vision-report.json
+          bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-threshold 0.50 --minimum-confidence 0.40 --gate-config examples/vision-evaluation/telecom-mini.gate.json --output /tmp/bari-pi-vision-report.json
           python - <<'PY'
           import json
           from pathlib import Path
@@ -44,7 +44,23 @@ jobs:
           assert report["false_positives"] == 1
           assert report["false_negatives"] == 0
           assert report["filtered_prediction_count"] == 1
-          print("Vision evaluation CLI smoke test passed")
+          assert report["evaluation_gate"]["gate_passed"] is True
+          print("Vision evaluation and release-quality gate smoke test passed")
+          PY
+          printf '%s\n' '{"schema_version":1,"minimum_micro_precision":0.99}' > /tmp/bari-pi-failing-gate.json
+          set +e
+          bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --minimum-confidence 0.40 --gate-config /tmp/bari-pi-failing-gate.json --output /tmp/bari-pi-failed-gate-report.json
+          gate_status=$?
+          set -e
+          test "$gate_status" -eq 3
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("/tmp/bari-pi-failed-gate-report.json").read_text(encoding="utf-8"))
+          assert report["evaluation_gate"]["gate_passed"] is False
+          assert report["evaluation_gate"]["failure_count"] == 1
+          print("Fail-closed gate writes report and returns exit code 3")
           PY
       - name: Verify operator console assets are packaged in the wheel
         run: |
