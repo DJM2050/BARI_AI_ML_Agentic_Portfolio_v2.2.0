@@ -12,7 +12,7 @@ The local operator console is a read-only browser interface for the canonical as
 - Change the digital-twin lookback and stale-age display parameters.
 - Refresh or disconnect the session.
 
-The console does not create, update, retire, acknowledge or control assets, sensors, robots, telecom equipment or facilities. All data requests use `GET` API operations. Related asset views use the existing children, lifecycle-history and asset-observation endpoints; they are read-only and bounded.
+The console does not create, update, retire, acknowledge or control assets, sensors, robots, telecom equipment or facilities. Statistical deviations shown in the console are investigation candidates, not trained predictions, fault diagnoses or safety alarms. All data requests use `GET` API operations. Related asset views use the existing children, lifecycle-history and asset-observation endpoints; they are read-only and bounded.
 
 ## Open
 
