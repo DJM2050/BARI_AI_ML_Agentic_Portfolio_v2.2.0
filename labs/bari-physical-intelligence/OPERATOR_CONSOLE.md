@@ -7,10 +7,11 @@ The local operator console is a read-only browser interface for the canonical as
 - Connect to the local BARI PI API using the configured API key.
 - Filter the asset inventory by domain and lifecycle status.
 - Select an asset and inspect its registered identity, per-metric telemetry summaries, rules-based risk, observation freshness and linked inspection summary.
+- Browse direct child assets, chronological lifecycle events and a bounded list of recent linked telemetry observations.
 - Change the digital-twin lookback and stale-age display parameters.
 - Refresh or disconnect the session.
 
-The console does not create, update, retire, acknowledge or control assets, sensors, robots, telecom equipment or facilities. All data requests use `GET` API operations.
+The console does not create, update, retire, acknowledge or control assets, sensors, robots, telecom equipment or facilities. All data requests use `GET` API operations. Related asset views use the existing children, lifecycle-history and asset-observation endpoints; they are read-only and bounded.
 
 ## Open
 
