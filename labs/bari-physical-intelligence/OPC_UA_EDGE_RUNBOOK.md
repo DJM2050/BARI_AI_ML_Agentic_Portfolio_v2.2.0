@@ -4,11 +4,14 @@
 
 The optional BARI PI OPC UA collector reads only an explicit allowlist of OPC UA Variable NodeIds. It does not browse the server address space, call server methods, write node values, change configuration, acknowledge alarms or issue commands. It converts numeric values into the shared BARI observation contract, validates the server's source timestamp and engineering range, commits observations to the local SQLite outbox, then forwards them through the existing authenticated HTTPS observation API.
 
+The collector configures the client application's URI explicitly before setting the secure channel. The client certificate must include this exact URI in its URI SAN and the local hostname in its DNS SAN; the target server certificate must match the configured endpoint and be pinned through the trusted-server-certificate field. The OPC UA client library validates application-certificate identity when loading the secure channel. See the upstream [encrypted client example](https://github.com/FreeOpcUa/opcua-asyncio/blob/master/examples/client-with-encryption.py) and [client certificate implementation](https://github.com/FreeOpcUa/opcua-asyncio/blob/master/asyncua/client/client.py).
+
 The collector requires:
 
 - A configured `opc.tcp://host:port` endpoint.
 - A client application certificate and private key.
 - A separately provisioned, trusted server certificate pinned by file path.
+- An explicit OPC UA client application URI (`urn:`) that exactly matches the URI Subject Alternative Name in the client certificate.
 - `Basic256Sha256` with `SignAndEncrypt`.
 - A bounded, reviewed node mapping file with at most 100 entries.
 - A persistent local outbox and an authenticated BARI PI API sink.
@@ -70,6 +73,7 @@ Copy `deploy/systemd/bari-pi-edge-opcua.env.example` to `/etc/bari-pi/bari-pi-ed
 | `BARI_PI_OPCUA_CLIENT_CERTIFICATE` | Client application certificate |
 | `BARI_PI_OPCUA_CLIENT_PRIVATE_KEY` | Client private key |
 | `BARI_PI_OPCUA_TRUSTED_SERVER_CERTIFICATE` | Explicitly trusted server certificate |
+| `BARI_PI_OPCUA_CLIENT_APPLICATION_URI` | Client application URI; must match the URI SAN in the client certificate |
 | `BARI_PI_OPCUA_NODE_MAP_FILE` | Reviewed node mapping JSON |
 | `BARI_PI_OPCUA_POLL_INTERVAL_SECONDS` | Polling interval, 1–3600 seconds |
 | `BARI_PI_OPCUA_OUTBOX_PATH` | Durable local SQLite outbox |
@@ -118,7 +122,7 @@ Validate the systemd sandbox, private-key access, outbound allowlist and OPC UA 
 ## Acceptance sequence
 
 1. Obtain site authorization and confirm the collector account has read-only permissions on the approved nodes.
-2. Verify the client certificate, private key, trusted server certificate, certificate expiry, issuer chain and revocation status through the site's PKI process.
+2. Verify the client certificate, private key, trusted server certificate, exact client application URI in the certificate URI SAN, endpoint hostname SAN, certificate expiry, issuer chain and revocation status through the site's PKI process.
 3. Use a lab OPC UA server first. Verify that the server logs show the expected client application identity and only read operations on the approved nodes.
 4. Confirm source timestamps, units, engineering ranges and asset tags with the instrumentation owner.
 5. Start the collector against the lab server and confirm local outbox persistence, duplicate handling, HTTPS forwarding and dead-letter behavior.
