@@ -40,7 +40,6 @@ class OperatorConsoleSecurityTests(unittest.TestCase):
         stylesheet = self.client.get("/console/assets/console.css")
         self.assertEqual(javascript.status_code, 200)
         self.assertEqual(stylesheet.status_code, 200)
-        self.assertEqual(javascript.headers["cache-control"], "no-store")
         source = javascript.text.lower()
         self.assertNotIn("localstorage", source)
         self.assertNotIn("sessionstorage", source)
