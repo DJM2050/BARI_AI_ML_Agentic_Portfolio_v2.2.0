@@ -209,6 +209,102 @@
     renderAssets(inventory, Number(el("summary-total").textContent || 0));
   }
 
+  function renderChildren(rows) {
+    const target = el("child-assets");
+    target.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No direct child assets are registered.";
+      target.append(empty);
+      return;
+    }
+    for (const asset of rows) {
+      const item = document.createElement("div");
+      item.className = "related-item";
+      const details = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = asset.name;
+      const tag = document.createElement("small");
+      tag.textContent = asset.asset_tag + " · " + asset.asset_type + " · " + asset.status;
+      details.append(name, tag);
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "button-secondary";
+      open.textContent = "Open";
+      open.addEventListener("click", () => loadTwin(asset.asset_id));
+      item.append(details, open);
+      target.append(item);
+    }
+  }
+
+  function renderHistory(rows) {
+    const target = el("asset-history");
+    target.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No lifecycle events have been recorded.";
+      target.append(empty);
+      return;
+    }
+    for (const event of rows) {
+      const item = document.createElement("div");
+      item.className = "history-item";
+      const heading = document.createElement("strong");
+      heading.textContent = event.event_type;
+      const occurred = document.createElement("small");
+      occurred.textContent = new Date(event.occurred_at).toLocaleString();
+      const changes = document.createElement("p");
+      changes.textContent = JSON.stringify(event.changes || {});
+      item.append(heading, occurred, changes);
+      target.append(item);
+    }
+  }
+
+  function renderRecentObservations(rows, total) {
+    const target = el("recent-observations");
+    target.replaceChildren();
+    if (!rows.length) {
+      const row = document.createElement("tr");
+      const empty = document.createElement("td");
+      empty.colSpan = 4;
+      empty.className = "empty-state";
+      empty.textContent = "No linked telemetry observations are available.";
+      row.append(empty);
+      target.append(row);
+      return;
+    }
+    for (const observation of rows) {
+      const row = document.createElement("tr");
+      const observed = document.createElement("td");
+      observed.textContent = new Date(observation.observed_at).toLocaleString();
+      const metric = document.createElement("td");
+      metric.textContent = observation.metric;
+      const value = document.createElement("td");
+      value.textContent = String(observation.value) + " " + observation.unit;
+      const quality = document.createElement("td");
+      quality.textContent = Number(observation.quality).toFixed(2);
+      row.append(observed, metric, value, quality);
+      target.append(row);
+    }
+    el("observations-count").textContent = "Showing " + rows.length + " of " + total + " linked observations.";
+  }
+
+  async function loadRelated(assetId) {
+    const encoded = encodeURIComponent(assetId);
+    const results = await Promise.allSettled([
+      api("/v1/assets/" + encoded + "/children?limit=100&offset=0"),
+      api("/v1/assets/" + encoded + "/history?limit=100"),
+      api("/v1/assets/" + encoded + "/observations?limit=20&offset=0"),
+    ]);
+    const [children, history, observations] = results;
+    renderChildren(children.status === "fulfilled" ? children.value.assets || [] : []);
+    renderHistory(history.status === "fulfilled" ? history.value : []);
+    const observationResult = observations.status === "fulfilled" ? observations.value : { observations: [], total: 0 };
+    renderRecentObservations(observationResult.observations || [], observationResult.total || 0);
+  }
+
   async function loadTwin(assetId = selectedAssetId) {
     if (!assetId || !apiKey) return;
     const query = new URLSearchParams({
@@ -219,6 +315,7 @@
       status("Loading asset twin…", true);
       const report = await api("/v1/assets/" + encodeURIComponent(assetId) + "/digital-twin?" + query.toString());
       renderTwin(report);
+      await loadRelated(assetId);
       status("Connected", true);
     } catch (error) {
       showError(error.message || "Unable to load asset digital twin.");
