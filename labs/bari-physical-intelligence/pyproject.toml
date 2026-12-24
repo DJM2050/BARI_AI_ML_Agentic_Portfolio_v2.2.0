@@ -37,5 +37,8 @@ bari-pi-edge-opcua = "bari_pi.edge_opcua_runner:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+bari_pi = ["console/*.html", "console/*.js", "console/*.css"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
