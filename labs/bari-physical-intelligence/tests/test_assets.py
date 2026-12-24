@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -119,8 +120,24 @@ class AssetRegistryApiTests(unittest.TestCase):
 
         oversized = self.create_asset(tag="BIG-METADATA", metadata={"payload": "x" * 17000})
         self.assertEqual(oversized.status_code, 422)
-        non_json = self.create_asset(tag="NAN-METADATA", metadata={"value": float("nan")})
-        self.assertEqual(non_json.status_code, 422)
+        non_json_payload = {
+            "domain": "facilities",
+            "site_id": "site-01",
+            "asset_tag": "NAN-METADATA",
+            "name": "Nan metadata",
+            "asset_type": "rack",
+            "parent_asset_id": None,
+            "location": {"building": "DC-01"},
+            "metadata": {"value": float("nan")},
+        }
+        # Send raw JSON because HTTPX correctly refuses non-standard NaN values
+        # when using its json= convenience parameter before the API is reached.
+        non_json = self.client.post(
+            "/v1/assets",
+            content=json.dumps(non_json_payload, allow_nan=True),
+            headers={**self.headers, "Content-Type": "application/json"},
+        )
+        self.assertEqual(non_json.status_code, 422, non_json.text)
 
     def test_asset_endpoints_require_api_key_and_validate_pagination(self):
         self.assertEqual(self.client.get("/v1/assets").status_code, 401)
