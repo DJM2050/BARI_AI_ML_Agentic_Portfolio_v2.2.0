@@ -1221,7 +1221,7 @@ def create_app(
             .order_by(InspectionRunRow.created_at.desc(), InspectionRunRow.inspection_id)
             .limit(1)
         )
-        observations_considered = len(rows) + invalid_timestamps
+        observations_considered = len(rows)
         return AssetDigitalTwinOut(
             generated_at=now,
             asset=_asset_out(asset),
