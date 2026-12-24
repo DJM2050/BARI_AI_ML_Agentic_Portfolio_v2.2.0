@@ -138,6 +138,8 @@ class AssetRegistryApiTests(unittest.TestCase):
             headers={**self.headers, "Content-Type": "application/json"},
         )
         self.assertEqual(non_json.status_code, 422, non_json.text)
+        self.assertNotIn("nan", non_json.text.lower())
+        self.assertNotIn("input", non_json.json()["detail"][0])
 
     def test_asset_endpoints_require_api_key_and_validate_pagination(self):
         self.assertEqual(self.client.get("/v1/assets").status_code, 401)
