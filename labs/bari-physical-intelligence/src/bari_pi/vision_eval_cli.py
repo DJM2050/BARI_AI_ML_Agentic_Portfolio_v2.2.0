@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -24,6 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--iou-threshold", type=float, default=0.50, help="One-to-one match threshold (0, 1]")
     parser.add_argument("--minimum-confidence", type=float, default=0.0, help="Exclude predictions below this confidence [0, 1]")
     parser.add_argument("--gate-config", type=Path, help="Optional JSON model-quality gate; a failed gate returns exit code 3 after writing the report")
+    parser.add_argument("--model-artifact", type=Path, help="Optional local model file; stream SHA-256 and verify it matches the manifest fingerprint")
     return parser
 
 
@@ -43,6 +45,30 @@ def main() -> int:
             minimum_confidence=args.minimum_confidence,
         )
         report_document = report.to_dict()
+        artifact_verification = {"verified": False, "reason": "model artifact file was not supplied"}
+        if args.model_artifact:
+            artifact_path = args.model_artifact.expanduser()
+            if not artifact_path.is_file():
+                raise ValueError("model artifact must be an existing regular file")
+            digest = hashlib.sha256()
+            artifact_size = 0
+            with artifact_path.open("rb") as model_file:
+                while True:
+                    chunk = model_file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    digest.update(chunk)
+                    artifact_size += len(chunk)
+            actual_hash = digest.hexdigest()
+            expected_hash = report.model_artifact_sha256
+            if expected_hash is None or actual_hash != expected_hash:
+                raise ValueError("model artifact SHA-256 does not match the evaluation manifest")
+            artifact_verification = {
+                "verified": True,
+                "sha256": actual_hash,
+                "size_bytes": artifact_size,
+            }
+        report_document["model_artifact_verification"] = artifact_verification
         gate_passed = True
         if args.gate_config:
             gate_path = args.gate_config.expanduser()
