@@ -21,7 +21,7 @@ from .outbox import DurableObservationOutbox
 
 
 _NODE_ID = re.compile(
-    r"^(?:(?:ns=[0-9]{1,5}|nsu=[^;\\s]{1,256});)?"
+    r"^(?:(?:ns=[0-9]{1,5}|nsu=[^;\s]{1,256});)?"
     r"(?:i=([0-9]{1,10})|s=([A-Za-z0-9_.:/-]{1,128})|"
     r"g=([0-9a-fA-F-]{36})|b=([A-Za-z0-9+/=]{1,128}))$"
 )
