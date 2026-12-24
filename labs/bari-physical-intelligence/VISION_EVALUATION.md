@@ -62,6 +62,8 @@ The manifest is versioned and rejects unknown or missing keys:
 }
 ```
 
+The manifest's required `model_artifact_sha256` field is a 64-character SHA-256 fingerprint for the exact detector binary used to generate predictions. The field is provenance metadata, not a digital signature. With `--model-artifact`, the CLI streams the local file in 1 MiB chunks, computes SHA-256, verifies exact equality with the manifest and records the verified digest and byte size in the report. A mismatch returns exit code 2 and does not write a report. Without `--model-artifact`, the report clearly marks `model_artifact_verification.verified` as false. The model file is not copied into the report or uploaded by the CLI.
+
 Bounding boxes must be finite, normalized to 0–1 and have positive width/height. Frame IDs and class labels are exact-match keys. Ground-truth records do not contain confidence. Predictions include one finite confidence in the range 0–1. The CLI caps the input file at 25 MiB; the evaluator also caps ground truth at 100,000 boxes and predictions at 200,000 boxes.
 
 ## Matching and metrics
