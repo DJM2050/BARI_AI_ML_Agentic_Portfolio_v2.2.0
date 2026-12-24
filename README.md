@@ -56,6 +56,13 @@ Cybersecurity is a distinct BARI domain covering security architecture, Zero Tru
 
 [Brand guidelines](docs/BRAND_GUIDELINES.md) · [Portfolio architecture](docs/BRAND_ARCHITECTURE.md) · [Design tokens](assets/brand/design-tokens.json) · [Asset register](ASSET_REGISTER_BRAND.md) · [Brand implementation QA](docs/BRAND_IMPLEMENTATION_QA.md)
 
+## Physical AI & Intelligent Infrastructure
+
+BARI's simulation-first Physical AI initiative connects robotics, telecom infrastructure and data-center/industrial operations through shared perception, event intelligence, digital twins, governed orchestration and safety controls.
+
+- [BARI Physical Intelligence platform lab](labs/bari-physical-intelligence/) — FastAPI, SQLAlchemy/Alembic, cross-domain digital-twin scenarios, A* robot planning, vision finding evaluation, MQTT validation/forwarding, and a ROS 2 Lyrical/Nav2 mission queue with a Gazebo Jetty TurtleBot simulation launch profile. The lab also includes bounded twin-history replay, robust baseline anomaly review, UTC time-series export, authenticated Prometheus metrics and an importable Grafana fleet dashboard. Its edge data path now includes exact-content idempotent writes, atomic batch ingest and a durable SQLite outbox with bounded retry and dead-letter recovery. The ROS 2 simulation launcher now requires explicit simulation opt-in and a dedicated domain ID, with a non-launching preflight check. The project now includes a canonical site-scoped asset registry with parent-child hierarchy, soft retirement and optional observation/inspection links. The optional Ultralytics vision adapter is experimental and blocked from proprietary/commercial use pending legal licensing approval.
+- The ROS worker dispatches bounded `NavigateToPose` goals through an isolated simulation profile and records mission results. Protocol/API tests are automated; full Gazebo runtime execution remains a local acceptance step. No physical-device integration or production OT readiness is claimed.
+
 ## Portfolio tracks
 
 | Track | What it demonstrates |
