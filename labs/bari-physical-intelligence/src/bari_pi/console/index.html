@@ -113,6 +113,28 @@
         <div class="metric-grid" id="metric-grid">
           <p class="empty-state">No telemetry summary available.</p>
         </div>
+        <section class="anomaly-panel" aria-labelledby="anomaly-heading">
+          <div class="anomaly-heading">
+            <div><p class="eyebrow">ROBUST BASELINE SCREENING</p><h3 id="anomaly-heading">Statistical deviations</h3></div>
+            <span id="anomaly-count" class="status-pill">— candidates</span>
+          </div>
+          <div class="detail-controls anomaly-controls">
+            <label for="baseline-hours">Baseline window</label>
+            <select id="baseline-hours" disabled>
+              <option value="168">7 days</option>
+              <option value="720">30 days</option>
+              <option value="2160">90 days</option>
+            </select>
+            <label for="anomaly-threshold">Modified-Z threshold</label>
+            <select id="anomaly-threshold" disabled>
+              <option value="3">3.0</option>
+              <option value="3.5" selected>3.5</option>
+              <option value="4">4.0</option>
+              <option value="5">5.0</option>
+            </select>
+          </div>
+          <div id="anomaly-results"><p class="empty-state">Select an asset to compare recent readings with its historical baseline.</p></div>
+        </section>
         <div class="inspection-summary" id="inspection-summary">
           <span class="summary-label">Inspection evidence</span><strong>—</strong><span class="muted">No asset selected</span>
         </div>
