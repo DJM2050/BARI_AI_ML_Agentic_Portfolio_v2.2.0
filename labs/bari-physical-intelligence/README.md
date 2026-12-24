@@ -175,6 +175,7 @@ flowchart TD
 - `GET /v1/assets/{asset_id}/digital-twin`: consolidates the active/retired asset record, bounded per-metric descriptive statistics, deterministic projection risk, source-time freshness and latest linked inspection risk; it never emits an action.
 - `src/bari_pi/robotics_sim.py`: A* grid navigation with collision-free path search and estimated battery reserve.
 - `src/bari_pi/vision.py`: vendor-neutral detector-result validation and domain-specific severity mapping.
+- `src/bari_pi/vision_eval.py` and `vision_eval_cli.py`: offline evaluator for versioned detector exports, deterministic one-to-one IoU matching, per-class metrics and JSON reports; it never runs inference.
 - `src/bari_pi/onnx_inference.py`: model-neutral ONNX Runtime provider with a normalized detector-output contract, full SHA-256 pinning and local-image-only inference.
 - `src/bari_pi/vision_inference.py`: isolated experimental local Ultralytics YOLO adapter; commercial/proprietary use requires legal license approval.
 - `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and authenticated HTTPS forwarding.
