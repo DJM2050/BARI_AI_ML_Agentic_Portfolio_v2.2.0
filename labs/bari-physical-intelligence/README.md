@@ -23,7 +23,7 @@ This is an additive engineering lab inside the canonical BARI Technologies portf
 | Local asset intelligence console | Implemented (read-only, paginated inventory, asset selection, children/history/recent telemetry, CSP and in-memory API key handling) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
-| Offline detector evaluation | Implemented (confidence-ranked one-to-one IoU matching, per-class precision/recall/F1/AP, macro/micro metrics and bounded versioned JSON CLI; real labeled split acceptance pending) |
+| Offline detector evaluation and release-quality gates | Implemented (confidence-ranked one-to-one IoU matching, per-class precision/recall/F1/AP, macro/micro metrics, model hash provenance and bounded versioned CLI; configurable global/class thresholds fail closed with exit code 3; real labeled split acceptance pending) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented |
 | TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; broker acceptance pending) |
