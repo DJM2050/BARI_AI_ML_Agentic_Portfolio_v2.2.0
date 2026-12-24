@@ -34,7 +34,8 @@
 
 ## Edge and platform integration
 
-- OPC UA gateway with authenticated device identity.
+- Optional asynchronous OPC UA read-only collector using an explicit numeric NodeId allowlist, Basic256Sha256 SignAndEncrypt, client certificate and pinned server certificate, source-timestamp validation, engineering-range gates, canonical asset links and durable local outbox; live server/PKI/ACL acceptance remains pending.
+- OPC UA subscriptions, namespace-URI based node identity, server-side ACL verification, device certificate lifecycle/rotation and production identity binding remain future work.
 - Optional Paho MQTT 3.1.1 TLS subscriber, persistent session, QoS 1/2 manual acknowledgement after durable local enqueue, reconnect resubscription and supervised outbox flusher are implemented; validate against an approved site broker and provision mTLS/device identities, ACLs, session expiry, QoS and operational monitoring.
 - Canonical asset registry with site-scoped identity, parent-child hierarchy, soft retirement, append-only application-level lifecycle history, and optional observation/inspection links is implemented; site-level authorization, device identity binding, external tamper-evident audit export and asset reconciliation remain future work.
 - Enterprise identity, scoped RBAC, signed approval tokens and trusted BARI ApprovalVerifier integration.
