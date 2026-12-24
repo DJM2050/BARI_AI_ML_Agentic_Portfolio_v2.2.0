@@ -83,7 +83,7 @@ Copy `deploy/systemd/bari-pi-edge-opcua.env.example` to `/etc/bari-pi/bari-pi-ed
 | `BARI_PI_API_BASE_URL` | BARI PI HTTPS API origin |
 | `BARI_PI_API_KEY` | API key loaded from approved secret management |
 
-Protect the client private key and environment file using the host's secret-management process, restrictive file ownership and filesystem encryption where required. Do not place credentials in the node mapping JSON or source control. The outbox uses SQLite WAL and FULL synchronous commits, but it has no byte-level disk quota or cryptographic encryption; apply host controls and retention policies.
+On POSIX hosts, the collector enforces owner-only permissions for the client private key: group/other permission bits must all be unset (`0600` or stricter). Provision the key so the dedicated service account owns it, for example `sudo install -m 0600 -o bari-pi-edge-opcua -g bari-pi-edge-opcua /approved/path/client-key.pem /etc/bari-pi/certs/opcua-client-key.pem`. Protect the environment file using root ownership and mode `0600`. Use the host's secret-management process and filesystem encryption where required. Do not place credentials in the node mapping JSON or source control. The outbox uses SQLite WAL and FULL synchronous commits, but it has no byte-level disk quota or cryptographic encryption; apply host controls and retention policies.
 
 ## Hardened systemd reference deployment
 
