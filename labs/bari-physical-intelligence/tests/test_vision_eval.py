@@ -164,7 +164,7 @@ class VisionEvaluationTests(unittest.TestCase):
             "domain": "telecom",
             "model_id": "manifest-model",
             "model_version": "2",
-            "model_artifact_sha256": "b".repeat(64),
+            "model_artifact_sha256": "b" * 64,
             "ground_truth": [{
                 "frame_id": "frame-1", "label": "corrosion",
                 "bounding_box": {"x_min": 0.1, "y_min": 0.1, "x_max": 0.5, "y_max": 0.5},
