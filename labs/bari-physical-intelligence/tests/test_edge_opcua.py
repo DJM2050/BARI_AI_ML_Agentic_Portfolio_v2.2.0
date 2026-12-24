@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -120,7 +120,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report.rejected, 0)
         self.assertEqual(self.outbox.status()["pending_count"], 1)
         delivered = []
-        flush = self.outbox.flush(delivered.append, now=datetime.now(timezone.utc) + __import__("datetime").timedelta(seconds=1))
+        flush = self.outbox.flush(delivered.append, now=datetime.now(timezone.utc) + timedelta(seconds=1))
         self.assertEqual(flush.delivered, 1)
         self.assertEqual(delivered[0].asset_id, self.asset_id)
         self.assertEqual(client.security_string.split(",")[:2], ["Basic256Sha256", "SignAndEncrypt"])
