@@ -91,6 +91,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
         self.client_key = self.root / "client-key.pem"
         for path in (self.ca, self.client_cert, self.client_key):
             path.write_text("synthetic test certificate material", encoding="utf-8")
+        self.client_key.chmod(0o600)
         self.outbox = DurableObservationOutbox(str(self.root / "outbox.sqlite"))
         self.timestamp = datetime(2026, 12, 24, 10, 30, tzinfo=timezone.utc)
         self.asset_id = str(uuid.uuid4())
@@ -258,6 +259,19 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
                 minimum_value=100,
                 maximum_value=0,
             )
+        self.client_key.chmod(0o644)
+        with self.assertRaises(ValueError):
+            OpcUaReadOnlyCollector(
+                endpoint="opc.tcp://opcua.internal:4840",
+                client_certificate=str(self.client_cert),
+                client_private_key=str(self.client_key),
+                trusted_server_certificate=str(self.ca),
+                client_application_uri="urn:bari:edge:opcua:site01",
+                node_mappings=[self.mapping],
+                outbox=self.outbox,
+                client_factory=lambda **_kwargs: None,
+            )
+        self.client_key.chmod(0o600)
         with self.assertRaises(ValueError):
             OpcUaReadOnlyCollector(
                 endpoint="opc.tcp://anonymous:password@opcua.internal:4840",
