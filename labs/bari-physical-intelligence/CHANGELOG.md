@@ -1,6 +1,6 @@
 # BARI Physical Intelligence Changelog
 
-## 0.13.0 — Vision qualification gates and asset-linked intelligence
+## 0.14.0 — Asset anomaly intelligence and vision qualification gates
 
 ### Added
 - Configurable, fail-closed vision evaluation gates for global micro precision, micro recall, macro AP, class support and per-class precision/recall/F1/AP.
