@@ -1,0 +1,236 @@
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+from bari_pi.core import Domain
+from bari_pi.edge_opcua import OpcUaNodeMapping, OpcUaReadOnlyCollector
+from bari_pi.outbox import DurableObservationOutbox, OutboxConflictError
+
+
+class FakeNode:
+    def __init__(self, data_value):
+        self.data_value = data_value
+        self.reads = 0
+        self.write_attempts = 0
+
+    async def read_data_value(self):
+        self.reads += 1
+        return self.data_value
+
+    async def write_value(self, *_args, **_kwargs):
+        self.write_attempts += 1
+        raise AssertionError("the BARI OPC UA collector must never write")
+
+    async def call_method(self, *_args, **_kwargs):
+        raise AssertionError("the BARI OPC UA collector must never call server methods")
+
+
+class FakeClient:
+    def __init__(self, nodes):
+        self.nodes = nodes
+        self.security_string = None
+        self.entered = False
+        self.exited = False
+        self.lookups = []
+
+    async def set_security_string(self, value):
+        self.security_string = value
+
+    async def __aenter__(self):
+        self.entered = True
+        return self
+
+    async def __aexit__(self, *_args):
+        self.exited = True
+        return False
+
+    def get_node_from_string(self, node_id):
+        self.lookups.append(node_id)
+        return self.nodes[node_id]
+
+
+class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        self.ca = self.root / "trusted-server.der"
+        self.client_cert = self.root / "client.der"
+        self.client_key = self.root / "client-key.pem"
+        for path in (self.ca, self.client_cert, self.client_key):
+            path.write_text("synthetic test certificate material", encoding="utf-8")
+        self.outbox = DurableObservationOutbox(str(self.root / "outbox.sqlite"))
+        self.timestamp = datetime(2026, 12, 24, 10, 30, tzinfo=timezone.utc)
+        self.mapping = OpcUaNodeMapping(
+            node_id="ns=2;s=Site01/Cabinet17/Temperature",
+            domain=Domain.TELECOM,
+            source_id="CABINET-17",
+            metric="cabinet_temperature",
+            unit="celsius",
+            minimum_value=-20,
+            maximum_value=100,
+        )
+
+    def tearDown(self):
+        self.outbox.close()
+        self.temp_dir.cleanup()
+
+    def data_value(self, value=42.5, source_timestamp=None):
+        return SimpleNamespace(
+            Value=SimpleNamespace(Value=value),
+            SourceTimestamp=source_timestamp if source_timestamp is not None else self.timestamp,
+            ServerTimestamp=self.timestamp,
+        )
+
+    def collector(self, data_value=None, *, mappings=None):
+        node = FakeNode(data_value or self.data_value())
+        client = FakeClient({self.mapping.node_id: node})
+        factory_calls = []
+
+        def client_factory(**kwargs):
+            factory_calls.append(kwargs)
+            return client
+
+        instance = OpcUaReadOnlyCollector(
+            endpoint="opc.tcp://opcua-lab.internal:4840/bari",
+            client_certificate=str(self.client_cert),
+            client_private_key=str(self.client_key),
+            trusted_server_certificate=str(self.ca),
+            node_mappings=mappings or [self.mapping],
+            outbox=self.outbox,
+            client_factory=client_factory,
+        )
+        return instance, client, node, factory_calls
+
+    async def test_secure_read_maps_source_timestamp_and_persists_once(self):
+        collector, client, node, calls = self.collector()
+        report = await collector.collect_once()
+
+        self.assertEqual(report.nodes_configured, 1)
+        self.assertEqual(report.observations_read, 1)
+        self.assertEqual(report.observations_persisted, 1)
+        self.assertEqual(report.duplicates, 0)
+        self.assertEqual(report.rejected, 0)
+        self.assertEqual(self.outbox.status()["pending_count"], 1)
+        self.assertEqual(client.security_string.split(",")[:2], ["Basic256Sha256", "SignAndEncrypt"])
+        self.assertIn(str(self.ca.resolve()), client.security_string)
+        self.assertTrue(client.entered)
+        self.assertTrue(client.exited)
+        self.assertEqual(calls, [{"url": "opc.tcp://opcua-lab.internal:4840/bari"}])
+        self.assertEqual(client.lookups, [self.mapping.node_id])
+        self.assertEqual(node.write_attempts, 0)
+
+    async def test_same_source_timestamp_is_idempotently_buffered(self):
+        collector, _client, _node, _calls = self.collector()
+        first = await collector.collect_once()
+        second = await collector.collect_once()
+        self.assertEqual(first.observations_persisted, 1)
+        self.assertEqual(second.duplicates, 1)
+        self.assertEqual(self.outbox.status()["pending_count"], 1)
+
+    async def test_changed_value_for_same_source_timestamp_is_reported_as_conflict(self):
+        collector, _client, _node, _calls = self.collector()
+        await collector.collect_once()
+        conflicting = OpcUaReadOnlyCollector(
+            endpoint=collector.endpoint,
+            client_certificate=str(self.client_cert),
+            client_private_key=str(self.client_key),
+            trusted_server_certificate=str(self.ca),
+            node_mappings=[self.mapping],
+            outbox=self.outbox,
+            client_factory=lambda **_kwargs: FakeClient({
+                self.mapping.node_id: FakeNode(self.data_value(value=43.0))
+            }),
+        )
+        report = await conflicting.collect_once()
+        self.assertEqual(report.rejected, 1)
+        self.assertIn("OutboxConflictError", report.failure_types)
+        self.assertEqual(self.outbox.status()["pending_count"], 1)
+
+    async def test_bad_source_timestamp_and_non_numeric_values_are_rejected(self):
+        for value, timestamp in (
+            (42.0, None),
+            (True, self.timestamp),
+            (float("nan"), self.timestamp),
+            ("42.0", self.timestamp),
+        ):
+            collector, _client, _node, _calls = self.collector(
+                self.data_value(value=value, source_timestamp=timestamp)
+            )
+            report = await collector.collect_once()
+            self.assertEqual(report.rejected, 1)
+            self.assertEqual(report.observations_persisted, 0)
+        self.assertEqual(self.outbox.status()["pending_count"], 0)
+
+    async def test_naive_source_timestamp_and_engineering_range_are_rejected(self):
+        collector, _client, _node, _calls = self.collector(
+            self.data_value(source_timestamp=datetime(2026, 12, 24, 10, 30))
+        )
+        report = await collector.collect_once()
+        self.assertEqual(report.rejected, 1)
+        outside, _client, _node, _calls = self.collector(self.data_value(value=150.0))
+        report = await outside.collect_once()
+        self.assertEqual(report.rejected, 1)
+        self.assertEqual(self.outbox.status()["pending_count"], 0)
+
+    async def test_invalid_connection_security_and_node_mapping_are_rejected(self):
+        with self.assertRaises(ValueError):
+            OpcUaNodeMapping(
+                node_id="ns=2;s=Bad",
+                domain=Domain.TELECOM,
+                source_id="",
+                metric="temperature",
+                unit="celsius",
+            )
+        with self.assertRaises(ValueError):
+            OpcUaNodeMapping(
+                node_id="ns=2;s=Bad",
+                domain=Domain.TELECOM,
+                source_id="CABINET-1",
+                metric="temperature",
+                unit="celsius",
+                quality=True,
+            )
+        with self.assertRaises(ValueError):
+            OpcUaNodeMapping(
+                node_id="ns=2;s=Bad",
+                domain=Domain.TELECOM,
+                source_id="CABINET-1",
+                metric="temperature",
+                unit="celsius",
+                minimum_value=100,
+                maximum_value=0,
+            )
+        with self.assertRaises(ValueError):
+            OpcUaReadOnlyCollector(
+                endpoint="opc.tcp://anonymous:password@opcua.internal:4840",
+                client_certificate=str(self.client_cert),
+                client_private_key=str(self.client_key),
+                trusted_server_certificate=str(self.ca),
+                node_mappings=[self.mapping],
+                outbox=self.outbox,
+                client_factory=lambda **_kwargs: None,
+            )
+        with self.assertRaises(ValueError):
+            OpcUaReadOnlyCollector(
+                endpoint="opc.tcp://opcua.internal:4840",
+                client_certificate=str(self.client_cert),
+                client_private_key=str(self.client_key),
+                trusted_server_certificate=str(self.ca),
+                node_mappings=[self.mapping, self.mapping],
+                outbox=self.outbox,
+                client_factory=lambda **_kwargs: None,
+            )
+        with self.assertRaises(ValueError):
+            OpcUaNodeMapping(
+                node_id="ns=2;s=Untrusted/../Browse",
+                domain=Domain.TELECOM,
+                source_id="CABINET-1",
+                metric="temperature",
+                unit="celsius",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
