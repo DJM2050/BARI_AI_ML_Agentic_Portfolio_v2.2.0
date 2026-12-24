@@ -31,6 +31,21 @@ jobs:
         run: python -m compileall -q src tests
       - name: Validate operator console JavaScript syntax
         run: node --check src/bari_pi/console/console.js
+      - name: Smoke-test offline vision evaluation CLI
+        run: |
+          bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-threshold 0.50 --minimum-confidence 0.40 --output /tmp/bari-pi-vision-report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("/tmp/bari-pi-vision-report.json").read_text(encoding="utf-8"))
+          assert report["dataset_id"] == "synthetic-telecom-inspection-v1"
+          assert report["true_positives"] == 3
+          assert report["false_positives"] == 1
+          assert report["false_negatives"] == 0
+          assert report["filtered_prediction_count"] == 1
+          print("Vision evaluation CLI smoke test passed")
+          PY
       - name: Verify operator console assets are packaged in the wheel
         run: |
           python -m pip wheel --no-deps --no-build-isolation . --wheel-dir /tmp/bari-pi-wheel
