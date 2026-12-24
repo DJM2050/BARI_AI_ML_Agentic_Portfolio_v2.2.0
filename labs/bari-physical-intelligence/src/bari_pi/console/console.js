@@ -18,7 +18,7 @@
   function setControls(enabled) {
     for (const id of [
       "disconnect-button", "refresh-button", "domain-filter", "status-filter",
-      "lookback-hours", "stale-minutes",
+      "lookback-hours", "stale-minutes", "baseline-hours", "anomaly-threshold",
     ]) el(id).disabled = !enabled;
     el("connect-button").disabled = enabled;
   }
@@ -317,19 +317,84 @@
     el("observations-count").textContent = "Showing " + rows.length + " of " + total + " linked observations.";
   }
 
+  function renderAnomalies(report) {
+    const target = el("anomaly-results");
+    target.replaceChildren();
+    const count = Number(report.anomaly_count || 0);
+    el("anomaly-count").textContent = count + " candidates";
+    if (!(report.metrics || []).length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No qualifying telemetry is available in the selected baseline and current windows.";
+      target.append(empty);
+      return;
+    }
+    let insufficient = 0;
+    for (const metric of report.metrics) {
+      const card = document.createElement("article");
+      card.className = "anomaly-metric";
+      const heading = document.createElement("div");
+      heading.className = "anomaly-metric-heading";
+      const title = document.createElement("strong");
+      title.textContent = metric.metric + " (" + metric.unit + ")";
+      const state = document.createElement("span");
+      state.className = "risk " + (metric.baseline_status === "ready" ? (metric.anomaly_count ? "warning" : "normal") : "unknown");
+      state.textContent = metric.baseline_status === "ready" ? (metric.anomaly_count + " deviations") : "insufficient baseline";
+      heading.append(title, state);
+      const summary = document.createElement("p");
+      summary.className = "metric-range";
+      summary.textContent = metric.baseline_status === "ready"
+        ? metric.baseline_count + " baseline samples · median " + Number(metric.baseline_median).toFixed(3) +
+          " · " + metric.scale_method + " scale · " + metric.current_count + " current samples"
+        : metric.baseline_count + " baseline samples; " + metric.minimum_baseline_samples + " required.";
+      card.append(heading, summary);
+      if (metric.baseline_status !== "ready") insufficient += 1;
+      for (const anomaly of metric.anomalies || []) {
+        const item = document.createElement("div");
+        item.className = "anomaly-item";
+        const left = document.createElement("span");
+        left.textContent = new Date(anomaly.observed_at).toLocaleString() + " · " + anomaly.direction;
+        const right = document.createElement("strong");
+        right.textContent = Number(anomaly.value).toLocaleString(undefined, { maximumFractionDigits: 4 }) +
+          " " + metric.unit + (anomaly.score == null ? " · zero-variance deviation" : " · score " + Number(anomaly.score).toFixed(2));
+        item.append(left, right);
+        card.append(item);
+      }
+      target.append(card);
+    }
+    const footer = document.createElement("p");
+    footer.className = "table-foot";
+    footer.textContent = "Baseline " + report.baseline_hours + "h · current " + report.lookback_hours +
+      "h · threshold " + report.threshold + " · " + insufficient +
+      " metrics without sufficient baseline. Statistical screening only—not prediction, diagnosis or a safety alarm.";
+    target.append(footer);
+  }
+
   async function loadRelated(assetId, requestId) {
     const encoded = encodeURIComponent(assetId);
+    const baselineHours = el("baseline-hours").value;
+    const threshold = el("anomaly-threshold").value;
+    const lookback = el("lookback-hours").value;
     const results = await Promise.allSettled([
       api("/v1/assets/" + encoded + "/children?limit=100&offset=0"),
       api("/v1/assets/" + encoded + "/history?limit=100"),
       api("/v1/assets/" + encoded + "/observations?limit=20&offset=0"),
+      api("/v1/assets/" + encoded + "/anomalies?lookback_hours=" + lookback +
+        "&baseline_hours=" + baselineHours + "&minimum_baseline_samples=10&threshold=" +
+        threshold + "&min_quality=0.5"),
     ]);
     if (requestId !== twinRequest) return;
-    const [children, history, observations] = results;
+    const [children, history, observations, anomalies] = results;
     renderChildren(children.status === "fulfilled" ? children.value.assets || [] : []);
     renderHistory(history.status === "fulfilled" ? history.value : []);
     const observationResult = observations.status === "fulfilled" ? observations.value : { observations: [], total: 0 };
     renderRecentObservations(observationResult.observations || [], observationResult.total || 0);
+    if (anomalies.status === "fulfilled") {
+      renderAnomalies(anomalies.value);
+    } else {
+      el("anomaly-count").textContent = "unavailable";
+      el("anomaly-results").textContent = "Anomaly screening is unavailable: " + (anomalies.reason?.message || "request failed");
+    }
   }
 
   async function loadTwin(assetId = selectedAssetId) {
@@ -423,5 +488,7 @@
   });
   el("lookback-hours").addEventListener("change", () => loadTwin());
   el("stale-minutes").addEventListener("change", () => loadTwin());
+  el("baseline-hours").addEventListener("change", () => loadTwin());
+  el("anomaly-threshold").addEventListener("change", () => loadTwin());
   setControls(false);
 })();
