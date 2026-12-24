@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -208,6 +209,7 @@ class VisionEvaluationTests(unittest.TestCase):
             self.assertEqual(report["false_positives"], 1)
             self.assertEqual(report["false_negatives"], 0)
             self.assertEqual(report["filtered_prediction_count"], 1)
+            self.assertFalse(report["model_artifact_verification"]["verified"])
 
     def test_quality_gate_passes_global_and_per_class_requirements(self):
         root = Path(__file__).resolve().parents[1]
@@ -307,6 +309,36 @@ class VisionEvaluationTests(unittest.TestCase):
                 "--gate-config", str(invalid_gate), "--output", str(Path(tmp) / "invalid.json"),
             ]):
                 self.assertEqual(main(), 2)
+
+    def test_cli_verifies_model_artifact_bytes_and_rejects_mismatch(self):
+        root = Path(__file__).resolve().parents[1]
+        example = root / "examples" / "vision-evaluation" / "telecom-mini.json"
+        manifest = json.loads(example.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            model_path = Path(tmp) / "detector.onnx"
+            model_bytes = b"synthetic model bytes for provenance verification"
+            model_path.write_bytes(model_bytes)
+            manifest["model_artifact_sha256"] = hashlib.sha256(model_bytes).hexdigest()
+            manifest_path = Path(tmp) / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            output = Path(tmp) / "verified.json"
+            with patch("sys.argv", [
+                "bari-pi-eval-vision", "--input", str(manifest_path),
+                "--model-artifact", str(model_path), "--output", str(output),
+            ]):
+                self.assertEqual(main(), 0)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertTrue(report["model_artifact_verification"]["verified"])
+            self.assertEqual(report["model_artifact_verification"]["sha256"], manifest["model_artifact_sha256"])
+            self.assertEqual(report["model_artifact_verification"]["size_bytes"], len(model_bytes))
+
+            model_path.write_bytes(b"different model bytes")
+            with patch("sys.argv", [
+                "bari-pi-eval-vision", "--input", str(manifest_path),
+                "--model-artifact", str(model_path), "--output", str(Path(tmp) / "mismatch.json"),
+            ]):
+                self.assertEqual(main(), 2)
+            self.assertFalse((Path(tmp) / "mismatch.json").exists())
 
     def test_cli_rejects_oversized_and_invalid_manifests(self):
         with tempfile.TemporaryDirectory() as tmp:
