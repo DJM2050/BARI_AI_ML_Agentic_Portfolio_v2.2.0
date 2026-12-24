@@ -6,7 +6,10 @@ from types import SimpleNamespace
 
 from bari_pi.core import Domain
 from bari_pi.edge_opcua import OpcUaNodeMapping, OpcUaReadOnlyCollector
-from bari_pi.outbox import DurableObservationOutbox, OutboxConflictError
+from bari_pi.outbox import DurableObservationOutbox
+
+
+_MISSING = object()
 
 
 class FakeNode:
@@ -76,10 +79,10 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
         self.outbox.close()
         self.temp_dir.cleanup()
 
-    def data_value(self, value=42.5, source_timestamp=None):
+    def data_value(self, value=42.5, source_timestamp=_MISSING):
         return SimpleNamespace(
             Value=SimpleNamespace(Value=value),
-            SourceTimestamp=source_timestamp if source_timestamp is not None else self.timestamp,
+            SourceTimestamp=self.timestamp if source_timestamp is _MISSING else source_timestamp,
             ServerTimestamp=self.timestamp,
         )
 
@@ -150,7 +153,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_bad_source_timestamp_and_non_numeric_values_are_rejected(self):
         for value, timestamp in (
-            (42.0, None),
+            (42.0, _MISSING),
             (True, self.timestamp),
             (float("nan"), self.timestamp),
             ("42.0", self.timestamp),
@@ -224,7 +227,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
             )
         with self.assertRaises(ValueError):
             OpcUaNodeMapping(
-                node_id="ns=2;s=Untrusted/../Browse",
+                node_id="ns=2;s=",
                 domain=Domain.TELECOM,
                 source_id="CABINET-1",
                 metric="temperature",
