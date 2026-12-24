@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
 from .anomaly import TelemetryPoint, analyze_robust_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AssetChangeRow, AssetRow, AuditRow, DeviceCredentialRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
+from .db import AssetChangeRow, AssetRow, AuditRow, DeviceCredentialEventRow, DeviceCredentialRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
@@ -1750,6 +1750,20 @@ def create_app(
             last_used_at=None,
         )
         session.add(row)
+        session.add(DeviceCredentialEventRow(
+            event_id=str(uuid.uuid4()),
+            credential_id=row.credential_id,
+            event_type="issued",
+            occurred_at=now.isoformat(),
+            details_json=json.dumps({
+                "device_id": row.device_id,
+                "site_id": row.site_id,
+                "domain": row.domain,
+                "source_id": row.source_id,
+                "asset_id": row.asset_id,
+                "expires_at": row.expires_at,
+            }, sort_keys=True),
+        ))
         session.commit()
         return {
             "credential_id": row.credential_id,
@@ -1781,6 +1795,13 @@ def create_app(
             raise HTTPException(status_code=404, detail="device credential not found")
         if row.revoked_at is None:
             row.revoked_at = _utc_now().isoformat()
+            session.add(DeviceCredentialEventRow(
+                event_id=str(uuid.uuid4()),
+                credential_id=row.credential_id,
+                event_type="revoked",
+                occurred_at=row.revoked_at,
+                details_json=json.dumps({"device_id": row.device_id}, sort_keys=True),
+            ))
             session.commit()
         return {
             "credential_id": row.credential_id,
@@ -1788,6 +1809,36 @@ def create_app(
             "revoked_at": row.revoked_at,
             "status": "revoked",
         }
+
+    @app.get(
+        "/v1/device-credentials/{credential_id}/history",
+        dependencies=[Depends(require_api_key)],
+    )
+    def device_credential_history(
+        credential_id: str,
+        session: Session = Depends(session_dependency),
+    ):
+        try:
+            normalized_id = str(uuid.UUID(credential_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="credential_id must be a UUID") from exc
+        if session.get(DeviceCredentialRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="device credential not found")
+        rows = list(session.scalars(
+            select(DeviceCredentialEventRow)
+            .where(DeviceCredentialEventRow.credential_id == normalized_id)
+            .order_by(DeviceCredentialEventRow.occurred_at, DeviceCredentialEventRow.event_id)
+        ))
+        return [
+            {
+                "event_id": row.event_id,
+                "credential_id": row.credential_id,
+                "event_type": row.event_type,
+                "occurred_at": row.occurred_at,
+                "details": json.loads(row.details_json),
+            }
+            for row in rows
+        ]
 
     def require_device_credential(
         x_device_token: str | None = Header(default=None, alias="X-Device-Token"),
