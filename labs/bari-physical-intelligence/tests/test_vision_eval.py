@@ -246,7 +246,7 @@ class VisionEvaluationTests(unittest.TestCase):
             "per_class": {"obstacle": {"minimum_average_precision": 0.0}},
         })
         self.assertFalse(no_support["gate_passed"])
-        self.assertEqual(no_support["failure_count"], 3)
+        self.assertEqual(no_support["failure_count"], 4)
         self.assertTrue(any(item["metric"] == "class_support" and not item["passed"] for item in no_support["results"]))
 
     def test_quality_gate_configuration_is_strict_and_bounded(self):
