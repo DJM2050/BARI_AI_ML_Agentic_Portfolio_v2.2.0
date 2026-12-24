@@ -54,7 +54,7 @@ bari-pi-api
 
 For the recommended model-neutral ONNX path, install `python -m pip install -e ".[vision-onnx]"`, provide a trusted local `.onnx` model and follow [VISION_ONNX.md](VISION_ONNX.md). No model weights are packaged or downloaded automatically; each model and dataset still needs a license and provenance review. The separate experimental YOLO adapter is documented in [VISION_INFERENCE.md](VISION_INFERENCE.md) and is not cleared for proprietary/commercial use until its AGPL/Enterprise licensing position is approved. Domain-specific defect recognition requires custom weights and validation data.
 
-The service binds to `127.0.0.1:8000` by default. OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. All `/v1` routes require the `X-API-Key` header; `/health` is an unauthenticated readiness check.
+The service binds to `127.0.0.1:8000` by default. OpenAPI documentation is available at `http://127.0.0.1:8000/docs`. The local asset intelligence console is available at `http://127.0.0.1:8000/console`; it is read-only and uses the same `X-API-Key` authentication for all data requests. All `/v1` routes require the `X-API-Key` header; `/health` is an unauthenticated readiness check.
 
 For the optional read-only OPC UA collector, install `python -m pip install -e ".[api,edge-opcua]"`, provision the client key/certificate and trusted server certificate through the site PKI process, and configure an explicit node allowlist. Follow [OPC_UA_EDGE_RUNBOOK.md](OPC_UA_EDGE_RUNBOOK.md). The adapter has no write, method-call or address-space browse path; a live server, its ACLs and site authorization still require external acceptance.
 
@@ -88,6 +88,7 @@ bari-pi
 | `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
 | `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
 | `GET /v1/assets/{asset_id}/digital-twin` | Consolidated asset snapshot: metric statistics, rules-based risk, source-time freshness and linked inspection summary; read-only and bounded |
+| `GET /console` | Local read-only asset intelligence web console; API key is entered by operator and retained only in page memory |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
 | `POST /v1/assets/{asset_id}/retire` | Soft-retire an asset while preserving history; active children must be retired first |
 | `POST /v1/observations` | Validate and persist a domain observation with optional canonical `asset_id`; exact-content retries are idempotent (HTTP 200), changed-content event ID reuse conflicts (HTTP 409) |
@@ -194,6 +195,7 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 - [Canonical asset registry](ASSET_REGISTRY.md)
 - [Acceptance matrix and remaining verification gates](ACCEPTANCE_MATRIX.md)
 
+- [Operator console security and usage](OPERATOR_CONSOLE.md)
 - [Architecture](ARCHITECTURE.md)
 - [Recommended ONNX vision provider](VISION_ONNX.md)
 - [Experimental Ultralytics vision adapter and licensing gate](VISION_INFERENCE.md)
