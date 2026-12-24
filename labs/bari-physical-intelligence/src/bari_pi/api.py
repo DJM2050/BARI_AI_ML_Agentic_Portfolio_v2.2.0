@@ -6,8 +6,10 @@ simulation executor. No route can address physical hardware.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import hashlib
 import hmac
 import json
+import secrets
 from typing import Any
 import math
 import os
@@ -26,7 +28,7 @@ from sqlalchemy.orm import Session
 from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
 from .anomaly import TelemetryPoint, analyze_robust_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AssetChangeRow, AssetRow, AuditRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
+from .db import AssetChangeRow, AssetRow, AuditRow, DeviceCredentialRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
@@ -222,6 +224,32 @@ class AssetAnomalyOut(BaseModel):
     truncated: bool
     metrics: list[AssetAnomalyMetricOut]
     interpretation: str
+
+
+class DeviceCredentialCreateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    device_id: str = Field(min_length=1, max_length=128)
+    site_id: str = Field(min_length=1, max_length=128)
+    domain: Domain
+    source_id: str = Field(min_length=1, max_length=128)
+    asset_id: str = Field(min_length=36, max_length=36)
+    expires_at: datetime
+
+    @field_validator("asset_id")
+    @classmethod
+    def asset_id_must_be_uuid(cls, value: str) -> str:
+        try:
+            return str(uuid.UUID(value))
+        except ValueError as exc:
+            raise ValueError("asset_id must be a UUID") from exc
+
+    @field_validator("expires_at")
+    @classmethod
+    def expiry_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must include a timezone offset")
+        return value
 
 
 class ObservationIn(BaseModel):
@@ -936,7 +964,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.14.0",
+        version="0.15.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -1681,6 +1709,160 @@ def create_app(
         session.commit()
         session.refresh(asset)
         return _asset_out(asset)
+
+    @app.post(
+        "/v1/device-credentials",
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(require_api_key)],
+    )
+    def issue_device_credential(
+        payload: DeviceCredentialCreateIn,
+        session: Session = Depends(session_dependency),
+    ):
+        """Issue a one-time machine token bound to one active asset and source."""
+        asset = session.get(AssetRow, payload.asset_id)
+        if asset is None:
+            raise HTTPException(status_code=404, detail="asset_id is not registered")
+        if asset.status != "active":
+            raise HTTPException(status_code=409, detail="device credentials require an active asset")
+        if (
+            asset.site_id != payload.site_id
+            or asset.domain != payload.domain.value
+            or asset.asset_tag != payload.source_id
+        ):
+            raise HTTPException(status_code=409, detail="credential scope must match the registered asset")
+        now = _utc_now()
+        expires_at = payload.expires_at.astimezone(timezone.utc)
+        if expires_at <= now or expires_at > now + timedelta(days=365):
+            raise HTTPException(status_code=422, detail="credential expiry must be within the next 365 days")
+        raw_token = secrets.token_urlsafe(32)
+        row = DeviceCredentialRow(
+            credential_id=str(uuid.uuid4()),
+            device_id=payload.device_id,
+            site_id=payload.site_id,
+            domain=payload.domain.value,
+            source_id=payload.source_id,
+            asset_id=payload.asset_id,
+            token_sha256=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            created_at=now.isoformat(),
+            expires_at=expires_at.isoformat(),
+            revoked_at=None,
+            last_used_at=None,
+        )
+        session.add(row)
+        session.commit()
+        return {
+            "credential_id": row.credential_id,
+            "device_id": row.device_id,
+            "site_id": row.site_id,
+            "domain": row.domain,
+            "source_id": row.source_id,
+            "asset_id": row.asset_id,
+            "created_at": row.created_at,
+            "expires_at": row.expires_at,
+            "device_token": raw_token,
+            "token_disclosure": "shown_once",
+        }
+
+    @app.post(
+        "/v1/device-credentials/{credential_id}/revoke",
+        dependencies=[Depends(require_api_key)],
+    )
+    def revoke_device_credential(
+        credential_id: str,
+        session: Session = Depends(session_dependency),
+    ):
+        try:
+            normalized_id = str(uuid.UUID(credential_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="credential_id must be a UUID") from exc
+        row = session.get(DeviceCredentialRow, normalized_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="device credential not found")
+        if row.revoked_at is None:
+            row.revoked_at = _utc_now().isoformat()
+            session.commit()
+        return {
+            "credential_id": row.credential_id,
+            "device_id": row.device_id,
+            "revoked_at": row.revoked_at,
+            "status": "revoked",
+        }
+
+    def require_device_credential(
+        x_device_token: str | None = Header(default=None, alias="X-Device-Token"),
+        session: Session = Depends(session_dependency),
+    ) -> DeviceCredentialRow:
+        if not x_device_token or len(x_device_token) > 512:
+            raise HTTPException(status_code=401, detail="valid X-Device-Token is required")
+        token_digest = hashlib.sha256(x_device_token.encode("utf-8")).hexdigest()
+        row = session.scalar(
+            select(DeviceCredentialRow).where(DeviceCredentialRow.token_sha256 == token_digest)
+        )
+        if row is None or row.revoked_at is not None:
+            raise HTTPException(status_code=401, detail="device credential is invalid or revoked")
+        try:
+            expiry = datetime.fromisoformat(row.expires_at)
+            if expiry.tzinfo is None or expiry.utcoffset() is None or expiry <= _utc_now():
+                raise ValueError("expired")
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=401, detail="device credential is expired or invalid")
+        return row
+
+    @app.post(
+        "/v1/device-observations",
+        response_model=ObservationOut,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def ingest_device_observation(
+        payload: ObservationIn,
+        response: Response,
+        credential: DeviceCredentialRow = Depends(require_device_credential),
+        session: Session = Depends(session_dependency),
+    ):
+        """Accept telemetry only inside the credential's exact asset/domain/source scope."""
+        if (
+            payload.asset_id != credential.asset_id
+            or payload.domain.value != credential.domain
+            or payload.source_id != credential.source_id
+        ):
+            raise HTTPException(status_code=403, detail="observation is outside the device credential scope")
+        existing = session.get(ObservationRow, payload.event_id)
+        if existing is not None:
+            if _observation_payload_matches(existing, payload):
+                credential.last_used_at = _utc_now().isoformat()
+                session.commit()
+                response.status_code = status.HTTP_200_OK
+                return existing
+            raise HTTPException(status_code=409, detail="event_id already exists with different content")
+        _resolve_active_asset(
+            session, payload.asset_id, domain=payload.domain, source_id=payload.source_id
+        )
+        row = ObservationRow(
+            event_id=payload.event_id,
+            asset_id=payload.asset_id,
+            domain=payload.domain.value,
+            source_id=payload.source_id,
+            metric=payload.metric,
+            value=payload.value,
+            unit=payload.unit,
+            observed_at=payload.observed_at.astimezone(timezone.utc).isoformat(),
+            quality=payload.quality,
+            received_at=_utc_now().isoformat(),
+        )
+        credential.last_used_at = _utc_now().isoformat()
+        session.add(row)
+        try:
+            session.commit()
+            session.refresh(row)
+        except IntegrityError as exc:
+            session.rollback()
+            existing = session.get(ObservationRow, payload.event_id)
+            if existing is not None and _observation_payload_matches(existing, payload):
+                response.status_code = status.HTTP_200_OK
+                return existing
+            raise HTTPException(status_code=409, detail="event_id already exists with different content") from exc
+        return row
 
     @app.post(
         "/v1/observations",
