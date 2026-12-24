@@ -12,6 +12,7 @@ import hashlib
 import math
 from pathlib import Path
 import re
+import uuid
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
@@ -37,6 +38,7 @@ class OpcUaNodeMapping:
     quality: float = 1.0
     minimum_value: float | None = None
     maximum_value: float | None = None
+    asset_id: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.node_id, str) or not _NODE_ID.fullmatch(self.node_id):
@@ -69,6 +71,12 @@ class OpcUaNodeMapping:
             and self.minimum_value > self.maximum_value
         ):
             raise ValueError("minimum_value cannot exceed maximum_value")
+        if self.asset_id is not None:
+            try:
+                if str(uuid.UUID(self.asset_id)) != self.asset_id.lower():
+                    raise ValueError("asset_id must use canonical UUID formatting")
+            except (TypeError, ValueError) as exc:
+                raise ValueError("asset_id must be a UUID string when provided") from exc
 
 
 @dataclass(frozen=True)
@@ -202,6 +210,7 @@ class OpcUaReadOnlyCollector:
                         unit=mapping.unit,
                         observed_at=observed_at,
                         quality=mapping.quality,
+                        asset_id=mapping.asset_id,
                     )
                     observation.validate()
                     observations_read += 1
