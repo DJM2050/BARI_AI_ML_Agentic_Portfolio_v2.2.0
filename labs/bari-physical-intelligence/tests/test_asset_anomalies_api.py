@@ -57,7 +57,7 @@ class AssetAnomalyApiTests(unittest.TestCase):
         )
 
     def test_asset_anomaly_endpoint_scores_recent_outliers_against_prior_baseline(self):
-        baseline_values = [10, 11, 10, 10, 9, 10, 11, 10, 9, 10]
+        baseline_values = [9, 9, 10, 10, 11, 11, 10, 10, 9, 11]
         for index, value in enumerate(baseline_values):
             created = self.post_sample(
                 f"baseline-{index}",
