@@ -142,6 +142,8 @@
     el("detail-status").textContent = "No asset selected";
     el("asset-identity").replaceChildren(cell("Select an asset from the inventory."));
     el("metric-grid").replaceChildren(cell("No telemetry summary available."));
+    el("anomaly-count").textContent = "— candidates";
+    el("anomaly-results").textContent = "Select an asset to compare recent readings with its historical baseline.";
     el("inspection-summary").replaceChildren(cell("Inspection evidence"), cell("—"));
     el("child-assets").textContent = "Select an asset to view its hierarchy.";
     el("asset-history").textContent = "Select an asset to view its change history.";
