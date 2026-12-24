@@ -172,6 +172,10 @@ class OpcUaReadOnlyCollector:
                 try:
                     node = client.get_node_from_string(mapping.node_id)
                     data_value = await node.read_data_value()
+                    status_code = getattr(data_value, "StatusCode", None)
+                    is_good = getattr(status_code, "is_good", None)
+                    if not callable(is_good) or not is_good():
+                        raise ValueError("OPC UA source value does not have a Good status code")
                     variant = getattr(data_value, "Value", None)
                     if variant is None:
                         raise ValueError("OPC UA value is missing")
