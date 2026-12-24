@@ -68,7 +68,7 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
         self.timestamp = datetime(2026, 12, 24, 10, 30, tzinfo=timezone.utc)
         self.asset_id = str(uuid.uuid4())
         self.mapping = OpcUaNodeMapping(
-            node_id="ns=2;s=Site01/Cabinet17/Temperature",
+            node_id="nsu=urn:bari:site01;s=Site01/Cabinet17/Temperature",
             domain=Domain.TELECOM,
             source_id="CABINET-17",
             metric="cabinet_temperature",
@@ -247,6 +247,22 @@ class OpcUaReadOnlyCollectorTests(unittest.IsolatedAsyncioTestCase):
                 outbox=self.outbox,
                 client_factory=lambda **_kwargs: None,
             )
+        namespace_uri_mapping = OpcUaNodeMapping(
+            node_id="nsu=urn:vendor:site01;s=Cabinet/Temperature",
+            domain=Domain.TELECOM,
+            source_id="CABINET-1",
+            metric="temperature",
+            unit="celsius",
+        )
+        numeric_namespace_mapping = OpcUaNodeMapping(
+            node_id="ns=2;i=2258",
+            domain=Domain.TELECOM,
+            source_id="CABINET-1",
+            metric="temperature",
+            unit="celsius",
+        )
+        self.assertTrue(namespace_uri_mapping.node_id.startswith("nsu="))
+        self.assertTrue(numeric_namespace_mapping.node_id.startswith("ns="))
         with self.assertRaises(ValueError):
             OpcUaNodeMapping(
                 node_id="ns=2;s=",
