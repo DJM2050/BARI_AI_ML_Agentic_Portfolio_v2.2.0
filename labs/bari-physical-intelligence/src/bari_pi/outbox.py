@@ -100,6 +100,8 @@ class DurableObservationOutbox:
             "observed_at": observation.observed_at.astimezone(timezone.utc).isoformat(),
             "quality": float(observation.quality),
         }
+        if observation.asset_id is not None:
+            payload["asset_id"] = observation.asset_id
         return json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
     @staticmethod
@@ -114,6 +116,7 @@ class DurableObservationOutbox:
             unit=data["unit"],
             observed_at=datetime.fromisoformat(data["observed_at"]),
             quality=float(data["quality"]),
+            asset_id=data.get("asset_id"),
         )
         event.validate()
         return event
