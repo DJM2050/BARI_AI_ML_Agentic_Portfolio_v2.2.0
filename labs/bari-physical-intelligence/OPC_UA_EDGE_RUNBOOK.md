@@ -34,7 +34,7 @@ Copy `deploy/systemd/bari-pi-edge-opcua.nodes.example.json` to a protected confi
 ```json
 [
   {
-    "node_id": "ns=2;s=Site01/Cabinet17/Temperature",
+    "node_id": "nsu=urn:bari:site01;s=Site01/Cabinet17/Temperature",
     "domain": "telecom",
     "source_id": "CABINET-17",
     "metric": "cabinet_temperature",
@@ -49,14 +49,14 @@ Copy `deploy/systemd/bari-pi-edge-opcua.nodes.example.json` to a protected confi
 
 Each mapping declares one numeric measurement and must include:
 
-- `node_id`: an explicit numeric-namespace OPC UA NodeId.
+- `node_id`: an explicit OPC UA NodeId. Prefer a namespace-URI form such as `nsu=urn:vendor:site01;s=Cabinet/Temperature`; numeric `ns=2;...` NodeIds are also supported for servers that require them.
 - `domain`: `robotics`, `telecom` or `facilities`.
 - `source_id`: the canonical BARI asset tag/source identifier.
 - Optional `asset_id`: canonical BARI asset UUID. When supplied, the target asset must already exist, be active, and match the mapping's domain and `source_id` tag. This allows the API to link the observation into that asset's history. Without it, the observation remains unlinked; a matching tag by itself does not authenticate a device.
 - `metric` and `unit`: the normalized BARI observation metric and engineering unit.
 - Optional `quality`, `minimum_value` and `maximum_value` gates.
 
-The file is limited to 64 KiB and 100 node mappings. Duplicate NodeIds and invalid values are rejected. The collector does not browse to discover additional nodes. Namespace indexes can change when a server's namespace table changes; verify NodeIds after server upgrades and before restarting a site collector. A future URI-based node mapping can remove this operational dependency.
+The file is limited to 64 KiB and 100 node mappings. Duplicate NodeIds and invalid values are rejected. The collector does not browse to discover additional nodes. Namespace-URI NodeIds are preferred because they avoid coupling the mapping to the server's numeric namespace index. When numeric `ns=` NodeIds are required, verify the namespace table after server upgrades and before restarting a site collector.
 
 Readings without a timezone-aware OPC UA SourceTimestamp, without an OPC UA Good StatusCode, with non-numeric values, booleans, non-finite values or values outside the configured engineering range are rejected. Bad, Uncertain and missing status codes are not forwarded. The adapter does not substitute the collector's local clock for a missing source timestamp. The configured quality value is operator metadata, not an OPC UA sensor quality code.
 
