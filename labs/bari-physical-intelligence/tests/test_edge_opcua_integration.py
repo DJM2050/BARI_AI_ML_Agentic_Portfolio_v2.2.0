@@ -83,8 +83,8 @@ class OpcUaSecureProtocolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             namespace_index = await server.register_namespace(namespace_uri)
             cabinet = await server.nodes.objects.add_object(namespace_index, "Cabinet17")
             await cabinet.add_variable(
-                ua.NodeId("Site01/Cabinet17/Temperature", namespace_index),
-                "Temperature",
+                namespace_index,
+                "Site01/Cabinet17/Temperature",
                 42.75,
             )
 
